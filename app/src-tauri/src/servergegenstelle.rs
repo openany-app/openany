@@ -151,7 +151,7 @@ impl ServerGegenstelle {
             return Some(ed.clone());
         }
         let name = e.text("von_name")?;
-        crate::projektchat::Verzeichnisse::mit(self.zustand.as_deref(), &self.client)
+        crate::projektchat::Verzeichnisse::mit(self.hubgeraet(), &self.client)
             .ed25519(name, geraet)
             .await
     }
@@ -256,6 +256,13 @@ impl ServerGegenstelle {
             karte.insert(buch.schluessel_verdecken(&Art::Notizanhang, &key), key);
         }
         karte
+    }
+
+    /// Der Zustand als Hub-Geraet -- fuer die Pruefschluessel.
+    fn hubgeraet(&self) -> Option<&dyn openany_hub::Hubgeraet> {
+        self.zustand
+            .as_deref()
+            .map(|z| z as &dyn openany_hub::Hubgeraet)
     }
 
     /// Mit Zugang zum Zustand: Projektnamen werden entschluesselt.
@@ -453,7 +460,7 @@ impl Gegenstelle for ServerGegenstelle {
                         let ed = match (&von, geraet) {
                             (Some(name), Some(g)) => {
                                 crate::projektchat::Verzeichnisse::mit(
-                                    self.zustand.as_deref(),
+                                    self.hubgeraet(),
                                     &self.client,
                                 )
                                 .ed25519(name, g)

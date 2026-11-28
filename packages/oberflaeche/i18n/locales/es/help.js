@@ -207,7 +207,7 @@ export default {
       subs: {
         grundlagen: {
           title: 'Hubs y miembros',
-          p1: 'Un hub es un espacio de trabajo compartido: invitas a otros usuarios como miembros y ellos aceptan o rechazan la invitación. El propietario del hub gestiona a los miembros y también puede ceder el hub a otro miembro.',
+          p1: 'Un hub es un espacio compartido con otras personas: compartís notas, calendarios, archivos e imágenes, dibujáis en el board y escribís en el chat. Invitas a miembros por su nombre de openany o, en persona, incluso sin cuenta: entonces ambos dispositivos muestran 6 cifras y las confirmáis. El propietario del hub gestiona a los miembros y también puede ceder el hub a otro miembro.',
           p2: 'Cada hub tiene cuatro pestañas: Comparticiones, Board, Miembros y Chat. Se abre en Comparticiones. Los números de las pestañas indican los mensajes de chat no leídos o cuánto contienen.',
         },
         chat: {
@@ -219,7 +219,7 @@ export default {
         },
         board: {
           title: 'Board',
-          p1: 'Cada hub tiene exactamente un board: un lienzo compartido que se crea junto con el hub. Al tocar «Board» se abre; «Atrás» vuelve a la pestaña de la que venías. Todos los miembros dibujan, escriben y ordenan en él; se guarda solo, poco después de cada cambio. Con «Insertar» colocas en el board imágenes, notas y archivos compartidos del hub como tarjeta.',
+          p1: 'Cada hub tiene exactamente un board: un lienzo compartido que se crea junto con el hub. Al tocar «Board» se abre; «Atrás» vuelve a la pestaña de la que venías. Todos los miembros dibujan, escriben y ordenan en él; se guarda solo, poco después de cada cambio. Con «Insertar» colocas en el board imágenes, notas y archivos compartidos del hub como tarjeta. Las herramientas están en la barra bajo «Board», con «Insertar» a la derecha del todo. El candado arriba a la derecha mantiene una herramienta activa hasta que lo sueltes.',
           p2: 'Si varias personas dibujan a la vez, la app une sus cambios: cada elemento toma su versión más reciente, y lo borrado sigue borrado. Con miembros cerca dibujáis juntos en directo y veis los punteros de los demás; si no, los cambios llegan con la próxima sincronización. El board está cifrado de extremo a extremo.',
         },
         geteilteKalender: {
@@ -330,7 +330,7 @@ export default {
         abgleich: {
           title: 'Sincronizar con Openany',
           p1: 'En «Sincronización» conectas la app con openany.de. Si aún no tienes cuenta, crea una con «Crear cuenta nueva» (consulta «Crear una cuenta»). Si ya tienes un dispositivo conectado, autorizas el nuevo en él con 6 dígitos (consulta «Mis dispositivos»). Una cuenta antigua con contraseña se conecta con «Conectar con openany.de»: la app muestra un código que introduces y confirmas en la página de anyid en el navegador. Conectar es opcional: sin conexión todo se queda en este dispositivo, y «Desconectar» lo deshace en cualquier momento sin perder datos aquí.',
-          p2: 'Después, «Sincronizar» sincroniza en ambos sentidos y luego te dice qué se ha traído, enviado u omitido. «Volver a traerlo todo» vuelve a descargarlo todo en lugar de solo lo nuevo; no se borra nada.',
+          p2: 'Después, «Sincronizar» sincroniza en ambos sentidos y luego te dice qué se ha traído, enviado u omitido. «Volver a traerlo todo» vuelve a descargarlo todo en lugar de solo lo nuevo; no se borra nada. Además sincroniza al abrirla si la última sincronización fue hace más de un cuarto de hora.',
           p3: 'Con «Actualizar en segundo plano» la app sincroniza sola más o menos cada hora, solo con conexión y no con la batería baja. Con datos móviles solo llega la lista; archivos e imágenes, solo con wifi. Con wifi también lo intenta con los dispositivos cercanos emparejados si Openany está abierto en ellos. En el ordenador, Openany sincroniza cada hora mientras está abierto; con «Seguir en segundo plano» se inicia al iniciar sesión y, al cerrar la ventana, se queda como icono en la barra de menús.',
         },
         geraeteNah: {

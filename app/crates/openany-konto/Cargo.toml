@@ -1,0 +1,16 @@
+[package]
+name = "openany-konto"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+openany-client = { path = "../openany-client" }
+openany-direktpost = { path = "../openany-direktpost" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

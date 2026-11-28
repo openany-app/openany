@@ -20,10 +20,14 @@
 // Excalidraw samt React wird erst hier geladen (excalidraw.js).
 import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft, Loader2, Check, ImagePlus } from 'lucide-vue-next';
+import { ArrowLeft, Loader2, Check, Lock, LockOpen } from 'lucide-vue-next';
 import { api, whiteboardVerweis, whiteboardSitzung } from '../umgebung';
 import Anwesende from '@oberflaeche/editor/Anwesende.vue';
 import WhiteboardEinbinden from './WhiteboardEinbinden.vue';
+import BoardWerkzeuge from './BoardWerkzeuge.vue';
+import {
+  eintragen as rahmenEintragen, nochOffen, austragen,
+} from '@oberflaeche/composables/verlaufsrahmen';
 import { useToast } from '@oberflaeche/composables/useToast';
 import {
   zumSpeichern, fassung, excalidrawSprache, alsLink, istVerweisLink, bildVerweise, dateiId, platzhalter, eingepasst,
@@ -65,7 +69,28 @@ let weg = false;
 const dunkel = () => document.documentElement.classList.contains('dark');
 const helligkeit = new MutationObserver(() => flaeche?.setzen({ theme: dunkel() ? 'dark' : 'light' }));
 
-function beiAenderung(elemente) {
+// Was in der eigenen Werkzeugleiste (BoardWerkzeuge.vue) als gewählt steht.
+const werkzeug = ref('selection');
+const gesperrt = ref(false);
+
+function werkzeugWaehlen(typ) {
+  excalidraw?.setActiveTool({ type: typ, locked: gesperrt.value });
+}
+
+function sperren(an) {
+  excalidraw?.setActiveTool({ type: werkzeug.value, locked: an });
+}
+
+function mermaidOeffnen() {
+  excalidraw?.updateScene({ appState: { openDialog: { name: 'ttd', tab: 'mermaid' } } });
+}
+
+function beiAenderung(elemente, appState) {
+  const aktiv = appState?.activeTool;
+  if (aktiv) {
+    if (aktiv.type !== werkzeug.value) werkzeug.value = aktiv.type;
+    if (Boolean(aktiv.locked) !== gesperrt.value) gesperrt.value = Boolean(aktiv.locked);
+  }
   const s = sitzung.value;
   if (s && !s.aus.value && excalidraw) eintragen(s.editor.doc, excalidraw.getSceneElementsIncludingDeleted());
   if (!speichertHier.value || fassung(elemente) === letzte) return;
@@ -253,21 +278,23 @@ async function schliessen() {
 }
 
 // Zurück (Android-Taste) schließt das Whiteboard statt die Seite -- wie
-// BaseModal, mit eigenem Verlaufseintrag.
+// BaseModal, mit einem Eintrag im gemeinsamen Verlaufsstapel. Ein Dialog
+// darüber (Einbinden) legt seinen eigenen darauf; schließt er, steht das
+// Whiteboard wieder oben und bleibt offen.
 const eintrag = `whiteboard-${Math.random().toString(36).slice(2)}`;
 const onPopstate = () => {
-  if (history.state?.dialog === eintrag) return;
+  if (nochOffen(eintrag)) return;
   // Ist eine Karte offen, schließt Zurück erst sie -- das Whiteboard bleibt.
   if (verweisOffen.value) {
     verweisOffen.value = null;
-    history.pushState({ ...history.state, dialog: eintrag }, '');
+    rahmenEintragen(eintrag);
     return;
   }
   schliessen();
 };
 
 onMounted(async () => {
-  history.pushState({ ...history.state, dialog: eintrag }, '');
+  rahmenEintragen(eintrag);
   window.addEventListener('popstate', onPopstate);
   helligkeit.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
@@ -311,7 +338,7 @@ onBeforeUnmount(() => {
   clearTimeout(zeitgeber);
   helligkeit.disconnect();
   window.removeEventListener('popstate', onPopstate);
-  if (history.state?.dialog === eintrag) history.back();
+  austragen(eintrag);
   flaeche?.abbauen();
 });
 </script>
@@ -324,24 +351,33 @@ onBeforeUnmount(() => {
         <ArrowLeft class="w-5 h-5" />
       </button>
       <h3 class="font-extrabold text-schrift truncate min-w-0">{{ t('planning.board.titel') }}</h3>
-      <button v-if="darfZeichnen && !laedt" type="button" @click="einbindenOffen = true"
-        class="ml-auto flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-bold text-marke hover:bg-marke-leise rounded-xl shrink-0"
-        :title="t('planning.whiteboard.einbinden')">
-        <ImagePlus class="w-4 h-4" /> <span class="hidden sm:inline">{{ t('planning.whiteboard.einbinden') }}</span>
-      </button>
-      <span class="text-xs font-medium shrink-0 flex items-center gap-1"
-        :class="[darfZeichnen && !laedt ? '' : 'ml-auto', status === 'fehler' ? 'text-rose-500' : 'text-leise']">
+      <span class="ml-auto text-xs font-medium shrink-0 flex items-center gap-1"
+        :class="status === 'fehler' ? 'text-rose-500' : 'text-leise'">
         <template v-if="status === 'speichert'"><Loader2 class="w-3.5 h-3.5 animate-spin" /> {{ t('planning.whiteboard.speichert') }}</template>
         <template v-else-if="status === 'gespeichert'"><Check class="w-3.5 h-3.5" /> {{ t('planning.whiteboard.gespeichert') }}</template>
         <template v-else-if="status === 'fehler'">{{ t('planning.whiteboard.nichtGespeichert') }}</template>
       </span>
+      <!-- Das Schloss (Werkzeug behalten): hier statt in der Leiste, dort
+           wurde es auf dem Tablet zu eng. -->
+      <button v-if="darfZeichnen && !laedt" type="button" @click="sperren(!gesperrt)"
+        class="p-2 rounded-xl shrink-0 hover:bg-auflage" :class="gesperrt ? 'bg-marke-leise text-marke' : 'text-leise'"
+        :aria-pressed="gesperrt"
+        :title="t(gesperrt ? 'planning.whiteboard.werkzeug.entsperren' : 'planning.whiteboard.werkzeug.sperren')"
+        :aria-label="t(gesperrt ? 'planning.whiteboard.werkzeug.entsperren' : 'planning.whiteboard.werkzeug.sperren')">
+        <Lock v-if="gesperrt" class="w-4 h-4" />
+        <LockOpen v-else class="w-4 h-4" />
+      </button>
+    </div>
+    <div v-if="darfZeichnen && !laedt" class="shrink-0 border-b border-linie bg-flaeche">
+      <BoardWerkzeuge :aktiv="werkzeug"
+        @waehlen="werkzeugWaehlen" @mermaid="mermaidOeffnen" @einbinden="einbindenOffen = true" />
     </div>
     <!-- Wer mitzeichnet (W3b) -- allein und mit Knoten: nichts. -->
     <div v-if="sitzung && (sitzung.aus.value || sitzung.anwesende.value.length > 1)" class="px-3 py-1.5 border-b border-linie bg-flaeche shrink-0">
       <Anwesende :teilnehmer="sitzung.anwesende.value" :ich="sitzung.kennung" :aus="sitzung.aus.value" />
     </div>
     <div class="relative flex-1 min-h-0">
-      <div ref="feld" class="absolute inset-0"></div>
+      <div ref="feld" class="board-flaeche absolute inset-0"></div>
       <div v-if="laedt" class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-leise text-sm">
         <Loader2 class="w-6 h-6 animate-spin" />
         {{ t('planning.whiteboard.laedt') }}
@@ -352,3 +388,15 @@ onBeforeUnmount(() => {
     <component :is="VerweisAnsicht" v-if="verweisOffen && VerweisAnsicht" :projekt="String(projectId)" :verweis="verweisOffen" @close="verweisOffen = null" />
   </div>
 </template>
+
+<style>
+/* Excalidraws eigene Werkzeugleiste, Hand und Schloss am Rand und die
+   Bibliothek: Die Leiste zeichnet openany selbst (BoardWerkzeuge.vue), die
+   Bibliothek lädt in der App nichts nach und merkt sich nichts (Tiffy,
+   27.11.2026). */
+.board-flaeche .App-toolbar-container,
+.board-flaeche .mobile-misc-tools-container,
+.board-flaeche .default-sidebar-trigger {
+  display: none !important;
+}
+</style>

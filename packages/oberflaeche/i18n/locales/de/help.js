@@ -211,7 +211,7 @@ export default {
       subs: {
         grundlagen: {
           title: 'Hubs und Mitglieder',
-          p1: 'Ein Hub ist ein gemeinsamer Arbeitsbereich: Du lädst andere Nutzer als Mitglieder ein, die Eingeladenen nehmen die Einladung an oder lehnen sie ab. Der Hub-Eigentümer verwaltet die Mitglieder und kann den Hub auch an ein anderes Mitglied übergeben.',
+          p1: 'Ein Hub ist ein gemeinsamer Bereich mit anderen: Ihr teilt dort Notizen, Kalender, Dateien und Bilder, zeichnet auf dem Board und schreibt im Chat. Mitglieder lädst du über ihren openany-Namen ein, vor Ort auch ohne Konto – dann zeigen beide Geräte 6 Ziffern, und ihr bestätigt sie. Der Hub-Eigentümer verwaltet die Mitglieder und kann den Hub auch an ein anderes Mitglied übergeben.',
           p2: 'Jeder Hub hat vier Reiter: Elemente, Board, Mitglieder und Chat. Er öffnet bei den Elementen. Die Zahlen an den Reitern zeigen ungelesene Chat-Nachrichten beziehungsweise, wie viel darin liegt.',
         },
         chat: {
@@ -223,7 +223,7 @@ export default {
         },
         board: {
           title: 'Board',
-          p1: 'Jeder Hub hat genau ein Board – eine gemeinsame Zeichenfläche, die mit dem Hub entsteht. Ein Tipp auf „Board“ öffnet es, „Zurück“ führt in den Reiter, aus dem du kamst. Alle Mitglieder zeichnen, schreiben und ordnen darauf; gespeichert wird von selbst, kurz nach jeder Änderung. Über „Einbinden“ legst du geteilte Bilder, Notizen und Dateien des Hubs als Karte aufs Board.',
+          p1: 'Jeder Hub hat genau ein Board – eine gemeinsame Zeichenfläche, die mit dem Hub entsteht. Ein Tipp auf „Board“ öffnet es, „Zurück“ führt in den Reiter, aus dem du kamst. Alle Mitglieder zeichnen, schreiben und ordnen darauf; gespeichert wird von selbst, kurz nach jeder Änderung. Über „Einbinden“ legst du geteilte Bilder, Notizen und Dateien des Hubs als Karte aufs Board. Die Werkzeuge stehen in der Leiste unter „Board“, ganz rechts darin „Einbinden“. Das Schloss oben rechts behält ein Werkzeug, bis du es wieder löst.',
           p2: 'Zeichnen mehrere zur selben Zeit, führt die App ihre Änderungen zusammen: Jedes Element nimmt die jüngste Fassung an, Gelöschtes bleibt gelöscht. Sind Mitglieder in der Nähe, zeichnet ihr live zusammen und seht die Zeiger der anderen; sonst kommen die Änderungen beim nächsten Abgleich an. Das Board ist Ende-zu-Ende verschlüsselt.',
         },
         geteilteKalender: {
@@ -334,7 +334,7 @@ export default {
         abgleich: {
           title: 'Abgleich mit Openany',
           p1: 'Unter „Abgleich“ verbindest du die App mit openany.de. Hast du noch kein Konto, legst du mit „Neues Konto anlegen“ eines an (siehe „Ein Konto anlegen“). Hast du schon ein verbundenes Gerät, schaltest du das neue darauf mit 6 Ziffern frei (siehe „Meine Geräte“). Ein älteres Konto mit Passwort verbindest du mit „Mit openany.de verbinden“: Die App zeigt einen Code, den du auf der Seite von anyid im Browser eintippst und bestätigst. Verbinden ist freiwillig: Ohne Verbindung bleibt alles auf diesem Gerät, und „Verbindung trennen“ macht es jederzeit rückgängig, ohne dass hier Daten verloren gehen.',
-          p2: 'Danach gleicht „Abgleichen" in beide Richtungen ab und sagt hinterher, was geholt, geschoben oder übersprungen wurde. „Alles neu holen" lädt den ganzen Bestand noch einmal statt nur des Neuen; gelöscht wird dabei nichts.',
+          p2: 'Danach gleicht „Abgleichen" in beide Richtungen ab und sagt hinterher, was geholt, geschoben oder übersprungen wurde. „Alles neu holen" lädt den ganzen Bestand noch einmal statt nur des Neuen; gelöscht wird dabei nichts. Außerdem gleicht sie beim Öffnen ab, wenn der letzte Abgleich länger als eine Viertelstunde her ist.',
           p3: 'Mit „Im Hintergrund auffrischen" gleicht die App etwa stündlich von selbst ab – nur mit Netz und nicht bei leerem Akku. Im Mobilfunk kommt dabei nur die Liste, Dateien und Bilder erst im WLAN. Im WLAN versucht sie es dabei auch mit gepaarten Geräten in der Nähe, wenn Openany dort läuft. Auf dem Computer gleicht Openany stündlich ab, solange es läuft; mit „Im Hintergrund weiterlaufen" startet es beim Anmelden und bleibt beim Schließen des Fensters als Symbol in der Menüleiste.',
         },
         geraeteNah: {

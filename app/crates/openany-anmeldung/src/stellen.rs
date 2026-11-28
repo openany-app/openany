@@ -49,7 +49,11 @@ pub trait Ausweisstelle: Send + Sync {
         inhalt: Option<&str>,
     ) -> Result<Option<Vec<String>>, AnyidError>;
 
-    async fn anfragen(&self, geraetetoken: &str) -> Result<Vec<Anfrage>, AnyidError>;
+    /// Die offenen Anfragen; mit `auch` dazu die Anmeldungen anderer
+    /// Anwendungen, die dieses Geraet bestaetigen darf (siehe
+    /// `anyid_client::ALLE`).
+    async fn anfragen(&self, geraetetoken: &str, auch: &[&str])
+        -> Result<Vec<Anfrage>, AnyidError>;
 
     /// Briefkasten, Seite des alten Geraets. `None`: die Anfrage ist fort.
     async fn briefkasten_alt(
@@ -131,8 +135,12 @@ impl Ausweisstelle for AnyidClient {
         AnyidClient::briefkasten_neu(self, start, inhalt).await
     }
 
-    async fn anfragen(&self, geraetetoken: &str) -> Result<Vec<Anfrage>, AnyidError> {
-        AnyidClient::anfragen(self, geraetetoken).await
+    async fn anfragen(
+        &self,
+        geraetetoken: &str,
+        auch: &[&str],
+    ) -> Result<Vec<Anfrage>, AnyidError> {
+        AnyidClient::anfragen_auch(self, geraetetoken, auch).await
     }
 
     async fn briefkasten_alt(

@@ -16,6 +16,7 @@ import ModulePage from '@oberflaeche/base/ModulePage.vue';
 import ModuleHeader from '@oberflaeche/base/ModuleHeader.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import BaseModal from '@oberflaeche/base/BaseModal.vue';
+import HilfeLink from '@oberflaeche/base/HilfeLink.vue';
 import ProjektSeite from '@oberflaeche/projekte/ProjektSeite.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { projekteQuelle as quelle } from '../quellen/projekte';
@@ -190,7 +191,9 @@ async function abgleichen() {
         <Orbit class="w-8 h-8" />
       </div>
       <p class="text-sm text-fliess">{{ t('app.projekte.keine') }}</p>
+      <p class="text-sm text-fliess max-w-md mx-auto">{{ t('app.projekte.wasIstEinHub') }}</p>
       <p class="text-sm text-leise max-w-sm mx-auto">{{ t('app.projekte.keineHinweis') }}</p>
+      <HilfeLink ziel="projects-grundlagen">{{ t('app.projekte.mehrInDerHilfe') }}</HilfeLink>
     </div>
 
     <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

@@ -146,9 +146,28 @@ impl AnyidClient {
 
     /// Die offenen Anfragen an das Konto dieses Geraets.
     pub async fn anfragen(&self, token: &str) -> Result<Vec<Anfrage>, AnyidError> {
-        let antwort = self
-            .http
-            .get(self.url("/anfragen"))
+        self.anfragen_auch(token, &[]).await
+    }
+
+    /// Die offenen Anfragen, dazu die ANMELDUNGEN der genannten anderen
+    /// Anwendungen, die dieses Geraet bestaetigen darf (in anyid
+    /// `anmeldung_durch`, etwa anyitem fuer openany). Sie tragen
+    /// [`Anfrage::code`] zum Vergleichen; bestaetigt und verworfen werden sie
+    /// wie eigene, einen Briefkasten haben sie nicht.
+    ///
+    /// Nur wer ausdruecklich fragt, bekommt sie: Eine App, die das nicht
+    /// kennt, hielte sie sonst fuer eigene. [`crate::ALLE`] fragt nach jeder
+    /// Anwendung, die dieses Geraet bestaetigen darf.
+    pub async fn anfragen_auch(
+        &self,
+        token: &str,
+        auch: &[&str],
+    ) -> Result<Vec<Anfrage>, AnyidError> {
+        let mut anfrage = self.http.get(self.url("/anfragen"));
+        if !auch.is_empty() {
+            anfrage = anfrage.query(&[("auch", auch.join(","))]);
+        }
+        let antwort = anfrage
             .header("Accept", "application/json")
             .header("Authorization", format!("Geraet {token}"))
             .send()

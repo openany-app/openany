@@ -207,7 +207,7 @@ export default {
       subs: {
         grundlagen: {
           title: 'Hubs e membros',
-          p1: 'Um hub é um espaço de trabalho partilhado: convidas outros utilizadores como membros e os convidados aceitam ou recusam o convite. O proprietário do hub gere os membros e pode também passar o hub a outro membro.',
+          p1: 'Um hub é um espaço partilhado com outras pessoas: partilham notas, calendários, ficheiros e imagens, desenham no board e escrevem no chat. Convidas membros pelo nome openany ou, no local, mesmo sem conta – então os dois dispositivos mostram 6 dígitos e vocês confirmam-nos. O proprietário do hub gere os membros e pode também passar o hub a outro membro.',
           p2: 'Cada hub tem quatro separadores: Partilhas, Board, Membros e Chat. Abre nas Partilhas. Os números nos separadores mostram mensagens de chat por ler ou quanto contêm.',
         },
         chat: {
@@ -219,7 +219,7 @@ export default {
         },
         board: {
           title: 'Board',
-          p1: 'Cada hub tem exatamente um board – uma tela de desenho partilhada, criada juntamente com o hub. Tocar em «Board» abre-o; «Voltar» regressa ao separador de onde vieste. Todos os membros desenham, escrevem e organizam nele; guarda-se sozinho, pouco depois de cada alteração. Com «Inserir» colocas no board imagens, notas e ficheiros partilhados do hub como cartão.',
+          p1: 'Cada hub tem exatamente um board – uma tela de desenho partilhada, criada juntamente com o hub. Tocar em «Board» abre-o; «Voltar» regressa ao separador de onde vieste. Todos os membros desenham, escrevem e organizam nele; guarda-se sozinho, pouco depois de cada alteração. Com «Inserir» colocas no board imagens, notas e ficheiros partilhados do hub como cartão. As ferramentas estão na barra por baixo de «Board», com «Inserir» à direita. O cadeado no canto superior direito mantém uma ferramenta ativa até a libertares.',
           p2: 'Se várias pessoas desenham ao mesmo tempo, a app junta as alterações: cada elemento fica com a versão mais recente, e o que foi apagado continua apagado. Com membros por perto desenham juntos em direto e veem os ponteiros uns dos outros; caso contrário, as alterações chegam na sincronização seguinte. O board é encriptado de ponta a ponta.',
         },
         geteilteKalender: {
@@ -330,7 +330,7 @@ export default {
         abgleich: {
           title: 'Sincronizar com o Openany',
           p1: 'Em «Sincronização» ligas a app a openany.de. Se ainda não tens conta, cria uma com «Criar nova conta» (ver «Criar uma conta»). Se já tens um dispositivo ligado, autorizas nele o novo com 6 dígitos (ver «Os meus dispositivos»). Uma conta antiga com palavra-passe liga-se com «Ligar ao openany.de»: a app mostra um código que introduzes e confirmas na página do anyid no navegador. Ligar é opcional: sem ligação tudo fica neste dispositivo, e «Desligar» desfaz isso a qualquer momento sem perder dados aqui.',
-          p2: 'Depois, «Sincronizar» sincroniza nos dois sentidos e diz no fim o que foi buscado, enviado ou ignorado. «Voltar a buscar tudo» volta a descarregar tudo em vez de só o que é novo; nada é apagado.',
+          p2: 'Depois, «Sincronizar» sincroniza nos dois sentidos e diz no fim o que foi buscado, enviado ou ignorado. «Voltar a buscar tudo» volta a descarregar tudo em vez de só o que é novo; nada é apagado. Também sincroniza ao abrir, se a última sincronização foi há mais de um quarto de hora.',
           p3: 'Com «Atualizar em segundo plano» a app sincroniza sozinha mais ou menos de hora a hora – só com ligação e não com bateria fraca. Em dados móveis só vem a lista, ficheiros e imagens só em Wi-Fi. Em Wi-Fi tenta também com os dispositivos por perto emparelhados, se o Openany estiver aberto neles. No computador, o Openany sincroniza de hora a hora enquanto estiver aberto; com «Continuar em segundo plano» arranca ao iniciar sessão e, ao fechar a janela, fica como ícone na barra de menus.',
         },
         geraeteNah: {

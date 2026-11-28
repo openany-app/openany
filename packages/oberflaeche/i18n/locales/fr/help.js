@@ -207,7 +207,7 @@ export default {
       subs: {
         grundlagen: {
           title: 'Hubs et membres',
-          p1: 'Un hub est un espace de travail commun : tu invites d’autres utilisateurs comme membres, qui acceptent ou refusent l’invitation. Le propriétaire du hub gère les membres et peut aussi transmettre le hub à un autre membre.',
+          p1: 'Un hub est un espace partagé avec d’autres : vous y partagez des notes, des calendriers, des fichiers et des images, dessinez sur le board et écrivez dans le chat. Tu invites des membres par leur nom openany, ou sur place même sans compte – les deux appareils affichent alors 6 chiffres, et vous les confirmez. Le propriétaire du hub gère les membres et peut aussi transmettre le hub à un autre membre.',
           p2: 'Chaque hub a quatre onglets : Partages, Board, Membres et Chat. Il s’ouvre sur Partages. Les chiffres sur les onglets indiquent les messages de chat non lus ou le nombre d’éléments qu’ils contiennent.',
         },
         chat: {
@@ -219,7 +219,7 @@ export default {
         },
         board: {
           title: 'Board',
-          p1: 'Chaque hub a exactement un board – une surface de dessin commune, créée avec le hub. Un appui sur « Board » l’ouvre ; « Retour » ramène à l’onglet d’où tu venais. Tous les membres y dessinent, écrivent et organisent ; l’enregistrement se fait tout seul, peu après chaque modification. Avec « Intégrer », tu poses sur le board des images, notes et fichiers partagés du hub sous forme de carte.',
+          p1: 'Chaque hub a exactement un board – une surface de dessin commune, créée avec le hub. Un appui sur « Board » l’ouvre ; « Retour » ramène à l’onglet d’où tu venais. Tous les membres y dessinent, écrivent et organisent ; l’enregistrement se fait tout seul, peu après chaque modification. Avec « Intégrer », tu poses sur le board des images, notes et fichiers partagés du hub sous forme de carte. Les outils se trouvent dans la barre sous « Board », avec « Intégrer » tout à droite. Le cadenas en haut à droite garde un outil actif jusqu’à ce que tu le libères.',
           p2: 'Si plusieurs personnes dessinent en même temps, l’app fusionne leurs modifications : chaque élément prend sa version la plus récente, et ce qui est supprimé le reste. Avec des membres à proximité, vous dessinez ensemble en direct et voyez les pointeurs des autres ; sinon, les modifications arrivent à la prochaine synchronisation. Le board est chiffré de bout en bout.',
         },
         geteilteKalender: {
@@ -330,7 +330,7 @@ export default {
         abgleich: {
           title: 'Synchroniser avec Openany',
           p1: 'Sous « Synchronisation », tu connectes l’app à openany.de. Si tu n’as pas encore de compte, crée-en un avec « Créer un compte » (voir « Créer un compte »). Si tu as déjà un appareil connecté, tu y autorises le nouveau avec 6 chiffres (voir « Mes appareils »). Un ancien compte avec mot de passe se connecte avec « Se connecter à openany.de » : l’app affiche un code que tu saisis et confirmes sur la page d’anyid dans le navigateur. La connexion est facultative : sans connexion, tout reste sur cet appareil, et « Se déconnecter » l’annule à tout moment sans perte de données ici.',
-          p2: 'Ensuite, « Synchroniser » synchronise dans les deux sens et indique ce qui a été récupéré, envoyé ou ignoré. « Tout récupérer à nouveau » recharge tout le contenu au lieu du seul nouveau ; rien n’est supprimé.',
+          p2: 'Ensuite, « Synchroniser » synchronise dans les deux sens et indique ce qui a été récupéré, envoyé ou ignoré. « Tout récupérer à nouveau » recharge tout le contenu au lieu du seul nouveau ; rien n’est supprimé. Elle synchronise aussi à l’ouverture si la dernière synchronisation date de plus d’un quart d’heure.',
           p3: 'Avec « Actualiser en arrière-plan », l’application se synchronise d’elle-même environ toutes les heures – seulement avec une connexion et pas avec une batterie faible. En données mobiles, seule la liste arrive ; fichiers et images seulement en Wi-Fi. En Wi-Fi, elle essaie aussi avec les appareils à proximité associés si Openany y est ouvert. Sur ordinateur, Openany se synchronise toutes les heures tant qu’il est ouvert ; avec « Continuer en arrière-plan », il démarre à l’ouverture de session et reste sous forme d’icône dans la barre de menus quand tu fermes la fenêtre.',
         },
         geraeteNah: {

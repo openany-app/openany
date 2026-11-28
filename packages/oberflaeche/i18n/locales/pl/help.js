@@ -207,7 +207,7 @@ export default {
       subs: {
         grundlagen: {
           title: 'Huby i członkowie',
-          p1: 'Hub to wspólna przestrzeń robocza: zapraszasz innych użytkowników jako członków, a zaproszeni przyjmują lub odrzucają zaproszenie. Właściciel hubu zarządza członkami i może też przekazać hub innemu członkowi.',
+          p1: 'Hub to wspólna przestrzeń z innymi: udostępniacie w nim notatki, kalendarze, pliki i zdjęcia, rysujecie na boardzie i piszecie na czacie. Członków zapraszasz po nazwie w openany, a na miejscu nawet bez konta – wtedy oba urządzenia pokazują 6 cyfr, które potwierdzacie. Właściciel hubu zarządza członkami i może też przekazać hub innemu członkowi.',
           p2: 'Każdy hub ma cztery karty: Udostępnienia, Board, Członkowie i Czat. Otwiera się na Udostępnieniach. Liczby na kartach pokazują nieprzeczytane wiadomości czatu lub ile w nich jest.',
         },
         chat: {
@@ -219,7 +219,7 @@ export default {
         },
         board: {
           title: 'Board',
-          p1: 'Każdy hub ma dokładnie jeden board – wspólną powierzchnię do rysowania, która powstaje razem z hubem. Dotknięcie „Board” go otwiera; „Wstecz” wraca do poprzedniej karty. Wszyscy członkowie rysują, piszą i układają na nim; zapis dzieje się sam, chwilę po każdej zmianie. Przez „Wstaw” kładziesz na boardzie udostępnione w hubie obrazy, notatki i pliki jako kartę.',
+          p1: 'Każdy hub ma dokładnie jeden board – wspólną powierzchnię do rysowania, która powstaje razem z hubem. Dotknięcie „Board” go otwiera; „Wstecz” wraca do poprzedniej karty. Wszyscy członkowie rysują, piszą i układają na nim; zapis dzieje się sam, chwilę po każdej zmianie. Przez „Wstaw” kładziesz na boardzie udostępnione w hubie obrazy, notatki i pliki jako kartę. Narzędzia są na pasku pod „Board”, a „Wstaw” na jego prawym końcu. Kłódka w prawym górnym rogu zatrzymuje narzędzie, dopóki jej nie zwolnisz.',
           p2: 'Gdy kilka osób rysuje jednocześnie, aplikacja łączy ich zmiany: każdy element przyjmuje najnowszą wersję, a usunięte pozostaje usunięte. Gdy członkowie są w pobliżu, rysujecie razem na żywo i widzicie wskaźniki innych; w przeciwnym razie zmiany docierają przy następnej synchronizacji. Board jest szyfrowany end-to-end.',
         },
         geteilteKalender: {
@@ -330,7 +330,7 @@ export default {
         abgleich: {
           title: 'Synchronizacja z Openany',
           p1: 'W „Synchronizacja” łączysz aplikację z openany.de. Jeśli nie masz jeszcze konta, załóż je przez „Utwórz nowe konto” (zobacz „Zakładanie konta”). Jeśli masz już połączone urządzenie, zatwierdzasz na nim nowe za pomocą 6 cyfr (zobacz „Moje urządzenia”). Starsze konto z hasłem łączysz przez „Połącz z openany.de”: aplikacja pokazuje kod, który wpisujesz i potwierdzasz na stronie anyid w przeglądarce. Łączenie jest dobrowolne: bez połączenia wszystko zostaje na tym urządzeniu, a „Rozłącz” w każdej chwili to cofa bez utraty danych tutaj.',
-          p2: 'Potem „Synchronizuj” synchronizuje w obie strony i informuje, co zostało pobrane, wysłane lub pominięte. „Pobierz wszystko ponownie” pobiera ponownie cały zasób zamiast samych nowości; nic przy tym nie jest usuwane.',
+          p2: 'Potem „Synchronizuj” synchronizuje w obie strony i informuje, co zostało pobrane, wysłane lub pominięte. „Pobierz wszystko ponownie” pobiera ponownie cały zasób zamiast samych nowości; nic przy tym nie jest usuwane. Synchronizuje też przy otwarciu, jeśli ostatnia synchronizacja była ponad kwadrans temu.',
           p3: 'Z „Odświeżaj w tle” aplikacja synchronizuje się sama mniej więcej co godzinę – tylko z połączeniem i nie przy słabej baterii. W sieci komórkowej przychodzi tylko lista, pliki i zdjęcia dopiero przez Wi-Fi. Przez Wi-Fi próbuje też ze sparowanymi urządzeniami w pobliżu, jeśli działa na nich Openany. Na komputerze Openany synchronizuje się co godzinę, dopóki działa; z „Działaj dalej w tle” uruchamia się po zalogowaniu i po zamknięciu okna zostaje jako ikona na pasku menu.',
         },
         geraeteNah: {

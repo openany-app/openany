@@ -17,7 +17,10 @@ openany-client = { path = "../openany-client" }
 # gibt es keine verlaessliche Systembibliothek, und eine, die es gibt, ist auf
 # jedem Geraet eine andere Fassung -- ein Programm, dessen Speicher je nach
 # Telefon anders rechnet, ist kein Speicher.
-rusqlite = { version = "0.40", features = ["bundled"] }
+# Ein Bereich statt einer Fassung: SQLite darf in einem Programm nur einmal
+# eingebunden sein. openany hat ueber matrix-sdk 0.40, anyitem 0.43 -- jedes
+# loest auf seine auf. Die Schnittstelle ist fuer diesen Crate in beiden gleich.
+rusqlite = { version = ">=0.40, <0.44", features = ["bundled"] }
 # Fuer #Tags und [[Verweise]] -- dieselben Muster wie in PHP (verweise.rs).
 regex = "1"
 # Dateien aus einem verbundenen Ordner (dateiordner.rs): als Klon, wo das

@@ -349,13 +349,20 @@ fn bin_dabei(m: &[Mitglied], ich: &Person) -> bool {
         .any(|x| x.personen_id == ich.personen_id || ich.frueher.contains(&x.personen_id))
 }
 
-/// Was Ausgeschiedene geteilt haben, verschwindet hier.
-fn ausgeschiedene_raeumen(
+/// Was Mitglieder geteilt haben, die nicht mehr in `m` stehen, aus dem Hub
+/// nehmen -- Notizen, Dateien, Bilder und geteilte Kalender samt Terminen.
+/// Auf dem Geraet, das entfernt, wie auf denen, die es spaeter erfahren.
+pub fn ausgeschiedene_raeumen(
     speicher: &Speicher,
     projekt: &str,
     m: &[Mitglied],
 ) -> Result<(), String> {
-    for art in [GETEILTE_NOTIZ, GETEILTE_DATEI, GETEILTES_BILD] {
+    for art in [
+        GETEILTE_NOTIZ,
+        GETEILTE_DATEI,
+        GETEILTES_BILD,
+        GETEILTER_KALENDER,
+    ] {
         for s in speicher
             .projektsachen(projekt, art)
             .map_err(|e| e.to_string())?
@@ -946,5 +953,43 @@ mod kalender_tests {
         assert_eq!(k.kalender, "k-1");
         assert_eq!(k.termine.len(), 1);
         assert_eq!(k.termine[0].1["title"], "Beispiel");
+    }
+
+    /// Wer entfernt ist, dessen geteilter Kalender verschwindet aus dem Hub –
+    /// wie seine Notizen, Dateien und Bilder.
+    #[test]
+    fn der_kalender_eines_entfernten_mitglieds_verschwindet() {
+        let speicher = Speicher::im_arbeitsspeicher().unwrap();
+        let sache = |art: &str, uuid: &str, von: &str| Projektsache {
+            projekt: "p-1".into(),
+            art: art.into(),
+            uuid: uuid.into(),
+            eltern: None,
+            felder: serde_json::json!({ "von": von }),
+            geaendert_at: String::new(),
+        };
+        for s in [
+            sache(GETEILTER_KALENDER, "weg:k-1", "p-weg"),
+            sache(GETEILTE_NOTIZ, "weg:n-1", "p-weg"),
+            sache(GETEILTER_KALENDER, "bleibt:k-2", "p-bleibt"),
+        ] {
+            speicher
+                .projektsache_schreiben(&s, Protokoll::Still)
+                .unwrap();
+        }
+        let m = vec![Mitglied {
+            personen_id: "p-bleibt".into(),
+            name: "Beispiel".into(),
+            rolle: "member".into(),
+            geraet: "fp".into(),
+        }];
+        ausgeschiedene_raeumen(&speicher, "p-1", &m).unwrap();
+        let kalender = speicher.projektsachen("p-1", GETEILTER_KALENDER).unwrap();
+        assert_eq!(kalender.len(), 1);
+        assert_eq!(kalender[0].uuid, "bleibt:k-2");
+        assert!(speicher
+            .projektsachen("p-1", GETEILTE_NOTIZ)
+            .unwrap()
+            .is_empty());
     }
 }

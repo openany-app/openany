@@ -503,20 +503,8 @@ pub async fn projekt_mitglied_entfernen(
     speicher
         .projekt_lokal_schreiben(&p, &serde_json::to_string(&liste).map_err(fehler)?)
         .map_err(fehler)?;
-    for art in [
-        openany_nahbereich::projektnah::GETEILTE_NOTIZ,
-        openany_nahbereich::projektnah::GETEILTE_DATEI,
-        openany_nahbereich::projektnah::GETEILTES_BILD,
-    ] {
-        for s in speicher.projektsachen(&projekt, art).map_err(fehler)? {
-            if !neu.iter().any(|x| x.personen_id == s.text("von")) {
-                speicher
-                    .projektsache_entfernen(&projekt, &s.uuid, openany_store::Protokoll::Still)
-                    .map_err(fehler)?;
-            }
-        }
-    }
-    Ok(())
+    // Was die Entfernte geteilt hat -- auch ihren Kalender -- gleich hier fort.
+    openany_nahbereich::projektnah::ausgeschiedene_raeumen(&speicher, &projekt, &neu)
 }
 
 /// Selbst austreten -- NUR VOR ORT: Der unterschriebene Austritt geht erst an

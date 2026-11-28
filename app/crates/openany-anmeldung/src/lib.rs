@@ -219,9 +219,20 @@ impl<A: Ausweisstelle, S: Schluesselstelle> Anmeldung<A, S> {
         Ok(self.anyid.briefkasten_neu(&kopplung.start, inhalt).await?)
     }
 
-    /// Die offenen Anfragen an das Konto dieses Geraets.
+    /// Die offenen Anfragen an das Konto dieses Geraets, nur von openany.
     pub async fn anfragen(&self) -> Result<Vec<Anfrage>, Anmeldefehler> {
-        Ok(self.anyid.anfragen(&self.token()?).await?)
+        Ok(self.anyid.anfragen(&self.token()?, &[]).await?)
+    }
+
+    /// Dazu die Anmeldungen anderer Anwendungen (etwa anyitem), die dieses
+    /// Geraet bestaetigen darf. Sie tragen `anwendung` und `code`; der Mensch
+    /// vergleicht den Code, einen PAKE gibt es dabei nicht, weil kein
+    /// Schluessel weitergeht.
+    pub async fn alle_anfragen(&self) -> Result<Vec<Anfrage>, Anmeldefehler> {
+        Ok(self
+            .anyid
+            .anfragen(&self.token()?, &[anyid_client::ALLE])
+            .await?)
     }
 
     /// Der Briefkasten einer fremden Anfrage (dieses ist das alte Geraet).
@@ -512,14 +523,31 @@ mod tests {
             Ok(Some(self.post_alt.lock().unwrap().clone()))
         }
 
-        async fn anfragen(&self, geraetetoken: &str) -> Result<Vec<Anfrage>, AnyidError> {
+        async fn anfragen(
+            &self,
+            geraetetoken: &str,
+            auch: &[&str],
+        ) -> Result<Vec<Anfrage>, AnyidError> {
             self.token_gesehen.lock().unwrap().push(geraetetoken.into());
-            Ok(vec![Anfrage {
+            let mut liste = vec![Anfrage {
                 anfrage: "anfrage-1".into(),
                 geraet: "Telefon".into(),
                 art: "anmelden".into(),
                 seit: "2026-10-21T10:00:00+00:00".into(),
-            }])
+                anwendung: Some("openany".into()),
+                code: None,
+            }];
+            if auch.contains(&anyid_client::ALLE) {
+                liste.push(Anfrage {
+                    anfrage: "anfrage-2".into(),
+                    geraet: "MacBook".into(),
+                    art: "anmelden".into(),
+                    seit: "2026-10-21T10:01:00+00:00".into(),
+                    anwendung: Some("anyitem".into()),
+                    code: Some("KXRT-MWAP".into()),
+                });
+            }
+            Ok(liste)
         }
 
         async fn briefkasten_alt(
@@ -980,6 +1008,11 @@ mod tests {
 
         let anfragen = a.anmeldung.anfragen().await.unwrap();
         assert_eq!(anfragen.len(), 1);
+        // Mit `alle` dazu die Anmeldung von anyitem, mit Code zum Vergleichen.
+        let alle = a.anmeldung.alle_anfragen().await.unwrap();
+        assert_eq!(alle.len(), 2);
+        assert_eq!(alle[1].anwendung.as_deref(), Some("anyitem"));
+        assert_eq!(alle[1].code.as_deref(), Some("KXRT-MWAP"));
 
         a.anmeldung
             .anfrage_briefkasten("anfrage-1", Some("alt-1"))
@@ -989,7 +1022,7 @@ mod tests {
         a.anmeldung.anfrage_verwerfen("anfrage-1").await.unwrap();
 
         let gesehen = a.anmeldung.anyid.token_gesehen.lock().unwrap();
-        assert_eq!(gesehen.len(), 4);
+        assert_eq!(gesehen.len(), 5);
         assert!(gesehen.iter().all(|t| t == "anyid-geraetetoken"));
     }
 

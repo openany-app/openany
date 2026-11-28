@@ -106,7 +106,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("  Gerät:      {geraetename}");
                 println!("  Ausweise:   {}", ordner.display());
                 println!(
-                    "\nZum Abgleich:\n  OPENANY_SCHLUESSEL_DATEI={} \\\n    cargo run -p openany-sync --example probe",
+                    "\nZum Abgleich:\n  OPENANY_SCHLUESSEL_DATEI={} \\\n    cargo run -p openany-sync --example probe   (im Repo anyx-hub)",
                     ordner.join("openany-schluessel").display()
                 );
 

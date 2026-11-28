@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use openany_anmeldung::{Kopplung, Kopplungsstand};
+use openany_anmeldung::{Kopplung, Kopplungsstand, ANWENDUNG};
 use openany_direktpost::freischalten::{
     ziffern_wuerfeln, AltesGeraet, Freischaltfehler, Geraeteschluessel, NeuesGeraet,
 };
@@ -343,6 +343,12 @@ pub struct AnfrageAnzeige {
     /// `anmelden` oder `schluessel`.
     art: String,
     seit: String,
+    /// Nur bei der Anmeldung einer ANDEREN Anwendung (etwa anyitem), die
+    /// dieses Geraet bestaetigen darf: ihr Name und der Code zum Vergleichen.
+    /// Dort gibt es keinen PAKE, weil kein Schluessel weitergeht -- siehe
+    /// `fremde_anmeldung_bestaetigen`.
+    anwendung: Option<String>,
+    code: Option<String>,
 }
 
 /// Die offenen Anfragen -- nur, wenn dieses Geraet den Kontoschluessel hat;
@@ -362,17 +368,65 @@ pub async fn freischaltanfragen(
         return Ok(Vec::new());
     }
     Ok(anmeldung
-        .anfragen()
+        .alle_anfragen()
         .await
         .unwrap_or_default()
         .into_iter()
-        .map(|a| AnfrageAnzeige {
-            anfrage: a.anfrage,
-            geraet: a.geraet,
-            art: a.art,
-            seit: a.seit,
+        .map(|a| {
+            let fremd = fremde_anwendung(&a);
+            AnfrageAnzeige {
+                anfrage: a.anfrage,
+                geraet: a.geraet,
+                art: a.art,
+                seit: a.seit,
+                code: if fremd.is_some() { a.code } else { None },
+                anwendung: fremd,
+            }
         })
         .collect())
+}
+
+/// Die Anwendung einer Anfrage, wenn es nicht openany ist. Nur eine
+/// Anmeldung MIT Code zaehlt: Ohne Code gaebe es nichts zu vergleichen.
+fn fremde_anwendung(a: &anyid_client::Anfrage) -> Option<String> {
+    a.anwendung
+        .as_deref()
+        .filter(|app| *app != ANWENDUNG)
+        .filter(|_| a.art == "anmelden" && a.code.as_deref().is_some_and(|c| !c.is_empty()))
+        .map(str::to_string)
+}
+
+/// Die Anmeldung einer anderen Anwendung bestaetigen (etwa „Mit openany
+/// anmelden“ in anyitem). Der Mensch hat den Code auf beiden Bildschirmen
+/// verglichen; einen PAKE gibt es nicht, weil kein Schluessel weitergeht --
+/// dieses Geraet sagt anyid nur: Das bin ich.
+///
+/// Nur fuer Anfragen, die anyid als fremde Anmeldung mit Code meldet. Eine
+/// Anfrage von openany selbst geht weiter nur ueber die 6 Ziffern.
+#[tauri::command]
+pub async fn fremde_anmeldung_bestaetigen(
+    zustand: tauri::State<'_, Arc<Zustand>>,
+    anfrage: String,
+) -> Result<(), String> {
+    let anmeldung = zustand.anmeldung().await?;
+    let gefunden = anmeldung
+        .alle_anfragen()
+        .await
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .find(|a| a.anfrage == anfrage)
+        .ok_or("This request no longer exists.")?;
+    if fremde_anwendung(&gefunden).is_none() {
+        return Err("This request needs the 6 digits.".into());
+    }
+    if !anmeldung
+        .anfrage_bestaetigen(&anfrage)
+        .await
+        .map_err(|e| e.to_string())?
+    {
+        return Err("This request no longer exists.".into());
+    }
+    Ok(())
 }
 
 #[tauri::command]

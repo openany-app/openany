@@ -38,6 +38,11 @@ pub use speicher::{Dateispeicher, Tokenspeicher};
 
 use serde::Deserialize;
 
+/// Fuer [`AnyidClient::anfragen_auch`]: die Anmeldungen JEDER anderen
+/// Anwendung, die dieses Geraet bestaetigen darf. So erscheint eine spaeter
+/// hinzukommende (etwa eine Kasse) ohne neue Fassung der App.
+pub const ALLE: &str = "alle";
+
 /// Was anyid auf den Beginn einer Kopplung antwortet.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Kopplungscodes {
@@ -63,6 +68,16 @@ pub struct Anfrage {
     pub geraet: String,
     pub art: String,
     pub seit: String,
+    /// Fuer welche Anwendung. Fehlt bei einem anyid, das es noch nicht sagt;
+    /// dann ist es die eigene.
+    #[serde(default)]
+    pub anwendung: Option<String>,
+    /// Nur bei der Anmeldung einer ANDEREN Anwendung, die dieses Geraet
+    /// bestaetigen darf (siehe [`AnyidClient::anfragen_auch`]): der kurze
+    /// Code vom Bildschirm des neuen Geraets, zum Vergleichen. Einen PAKE gibt
+    /// es dabei nicht, weil kein Schluessel weitergeht.
+    #[serde(default)]
+    pub code: Option<String>,
 }
 
 /// Der Ausgang eines Abhol-Versuchs.
@@ -118,5 +133,21 @@ mod tests {
         )
         .unwrap();
         assert_eq!(a.art, "anmelden");
+    }
+
+    #[test]
+    fn eine_anfrage_ohne_anwendung_ist_die_eigene() {
+        let alt: Anfrage = serde_json::from_str(
+            r#"{"anfrage":"a1","geraet":"Telefon","art":"anmelden","seit":"2026-11-24T10:00:00+00:00"}"#,
+        )
+        .unwrap();
+        assert_eq!((alt.anwendung, alt.code), (None, None));
+
+        let fremd: Anfrage = serde_json::from_str(
+            r#"{"anfrage":"a2","geraet":"MacBook","art":"anmelden","seit":"2026-11-24T10:00:00+00:00","anwendung":"anyitem","code":"KXRT-MWAP"}"#,
+        )
+        .unwrap();
+        assert_eq!(fremd.anwendung.as_deref(), Some("anyitem"));
+        assert_eq!(fremd.code.as_deref(), Some("KXRT-MWAP"));
     }
 }

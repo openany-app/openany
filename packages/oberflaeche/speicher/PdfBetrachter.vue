@@ -39,6 +39,7 @@
  * privaten Feldern (#…), und die gehen durch einen reaktiven Proxy kaputt.
  * Deshalb gewöhnliche Variablen, keine refs.
  */
+import { eintragen, nochOffen, austragen } from '@oberflaeche/composables/verlaufsrahmen';
 import PasswortFeld from '@oberflaeche/base/PasswortFeld.vue';
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -514,14 +515,14 @@ async function schliessenWollen({ ausZurueck = false } = {}) {
       danger: true,
     });
     if (!verwerfen) {
-      if (ausZurueck && zurueckSchliesst) history.pushState({ ...history.state, dialog: eintrag }, '');
+      if (ausZurueck && zurueckSchliesst) eintragen(eintrag);
       return;
     }
   }
   emit('close');
 }
 
-const onPopstate = () => { if (history.state?.dialog !== eintrag) schliessenWollen({ ausZurueck: true }); };
+const onPopstate = () => { if (!nochOffen(eintrag)) schliessenWollen({ ausZurueck: true }); };
 const onKeydown = (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 's' && speicherbar.value) {
     e.preventDefault();
@@ -543,7 +544,7 @@ const onKeydown = (e) => {
 onMounted(() => {
   window.addEventListener('keydown', onKeydown);
   if (zurueckSchliesst) {
-    history.pushState({ ...history.state, dialog: eintrag }, '');
+    eintragen(eintrag);
     window.addEventListener('popstate', onPopstate);
   }
 });
@@ -551,7 +552,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown);
   if (zurueckSchliesst) {
     window.removeEventListener('popstate', onPopstate);
-    if (history.state?.dialog === eintrag) history.back();
+    austragen(eintrag);
   }
   aufraeumen.abort();
   viewer?.setDocument(null);

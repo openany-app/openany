@@ -3720,6 +3720,7 @@ pub fn starten() {
         freischalten::freischaltung_abbrechen,
         freischalten::freischaltanfragen,
         freischalten::anfrage_freischalten,
+        freischalten::fremde_anmeldung_bestaetigen,
         freischalten::anfrage_ablehnen,
         direktpost::nachrichtenschluessel_ablehnen,
         direktpost::nachrichtenschluessel_zurueckziehen,

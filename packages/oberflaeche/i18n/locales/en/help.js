@@ -211,7 +211,7 @@ export default {
       subs: {
         grundlagen: {
           title: 'Hubs and members',
-          p1: 'A hub is a shared workspace: you invite other users as members, and the invitees accept or decline the invitation. The hub owner manages the members and can also hand the hub over to another member.',
+          p1: 'A hub is a shared space with others: you share notes, calendars, files and pictures, draw on the board and write in the chat. You invite members by their openany name, or nearby even without an account – then both devices show 6 digits and you confirm them. The hub owner manages the members and can also hand the hub over to another member.',
           p2: 'Every hub has four tabs: Items, Board, Members and Chat. It opens on Items. The numbers on the tabs show unread chat messages or how much each tab contains.',
         },
         chat: {
@@ -223,7 +223,7 @@ export default {
         },
         board: {
           title: 'Board',
-          p1: 'Every hub has exactly one board – a shared canvas created together with the hub. Tapping “Board” opens it; “Back” returns to the tab you came from. All members draw, write and arrange on it; saving happens by itself shortly after every change. With “Embed” you place shared images, notes and files of the hub on the board as a card.',
+          p1: 'Every hub has exactly one board – a shared canvas created together with the hub. Tapping “Board” opens it; “Back” returns to the tab you came from. All members draw, write and arrange on it; saving happens by itself shortly after every change. With “Embed” you place shared images, notes and files of the hub on the board as a card. The tools are in the bar below “Board”, with “Embed” at its right end. The lock at the top right keeps a tool active until you release it.',
           p2: 'If several people draw at the same time, the app merges their changes: each element takes its newest version, and deleted stays deleted. With members nearby you draw together live and see each other’s pointers; otherwise the changes arrive with the next sync. The board is end-to-end encrypted.',
         },
         geteilteKalender: {
@@ -334,7 +334,7 @@ export default {
         abgleich: {
           title: 'Syncing with Openany',
           p1: 'Under "Sync" you connect the app to openany.de. If you have no account yet, create one with "Create new account" (see “Creating an account”). If you already have a connected device, you approve the new one on it with 6 digits (see “My devices”). An older account with a password is connected with "Connect to openany.de": the app shows a code that you enter and confirm on the anyid page in the browser. Connecting is optional: without a connection everything stays on this device, and "Disconnect" undoes it at any time without losing any data here.',
-          p2: 'After that, "Sync" syncs in both directions and reports afterwards what was fetched, pushed or skipped. "Fetch everything again" downloads the whole stock again instead of just what is new; nothing is deleted in the process.',
+          p2: 'After that, "Sync" syncs in both directions and reports afterwards what was fetched, pushed or skipped. "Fetch everything again" downloads the whole stock again instead of just what is new; nothing is deleted in the process. It also syncs when you open it if the last sync was more than a quarter of an hour ago.',
           p3: 'With "Refresh in the background" the app syncs by itself roughly every hour – only with a connection and not on a low battery. On mobile data only the list comes, files and pictures only on Wi-Fi. On Wi-Fi it also tries paired nearby devices if Openany is running on them. On a computer Openany syncs every hour while it is running; with "Keep running in the background" it starts when you log in and stays as an icon in the menu bar when you close the window.',
         },
         geraeteNah: {

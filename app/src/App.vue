@@ -231,6 +231,32 @@ async function mitServerAbgleichen() {
     }
 }
 
+/*
+ * Beim Öffnen und beim Zurückholen der App mit openany.de abgleichen, wenn
+ * der letzte Lauf länger als eine Viertelstunde her ist. Sonst sähe man
+ * Änderungen anderer (etwa neue Termine in einem geteilten Kalender) erst
+ * mit dem stündlichen Auffrischer oder per Hand. Leise: Was sich zeigt,
+ * steht in der Ansicht, ein Fehler im Streifen oben.
+ */
+const OEFFNEN_NACH_MS = 15 * 60 * 1000;
+async function beimOeffnenAbgleichen() {
+    await lageLesen().catch(() => {});
+    const l = lage.value;
+    if (!l?.verbunden || !l?.gekoppelt || l.abgleich_laeuft || serverLaeuft.value) return;
+    const zuletzt = l.letzter_lauf ? Date.parse(l.letzter_lauf) : 0;
+    if (Date.now() - zuletzt < OEFFNEN_NACH_MS) return;
+    serverLaeuft.value = true;
+    try {
+        const b = await invoke('abgleichen');
+        if (b.gezogen || b.konflikte || b.inhalte?.geholt) neuAufbauen();
+    } catch {
+        // Läuft schon einer oder kein Netz: Der Streifen oben zeigt es.
+    } finally {
+        serverLaeuft.value = false;
+        lageLesen();
+    }
+}
+
 async function abgleichenAlle() {
     if (laeuftAbgleich.value) return;
     allesLaeuft.value = true;
@@ -328,16 +354,16 @@ function aufgefrischt() {
 
 // Nie zwei Abfragen zugleich: Während der Abgleich seine Liste abarbeitet,
 // hält er den Speicher, und `lage` wartet -- ohne diese Wache stapelten sich
-// die Abfragen der Viertelminute.
-let lageUnterwegs = false;
-async function lageLesen() {
-    if (lageUnterwegs) return;
-    lageUnterwegs = true;
-    try {
-        lage.value = await invoke('lage');
-    } finally {
-        lageUnterwegs = false;
+// die Abfragen der Viertelminute. Wer fragt, während eine läuft, wartet auf
+// sie -- `beimOeffnenAbgleichen` braucht die Lage, nicht nur den Anstoß.
+let lageUnterwegs = null;
+function lageLesen() {
+    if (!lageUnterwegs) {
+        lageUnterwegs = invoke('lage')
+            .then((l) => { lage.value = l; })
+            .finally(() => { lageUnterwegs = null; });
     }
+    return lageUnterwegs;
 }
 
 /*
@@ -491,8 +517,9 @@ onMounted(() => {
     helligkeit.anwenden();
     lageLesen();
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') { aktivMelden(); fristenLesen(); }
+        if (document.visibilityState === 'visible') { aktivMelden(); fristenLesen(); beimOeffnenAbgleichen(); }
     });
+    beimOeffnenAbgleichen();
     setInterval(fristenLesen, 10 * 60 * 1000);
     nahAbgleich.starten();
     history.replaceState({ offen: offen.value }, '');

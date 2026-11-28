@@ -137,16 +137,10 @@ async function loadData() {
     const calRes = await api.getCalendars();
     calendars.value = calRes.data;
 
-    const stored = localStorage.getItem('openany_visible_calendars');
-    if (stored) {
-      try {
-        visibleCalendarIds.value = new Set(JSON.parse(stored));
-      } catch (e) {
-        calendars.value.forEach(c => visibleCalendarIds.value.add(c.id));
-      }
-    } else if (visibleCalendarIds.value.size === 0) {
-      calendars.value.forEach(c => visibleCalendarIds.value.add(c.id));
-    }
+    ausgeblendet = ausgeblendetLesen(calendars.value);
+    visibleCalendarIds.value = new Set(
+      calendars.value.map(c => c.id).filter(id => !ausgeblendet.has(id)),
+    );
     if (props.fokusKalender && !visibleCalendarIds.value.has(props.fokusKalender)) {
       visibleCalendarIds.value = new Set([...visibleCalendarIds.value, props.fokusKalender]);
       persistVisible();
@@ -213,8 +207,43 @@ function setViewMode(modus) {
   localStorage.setItem('openany_calendar_view', modus);
 }
 // ---------- Kalender-Sichtbarkeit ----------
+// Gemerkt wird, was AUSGEBLENDET ist: Ein Kalender, der neu dazukommt – etwa
+// einer, den ein Mitglied im Hub teilt –, ist so von selbst zu sehen.
+const AUSGEBLENDET = 'openany_hidden_calendars';
+// Früher stand hier, was eingeblendet war; einmal umgerechnet.
+const EINGEBLENDET_ALT = 'openany_visible_calendars';
+let ausgeblendet = new Set();
+
+function ausgeblendetLesen(alle) {
+  try {
+    const gemerkt = localStorage.getItem(AUSGEBLENDET);
+    if (gemerkt) return new Set(JSON.parse(gemerkt));
+    const alt = localStorage.getItem(EINGEBLENDET_ALT);
+    if (alt) {
+      const sichtbar = new Set(JSON.parse(alt));
+      const aus = new Set(alle.map(c => c.id).filter(id => !sichtbar.has(id)));
+      localStorage.setItem(AUSGEBLENDET, JSON.stringify(Array.from(aus)));
+      localStorage.removeItem(EINGEBLENDET_ALT);
+      return aus;
+    }
+  } catch {
+    // Ohne lesbaren Speicher ist alles zu sehen.
+  }
+  return new Set();
+}
+
 function persistVisible() {
-  localStorage.setItem('openany_visible_calendars', JSON.stringify(Array.from(visibleCalendarIds.value)));
+  // Ausgeblendet bleibt, was es war, auch wenn der Kalender gerade nicht in
+  // der Liste steht (etwa ein Hub-Kalender ohne Netz).
+  for (const c of calendars.value) {
+    if (visibleCalendarIds.value.has(c.id)) ausgeblendet.delete(c.id);
+    else ausgeblendet.add(c.id);
+  }
+  try {
+    localStorage.setItem(AUSGEBLENDET, JSON.stringify(Array.from(ausgeblendet)));
+  } catch {
+    // Dann gilt es nur bis zum nächsten Öffnen.
+  }
 }
 function toggleCalendarVisibility(id) {
   const s = visibleCalendarIds.value;
