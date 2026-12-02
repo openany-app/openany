@@ -3,27 +3,38 @@
  * Speicher — Dateien und Dokumente, dieselbe Arbeitsfläche wie in der Webapp,
  * mit der lokalen SQLite und der Inhaltsablage dahinter (Phase 3, Stufe A).
  *
- * Die Reiter wie drüben (`frontend/src/views/Files.vue`): Galerie · Dateien ·
- * Dokumente. Die Galerie seit Stufe C.
+ * Die Reiter: Dateien · Medien · Dokumente. Ohne gewählten Reiter steht die
+ * Übersicht da (SpeicherUebersicht.vue); ein Tipp auf den gewählten Reiter
+ * oder auf das Symbol links führt zu ihr zurück. Rechts die Lupe: Sie sucht
+ * über alle drei (SpeicherSuche.vue), ein Treffer führt in seinen Bereich.
  *
  * ÖFFNEN: Bilder, Text, Ton und Video zeigt die Webansicht selbst. Was sie
  * nicht kann (PDF, Office …), geht an ein anderes Programm — auf Android über
  * die Auswahl des Systems, am Schreibtisch an das Standardprogramm. Im
  * Betrachter steht „Mit anderem Programm öffnen" auch für alles andere.
  */
-import { ref, watch, onBeforeUnmount } from 'vue';
+import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
-import { Cloud, CloudOff, FileText, Folder as FolderIcon, Image as ImageIcon, Pin, PinOff } from 'lucide-vue-next';
+import { Cloud, CloudOff, FileText, Folder as FolderIcon, Image as ImageIcon, Pin, PinOff, Search, Upload } from 'lucide-vue-next';
 import { useToast } from '@oberflaeche/composables/useToast';
+import { nachDemSchliessen } from '@oberflaeche/composables/verlaufsrahmen';
 import ModuleHeader from '@oberflaeche/base/ModuleHeader.vue';
 import ModulePage from '@oberflaeche/base/ModulePage.vue';
 import BaseModal from '@oberflaeche/base/BaseModal.vue';
+import BaseButton from '@oberflaeche/base/BaseButton.vue';
+import KameraKnopf from '@oberflaeche/base/KameraKnopf.vue';
+import AktionenMenue from '@oberflaeche/container/AktionenMenue.vue';
+import TonAufnahme from '@oberflaeche/galerie/TonAufnahme.vue';
 import DateiArbeitsflaeche from '@oberflaeche/speicher/DateiArbeitsflaeche.vue';
+import SpeicherSuche from '@oberflaeche/speicher/SpeicherSuche.vue';
+import SpeicherUebersicht from '@oberflaeche/speicher/SpeicherUebersicht.vue';
+import WechselFrage from '@oberflaeche/speicher/WechselFrage.vue';
+import NeuAnlegen from '@oberflaeche/speicher/NeuAnlegen.vue';
+import { inhaltsleser } from '@oberflaeche/speicher/inhaltsleser';
 import GalerieArbeitsflaeche from '@oberflaeche/galerie/GalerieArbeitsflaeche.vue';
 import TexterkennungDialoge from '@oberflaeche/texterkennung/TexterkennungDialoge.vue';
 import { useTexterkennungImSpeicher } from '@oberflaeche/texterkennung/useTexterkennungImSpeicher';
-import { useSpeicherStart } from '@oberflaeche/composables/useSpeicherStart';
 import { lokaleGalerieQuelle } from '../quellen/galerie';
 import { lokaleDateienQuelle, dateiAlsBlob, dateiExternOeffnen, dateiHolen, behaltenSetzen, aufServerSetzen } from '../quellen/dateien';
 
@@ -33,23 +44,119 @@ const props = defineProps({ start: { type: Object, default: null } });
 const { t } = useI18n();
 
 const TABS = [
-    { id: 'gallery', icon: ImageIcon, label: () => t('albums.albums.title') },
     { id: 'files', icon: FolderIcon, label: () => t('files.title') },
+    { id: 'gallery', icon: ImageIcon, label: () => t('albums.albums.title') },
     { id: 'documents', icon: FileText, label: () => t('documents.title') },
 ];
-// Der Reiter aus den Einstellungen (nur auf diesem Gerät; Vorgabe: Dokumente).
-const aktiv = ref(props.start?.tab ?? useSpeicherStart().speicherStart.value);
-// Gleich ein Dokument öffnen (`{ tab, ordner, datei }`, siehe DateiArbeitsflaeche).
-const startDatei = ref(props.start?.datei ? { ordner: props.start.ordner ?? null, datei: props.start.datei } : null);
-if (props.start?.tab) emit('start-verbraucht');
+// Der gewählte Reiter; `null` = die Übersicht.
+const aktiv = ref(null);
+const sucheOffen = ref(false);
+
+function bereichWaehlen(id) {
+    aktiv.value = id;
+    sucheOffen.value = false;
+}
+const zurUebersicht = () => bereichWaehlen(null);
+const reiterTippen = (id) => (aktiv.value === id && !sucheOffen.value ? zurUebersicht() : bereichWaehlen(id));
+
+/*
+ * DIE KNÖPFE DER ÜBERSICHT tun dasselbe wie die in den Bereichen, auf
+ * deren oberster Ebene -- die Arbeitsfläche bietet sie dafür an
+ * (`hinzufuegen`, `ablegen`, Medien auch `hinzufuegenMenue`). Danach steht
+ * man im Bereich und sieht, was ankommt.
+ */
+const flaechen = { files: ref(null), gallery: ref(null), documents: ref(null) };
+const uebersicht = ref(null);
+function imBereich(tab, aktion) {
+    bereichWaehlen(tab);
+    aktion(flaechen[tab].value);
+}
+// Unter Android ist „Hinzufügen“ in den Medien ein Menü; erst die Wahl
+// wechselt in den Bereich.
+const medienMenue = computed(() => flaechen.gallery.value?.hinzufuegenMenue
+    ?.map((a) => ({ ...a, onClick: () => imBereich('gallery', () => a.onClick()) })) ?? null);
+/*
+ * „+ NEU“: Album, Akte oder Ordner anlegen (was, sagt NeuAnlegen.vue) und
+ * die gewählten Dateien hineinlegen -- in der Arbeitsfläche, damit man sieht,
+ * was ankommt.
+ */
+const neuOffen = ref(false);
+const neuLaeuft = ref(false);
+async function neuAnlegen({ name, dateien, bereich }) {
+    neuLaeuft.value = true;
+    let ziel;
+    try {
+        ziel = bereich === 'gallery'
+            ? { album: (await galerie.createAlbum({ name })).data.id }
+            : { ordner: (await quelle.createFolder(null, name, bereich)).data };
+    } catch (e) {
+        toast.error(t('app.speicherAnsicht.neu.fehler', { grund: String(e) }));
+        return;
+    } finally {
+        neuLaeuft.value = false;
+    }
+    // Erst den Dialog ganz schließen, dann hinein (siehe verlaufsrahmen.js).
+    neuOffen.value = false;
+    await nextTick();
+    await nachDemSchliessen();
+    imBereich(bereich, (f) => f.ablegen(dateien, ziel));
+}
+
+// Tonaufnahmen landen in ihrem Album, ohne dass man den Bereich wechselt.
+function tonGespeichert() {
+    flaechen.gallery.value?.neuLaden();
+    uebersicht.value?.neuLaden();
+}
+
+/*
+ * SPRUNG an eine Stelle: `{ tab, ordner?, datei? }` in Dateien und
+ * Dokumenten, `{ tab, album? }` in den Medien. Die Arbeitsfläche des Reiters
+ * nimmt ihn als `oeffnen` und meldet `geoeffnet`. Er kommt von außen
+ * (`start`, etwa aus einer Hub-Freigabe) oder aus der Suche.
+ */
+const sprung = ref(null);
+function springen(ziel) {
+    bereichWaehlen(ziel.tab);
+    sprung.value = ziel;
+}
+
+// Aus der gesammelten Frage: Übersicht und alle drei Bereiche neu, denn ein
+// Ordner liegt jetzt woanders.
+function nachSammelwechsel() {
+    uebersicht.value?.neuLaden();
+    for (const f of Object.values(flaechen)) f.value?.neuLaden();
+}
+
+// Ein Ordner ist eben zu den Medien bzw. Dokumenten gewechselt (S5): dorthin,
+// wo er jetzt liegt.
+function gewechselt({ id, nach }) {
+    springen(nach === 'galerie' ? { tab: 'gallery', album: id } : { tab: 'documents', ordner: id });
+}
+const sprungFuer = (tab) => (sprung.value?.tab === tab ? sprung.value : null);
+
+function vonAussen(s) {
+    if (!s?.tab) return;
+    if (s.datei) springen({ tab: s.tab, ordner: s.ordner ?? null, datei: s.datei });
+    else bereichWaehlen(s.tab);
+    emit('start-verbraucht');
+}
+vonAussen(props.start);
 // Kommt der Sprung, während der Speicher schon offen ist, ändert sich nur
 // `start` -- die Ansicht baut sich nicht neu.
-watch(() => props.start, (s) => {
-    if (!s?.tab) return;
-    aktiv.value = s.tab;
-    if (s.datei) startDatei.value = { ordner: s.ordner ?? null, datei: s.datei };
-    emit('start-verbraucht');
-});
+watch(() => props.start, vonAussen);
+
+/*
+ * Ein Treffer der Suche: Ordner, Akten und Alben öffnen sich, eine Datei im
+ * Betrachter, ein Bild in seinem Album. `zumWeg` führt stattdessen dorthin,
+ * wo der Treffer liegt.
+ */
+function zuTreffer(f, { zumWeg = false } = {}) {
+    const behaelter = f.type === 'folder';
+    const hinein = behaelter && !zumWeg;
+    const ziel = hinein ? f.id : (f.parent_id ?? null);
+    if (f.bereich === 'gallery') springen({ tab: 'gallery', album: ziel });
+    else springen({ tab: f.bereich, ordner: ziel, datei: behaelter || zumWeg ? undefined : f.id });
+}
 
 const betrachter = ref(null); // { datei, url, art } | { datei, fehler }
 
@@ -108,6 +215,18 @@ async function oeffnen(datei) {
 
 const quelle = lokaleDateienQuelle(oeffnen);
 const galerie = lokaleGalerieQuelle();
+const suchen = (q) => invoke('speicher_suchen', { q });
+
+// Den Inhalt der Dateien und Dokumente im Hintergrund lesen, solange der
+// Speicher offen ist -- damit die Suche auch im Text findet.
+const leser = ['files', 'documents'].map((zone) => inhaltsleser(quelle, zone));
+let leserUhr = null;
+// Erst nach den Listen -- der Leser soll sie nicht aufhalten.
+onMounted(() => { leserUhr = setTimeout(() => leser.forEach((l) => l.starten()), 1500); });
+onBeforeUnmount(() => {
+    clearTimeout(leserUhr);
+    leser.forEach((l) => l.anhalten());
+});
 
 /*
  * „Auf diesem Gerät behalten" (Speicherregel „ausgewählt"): an Ordnern und
@@ -183,33 +302,79 @@ onBeforeUnmount(schliessen);
 
 <template>
   <ModulePage>
-    <ModuleHeader :icon="FolderIcon">
+    <ModuleHeader :icon="FolderIcon" :icon-titel="t('app.speicherAnsicht.uebersicht')" @icon="zurUebersicht">
       <div class="flex items-center gap-1 sm:gap-1.5 min-w-0">
         <button
           v-for="tab in TABS"
           :key="tab.id"
-          @click="aktiv = tab.id"
+          @click="reiterTippen(tab.id)"
           :title="tab.label()"
-          class="flex items-center justify-center h-9 gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer min-w-0"
-          :class="aktiv === tab.id ? 'bg-marke text-white shadow-md shadow-marke/30' : 'text-fliess hover:bg-auflage'"
+          class="flex items-center justify-center h-8 gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer min-w-0"
+          :class="aktiv === tab.id && !sucheOffen ? 'bg-marke text-white shadow-md shadow-marke/30' : 'text-fliess hover:bg-auflage'"
         >
           <component :is="tab.icon" class="w-4 h-4 shrink-0" />
           <span class="truncate">{{ tab.label() }}</span>
         </button>
+        <BaseButton
+          groesse="kopf"
+          class="shrink-0"
+          :variant="sucheOffen ? 'primary' : 'secondary'"
+          :title="t('files.search')"
+          :aria-label="t('files.search')"
+          :aria-pressed="sucheOffen"
+          @click="sucheOffen = !sucheOffen"
+        >
+          <Search class="w-4 h-4" />
+        </BaseButton>
       </div>
     </ModuleHeader>
 
+    <!-- Ordner, die woanders besser passen (S5): einmal gesammelt fragen. -->
+    <WechselFrage v-if="!sucheOffen && !aktiv" :quelle="quelle" @gewechselt="nachSammelwechsel" />
+
+    <SpeicherSuche v-if="sucheOffen" :suchen="suchen" :leser="leser"
+                   @oeffnen="zuTreffer" @ordner="(f) => zuTreffer(f, { zumWeg: true })" @schliessen="sucheOffen = false" />
+
+    <SpeicherUebersicht v-else-if="!aktiv" ref="uebersicht" :dateien="quelle" :galerie="galerie"
+                        @oeffnen="springen" @neu="neuOffen = true">
+      <!-- Wie das Menü bei den Medien: auf schmalen Bildschirmen nur das Symbol. -->
+      <template #files>
+        <BaseButton groesse="kopf" variant="secondary" @click="imBereich('files', (f) => f.hinzufuegen())">
+          <Upload class="w-4 h-4" /><span class="hidden sm:inline">{{ t('files.lokal.upload') }}</span>
+        </BaseButton>
+      </template>
+      <template #gallery>
+        <AktionenMenue v-if="medienMenue" :actions="medienMenue" :label="t('albums.detail.lokal.upload')" :icon="Upload" />
+        <BaseButton v-else groesse="kopf" variant="secondary" @click="imBereich('gallery', (f) => f.hinzufuegen())">
+          <Upload class="w-4 h-4" /><span class="hidden sm:inline">{{ t('albums.detail.lokal.upload') }}</span>
+        </BaseButton>
+        <KameraKnopf arten="foto-video" @aufgenommen="(d) => imBereich('gallery', (f) => f.ablegen(d, { kamera: true }))" />
+        <TonAufnahme :aufnehmer="galerie.tonAufnehmer ?? null" :aufnahme-album="galerie.kameraAlbum" @gespeichert="tonGespeichert" />
+      </template>
+      <template #documents>
+        <BaseButton groesse="kopf" variant="secondary" @click="imBereich('documents', (f) => f.hinzufuegen())">
+          <Upload class="w-4 h-4" /><span class="hidden sm:inline">{{ t('documents.lokal.upload') }}</span>
+        </BaseButton>
+        <KameraKnopf arten="scan" @aufgenommen="(d) => imBereich('documents', (f) => f.ablegen(d))" />
+      </template>
+    </SpeicherUebersicht>
+
     <!-- v-show statt v-if: Ordner-Position bleibt beim Reiterwechsel. -->
-    <section v-show="aktiv === 'gallery'">
-      <GalerieArbeitsflaeche :data-source="galerie" lokal :album-aktionen="albumAktionen" :bild-aktion="bildAktion" />
+    <section v-show="!sucheOffen && aktiv === 'files'">
+      <DateiArbeitsflaeche :ref="flaechen.files" zone="files" :data-source="quelle" :erweiterungen="dateiErweiterungen"
+                           :oeffnen="sprungFuer('files')" @geoeffnet="sprung = null"
+                           @gewechselt="gewechselt" />
     </section>
-    <section v-show="aktiv === 'files'">
-      <DateiArbeitsflaeche zone="files" lokal :data-source="quelle" :erweiterungen="dateiErweiterungen" @hilfe="emit('oeffnen', 'help')" />
+    <section v-show="!sucheOffen && aktiv === 'gallery'">
+      <GalerieArbeitsflaeche :ref="flaechen.gallery" :data-source="galerie" :album-aktionen="albumAktionen" :bild-aktion="bildAktion"
+                             :oeffnen="sprungFuer('gallery')" @geoeffnet="sprung = null" />
     </section>
-    <section v-show="aktiv === 'documents'">
-      <DateiArbeitsflaeche zone="documents" lokal :data-source="quelle" :erweiterungen="aktenErweiterungen" :oeffnen="startDatei" @geoeffnet="startDatei = null" @hilfe="emit('oeffnen', 'help')" />
+    <section v-show="!sucheOffen && aktiv === 'documents'">
+      <DateiArbeitsflaeche :ref="flaechen.documents" zone="documents" :data-source="quelle" :erweiterungen="aktenErweiterungen"
+                           :oeffnen="sprungFuer('documents')" @geoeffnet="sprung = null" />
     </section>
 
+    <NeuAnlegen v-if="neuOffen" :laeuft="neuLaeuft" @anlegen="neuAnlegen" @close="neuOffen = false" />
     <TexterkennungDialoge :texterkennung="texterkennung" />
 
     <BaseModal v-if="betrachter" :title="betrachter.datei.name" size="lg" @close="schliessen">

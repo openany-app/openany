@@ -51,11 +51,15 @@ pub struct Mail {
     pub pgp: Option<String>,
     /// `gueltig`, `ungueltig`, `unbekannt` oder `None`.
     pub signatur: Option<String>,
+    /// Der Schluessel aus der Autocrypt-Kopfzeile dieser Mail:
+    /// `(Fingerabdruck, armored)`.
+    pub autocrypt: Option<(String, String)>,
 }
 
 const SPALTEN: &str =
     "id, ordner, uidvalidity, uid, message_id, in_reply_to, referenzen, von_mir, \
-gegenueber, gegenueber_name, betreff, text, zeit, gelesen_at, anhaenge, postfach, pgp, signatur";
+gegenueber, gegenueber_name, betreff, text, zeit, gelesen_at, anhaenge, postfach, pgp, signatur, \
+autocrypt_fingerabdruck, autocrypt_schluessel";
 
 // Eine unlesbare Mail trägt in `text` die verschlüsselte Nachricht -- darin
 // zu suchen träfe Zufall. Betreff und Absender bleiben durchsuchbar.
@@ -90,6 +94,13 @@ fn aus(z: &Row<'_>) -> rusqlite::Result<Mail> {
         postfach: z.get(15)?,
         pgp: z.get(16)?,
         signatur: z.get(17)?,
+        autocrypt: match (
+            z.get::<_, Option<String>>(18)?,
+            z.get::<_, Option<String>>(19)?,
+        ) {
+            (Some(f), Some(k)) => Some((f, k)),
+            _ => None,
+        },
     })
 }
 
@@ -154,7 +165,7 @@ impl Speicher {
         }
         db.execute(
             &format!(
-                "INSERT INTO mails ({SPALTEN}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"
+                "INSERT INTO mails ({SPALTEN}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)"
             ),
             params![
                 m.id,
@@ -174,7 +185,9 @@ impl Speicher {
                 m.anhaenge,
                 m.postfach,
                 m.pgp,
-                m.signatur
+                m.signatur,
+                m.autocrypt.as_ref().map(|a| &a.0),
+                m.autocrypt.as_ref().map(|a| &a.1)
             ],
         )?;
         Ok(true)
@@ -218,7 +231,7 @@ impl Speicher {
         ))?;
         let liste = abfrage
             .query_map(rusqlite::params_from_iter(werte), |z| {
-                Ok((aus(z)?, z.get::<_, i64>(19)? as usize))
+                Ok((aus(z)?, z.get::<_, i64>(21)? as usize))
             })?
             .collect::<Result<_, _>>()?;
         Ok(liste)
@@ -231,6 +244,22 @@ impl Speicher {
                 &format!("SELECT {SPALTEN} FROM mails WHERE id = ?1"),
                 params![id],
                 aus,
+            )
+            .optional()?)
+    }
+
+    /// Der Autocrypt-Schluessel aus der juengsten Mail dieses Absenders,
+    /// die einen mitbrachte: `(Fingerabdruck, armored)`.
+    pub fn mail_autocrypt_von(&self, adresse: &str) -> Ergebnis<Option<(String, String)>> {
+        Ok(self
+            .db()
+            .query_row(
+                "SELECT autocrypt_fingerabdruck, autocrypt_schluessel FROM mails
+                 WHERE gegenueber = lower(trim(?1)) AND von_mir = 0
+                   AND autocrypt_fingerabdruck IS NOT NULL AND autocrypt_schluessel IS NOT NULL
+                 ORDER BY zeit DESC LIMIT 1",
+                params![adresse],
+                |z| Ok((z.get(0)?, z.get(1)?)),
             )
             .optional()?)
     }
@@ -365,6 +394,26 @@ mod tests {
             anhaenge: "[]".into(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn der_autocrypt_schluessel_bleibt_an_der_mail() {
+        let s = Speicher::im_arbeitsspeicher().unwrap();
+        let mut alt = m("a", "a@t", "INBOX", 1, false);
+        alt.autocrypt = Some(("ALT".into(), "k-alt".into()));
+        let mut neu = m("b", "b@t", "INBOX", 2, false);
+        neu.autocrypt = Some(("NEU".into(), "k-neu".into()));
+        let ohne = m("c", "c@t", "INBOX", 3, false);
+        for x in [&alt, &neu, &ohne] {
+            s.mail_ablegen(x).unwrap();
+        }
+        assert_eq!(s.mail("b").unwrap().unwrap().autocrypt, neu.autocrypt);
+        assert_eq!(s.mail("c").unwrap().unwrap().autocrypt, None);
+        assert_eq!(
+            s.mail_autocrypt_von("Ferdinand@Beispiel.test").unwrap(),
+            Some(("NEU".into(), "k-neu".into()))
+        );
+        assert_eq!(s.mail_autocrypt_von("niemand@beispiel.test").unwrap(), None);
     }
 
     #[test]

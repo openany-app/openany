@@ -3,8 +3,8 @@ import { Sun, Moon, Sparkles } from 'lucide-vue-next';
 
 /*
  * Hell, dunkel oder dem System folgen — die zweite Achse neben dem Design.
- * Eine Fassung für Webapp und Programm, mit denselben Werten im selben
- * Schluessel.
+ * Eine Fassung für die App und die Seiten von openany.de, mit denselben
+ * Werten im selben Schluessel.
  *
  * Werte in localStorage 'openany_theme': 'auto' | 'light' | 'dark'.
  * Wirkung: Klasse `dark` am <html>-Element.

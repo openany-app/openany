@@ -44,11 +44,9 @@ fn hex(d: impl AsRef<[u8]>) -> String {
 /// So viel je Anfrage beim Holen.
 const STUECK: u64 = 8 * 1024 * 1024;
 
-/// Was zu einer geoeffneten Sache gehoert, um ihre Bytes zu holen.
+/// Was zu einer geoeffneten Datei gehoert, um ihre Bytes zu holen.
 #[derive(Clone)]
 struct Offen {
-    /// `media` oder `file_node`.
-    art: &'static str,
     inhalt: Option<Inhaltsschluessel>,
     vorschau: Option<Inhaltsschluessel>,
 }
@@ -93,16 +91,17 @@ pub(crate) async fn sache_teilen(
     let client = projektchat::verbunden(zustand).await?;
     let (name, zone) = {
         let speicher = zustand.speicher.lock().await;
-        match art.as_str() {
-            "album" => speicher.album(&ziel).map_err(text)?.map(|a| (a.name, None)),
-            "ordner" => speicher
-                .datei(&ziel)
-                .map_err(text)?
-                .filter(|d| d.ist_ordner)
-                .map(|d| (d.name, Some(d.zone))),
-            _ => return Err("Unknown kind.".into()),
+        // Ein Album ist ein Ordner der Zone `galerie`; geteilt wird es wie
+        // jeder Ordner, die Zone im Kopf sagt den Mitgliedern, was es ist.
+        if art != "ordner" {
+            return Err("Unknown kind.".into());
         }
-        .ok_or("This album or folder no longer exists.")?
+        speicher
+            .datei(&ziel)
+            .map_err(text)?
+            .filter(|d| d.ist_ordner)
+            .map(|d| (d.name, Some(d.zone)))
+            .ok_or("This album or folder no longer exists.")?
     };
     let kopf = Kopf {
         v: 1,
@@ -118,18 +117,7 @@ pub(crate) async fn sache_teilen(
         let speicher = zustand.speicher.lock().await;
         let karte = mappenteilen::dateifreigaben(&speicher, std::slice::from_ref(&f));
         for uuid in karte.keys() {
-            let art = if art == "ordner" {
-                Some(Art::Datei)
-            } else if speicher.album(uuid).ok().flatten().is_some() {
-                Some(Art::Album)
-            } else if speicher.bild(uuid).ok().flatten().is_some() {
-                Some(Art::Medium)
-            } else {
-                None
-            };
-            if let Some(a) = art {
-                speicher.merken(&a, uuid, Was::Da).map_err(text)?;
-            }
+            speicher.merken(&Art::Datei, uuid, Was::Da).map_err(text)?;
         }
     }
     let _ = crate::server_abgleich(zustand, false).await;
@@ -168,9 +156,8 @@ fn als_eintrag(art: Art, v: &Value) -> Option<Eintrag> {
 struct Geoeffnet {
     kopf: Kopf,
     stufe: Value,
-    alben: Vec<Eintrag>,
+    /// Ordner und Dateien -- auch Alben und Bilder (Zone `galerie`).
     dateien: Vec<Eintrag>,
-    bilder: Vec<Eintrag>,
     anhaenge: Vec<Eintrag>,
 }
 
@@ -204,19 +191,13 @@ async fn oeffnen(
     let mut aus = Geoeffnet {
         kopf,
         stufe: m.get("stufe").cloned().unwrap_or(Value::Null),
-        alben: Vec::new(),
         dateien: Vec::new(),
-        bilder: Vec::new(),
         anhaenge: Vec::new(),
     };
     let mut schluessel = Vec::new();
-    for (feld, art) in [
-        ("alben", Art::Album),
-        ("dateien", Art::Datei),
-        ("bilder", Art::Medium),
-    ] {
-        for v in liste(feld) {
-            let Some(e) = als_eintrag(art.clone(), &v) else {
+    {
+        for v in liste("dateien") {
+            let Some(e) = als_eintrag(Art::Datei, &v) else {
                 continue;
             };
             let Some(geraet) = e.felder.get("geraet").and_then(Value::as_i64) else {
@@ -232,21 +213,12 @@ async fn oeffnen(
                 schluessel.push((
                     g.eintrag.key.clone(),
                     Offen {
-                        art: if art == Art::Medium {
-                            "media"
-                        } else {
-                            "file_node"
-                        },
                         inhalt: g.inhalt,
                         vorschau: g.vorschau,
                     },
                 ));
             }
-            match art {
-                Art::Album => aus.alben.push(g.eintrag),
-                Art::Datei => aus.dateien.push(g.eintrag),
-                _ => aus.bilder.push(g.eintrag),
-            }
+            aus.dateien.push(g.eintrag);
         }
     }
     for v in liste("anhaenge") {
@@ -292,6 +264,8 @@ fn wert(e: &Eintrag, feld: &str) -> Value {
 
 /// Was in einer geteilten Freigabe liegt -- Alben, Ordner, Dateien, Bilder,
 /// im Klartext, mit dem Pfad, wo Original bzw. Vorschau schon hier liegen.
+/// Alben und Bilder sind Ordner und Dateien der Zone `galerie`; getrennt
+/// genannt, damit die Oberfläche sie als Raster zeigt.
 #[tauri::command]
 pub async fn projekt_freigabe_sachen(
     zustand: tauri::State<'_, Arc<Zustand>>,
@@ -301,21 +275,33 @@ pub async fn projekt_freigabe_sachen(
     let client = projektchat::verbunden(&zustand).await?;
     let g = oeffnen(&zustand, &client, &projekt, &freigabe).await?;
     let pfad_von = |e: &Eintrag, feld: &str| e.text(feld).and_then(|a| liegt_hier(&zustand, a));
+    let ordner = |e: &Eintrag| {
+        e.felder
+            .get("is_folder")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    };
+    let medien = |e: &Eintrag| e.text("zone") == Some(crate::galeriebefehle::GALERIE);
+    let (alben, sonst): (Vec<&Eintrag>, Vec<&Eintrag>) =
+        g.dateien.iter().partition(|e| medien(e) && ordner(e));
+    let (bilder, dateien): (Vec<&Eintrag>, Vec<&Eintrag>) =
+        sonst.into_iter().partition(|e| medien(e));
     Ok(json!({
         "name": g.kopf.name,
         "wurzel": g.kopf.wurzel,
+        "zone": g.kopf.zone,
         "stufe": g.stufe,
-        "alben": g.alben.iter().map(|a| json!({
+        "alben": alben.iter().map(|a| json!({
             "uuid": a.key, "name": wert(a, "name"), "eltern": wert(a, "parent"),
         })).collect::<Vec<_>>(),
-        "dateien": g.dateien.iter().map(|d| json!({
+        "dateien": dateien.iter().map(|d| json!({
             "uuid": d.key, "name": wert(d, "name"), "eltern": wert(d, "parent"),
             "ordner": d.felder.get("is_folder").and_then(Value::as_bool).unwrap_or(false),
             "zone": wert(d, "zone"), "groesse": wert(d, "size"), "mime": wert(d, "mime_type"),
             "pfad": pfad_von(d, "hash"),
         })).collect::<Vec<_>>(),
-        "bilder": g.bilder.iter().map(|b| json!({
-            "uuid": b.key, "name": wert(b, "name"), "album": wert(b, "album"),
+        "bilder": bilder.iter().map(|b| json!({
+            "uuid": b.key, "name": wert(b, "name"), "album": wert(b, "parent"),
             "groesse": wert(b, "size"), "mime": wert(b, "mime_type"),
             "pfad": pfad_von(b, "hash"),
             "vorschau_pfad": pfad_von(b, "thumb_hash"),
@@ -341,7 +327,11 @@ async fn holen(
     if let Some(p) = liegt_hier(zustand, &k.abdruck) {
         return Ok(p);
     }
-    let art = if vorschau { "media_vorschau" } else { o.art };
+    let art = if vorschau {
+        "file_node_vorschau"
+    } else {
+        "file_node"
+    };
     let chiffrat = zustand.inhalte.zwischenpfad().map_err(text)?;
     let _weg = Weg(&chiffrat);
     {

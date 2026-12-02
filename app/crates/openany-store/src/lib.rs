@@ -45,7 +45,6 @@ mod aussen;
 mod dateien;
 mod dateiordner;
 mod davnamen;
-mod galerie;
 mod inhalt_dort;
 mod inhalte;
 mod inhaltsschluessel;
@@ -73,7 +72,6 @@ pub use aussen::Aussen;
 pub use dateien::Datei;
 pub use dateiordner::{scannen, Ausnahmen, Bericht, Fund, Ordnerpaar, Scan, Stand};
 pub use davnamen::Davname;
-pub use galerie::{Album, Bild};
 pub use inhalte::{Inhalte, Ladung};
 pub use inhaltsschluessel::Inhaltsschluessel;
 pub use kontaktfotos::{fotoabdruck, FotoHinaus};
@@ -83,11 +81,15 @@ pub use nachrichten::{Nachricht, NACHRICHTEN_SEITE};
 pub use notizbuch::{mappen_id, Filter, Graphknoten, Mappe, Notizgraph, Seite, PRO_SEITE};
 pub use notizordner::{Spiegelbericht, Verbindung};
 pub use notizordner_bilder::{ist_bild, Bilderlauf, Bildfund};
-pub use papierkorb::{Weggelegt, PAPIERKORB_SEITE, PAPIERKORB_TAGE};
+pub use papierkorb::{
+    ist_datei as papierkorb_ist_datei, Weggelegt, PAPIERKORB_SEITE, PAPIERKORB_TAGE,
+};
 pub use pgp::{Abgelegt as PgpAbgelegt, PgpSchluessel};
 pub use projekte::{Projekt, Projektaenderung, Projektsache};
 pub use protokoll::{Aenderung, Protokoll};
-pub use sachen::{Geprueft, Kalender, Kontakt, Notiz, Termin, Weg};
+pub use sachen::{
+    adresse_gleich, Geprueft, Kalender, Kontakt, Notiz, PgpAmWeg, PgpGesehen, Termin, Weg,
+};
 pub use uebernahmen::{Eingereiht, NeueUebernahme, NichtUebernommen, Uebernahme, Uebernahmestand};
 pub use verlaufsfilter::Verlaufsfilter;
 

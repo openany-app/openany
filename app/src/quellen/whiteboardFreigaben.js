@@ -21,7 +21,9 @@ import { mimeAus } from './ablage';
 /** Die Freigaben des Projekts, die sich öffnen lassen. */
 export async function freigaben(projekt) {
   const liste = (await quelle.mappen(projekt)).mappen ?? [];
-  return liste.filter((m) => m.name).map((m) => ({ uuid: m.uuid, art: m.art, name: m.name }));
+  // Ein Album ist ein Ordner der Zone `galerie` (docs/plan-medien-als-dateien.md).
+  const art = (m) => (m.art === 'ordner' && m.zone === 'galerie' ? 'album' : m.art);
+  return liste.filter((m) => m.name).map((m) => ({ uuid: m.uuid, art: art(m), name: m.name }));
 }
 
 /** Was in einer Freigabe liegt, in der einen Form (siehe oben). */

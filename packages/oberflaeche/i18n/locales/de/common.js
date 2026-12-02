@@ -53,6 +53,7 @@ export default {
     extern: 'Mit anderem Programm öffnen',
   },
   kameraFoto: 'Foto aufnehmen',
+  kameraScan: 'Scannen – mit Texterkennung',
   kameraVideo: 'Video aufnehmen',
   finden: 'Finden',
   aktionen: 'Aktionen',
@@ -108,7 +109,7 @@ export default {
     keinPlatzVorab: 'Auf diesem Gerät ist nicht genug Platz: {gebraucht} gebraucht, {frei} frei.',
     hierAblegen: 'Hier ablegen',
     nachAlbum: 'Album „{name}“',
-    nachMediathek: 'Mediathek',
+    nachMediathek: 'Medien',
     nachOrdner: 'Ordner „{name}“',
     nachDateien: 'Dateien',
     hinweisAlben: 'Ordner werden eigene Alben.',
@@ -120,5 +121,16 @@ export default {
       zu_gross: 'Größer als 1 GB.',
       kein_platz: 'Auf diesem Gerät war kein Platz mehr.',
     },
+  },
+  // Willkommen in einem leeren Bereich (base/Willkommen.vue).
+  willkommen: {
+    notizen: 'Schreib wie in einer Textverarbeitung oder mit Markdown-Kürzeln, ordne Notizen in Mappen und verbinde sie mit [[Wikilinks]] – der Graph zeigt dir, wie alles zusammenhängt. Lesen können deine Notizen nur deine eigenen Geräte, und auf Knopfdruck wird aus einer Notiz ein PDF.',
+    kalender: 'Führe so viele Kalender, wie du brauchst – privat, Familie, Verein –, jeden in eigener Farbe, und hole bestehende per ICS-Datei oder Abo-Adresse dazu. Entschlüsseln können deine Termine nur deine eigenen, freigegebenen Geräte. In einem Hub teilst du einen Kalender mit anderen, und nur die Mitglieder sehen ihn.',
+    dateien: 'Für alles, was kein Foto und kein Schriftstück ist: Ordner wie am Rechner, verschlüsselt und auf all deinen Geräten.',
+    medien: 'Fotos, Videos und Tonaufnahmen in Alben. Übernimm die Fotos deines Telefons oder lass neue von selbst hereinkommen – auf Wunsch bleibt auf dem Gerät nur die Vorschau.',
+    dokumente: 'Schriftstücke in Akten. Fotografier einen Brief ab, und dein Gerät macht daraus ein durchsuchbares PDF – die Texterkennung läuft nur bei dir, das Bild wird nirgendwo hingeschickt.',
+    hubs: 'Ein Hub ist ein gemeinsamer Ort mit anderen: Ihr teilt Notizen, Kalender, Dateien und Alben, zeichnet zusammen auf dem Board und schreibt im Chat – über openany.de oder ganz ohne Server, nur vor Ort im selben WLAN.',
+    adressbuch: 'Ein Kontakt hält fest, wie jemand erreichbar ist: Telefon, E-Mail und Anschrift, aber auch Matrix-Kennung, Meshtastic und Openany-Name – und an der E-Mail-Adresse den PGP-Schlüssel für verschlüsselte Mails. Dein Adressbuch gleicht sich mit dem deines Android-Telefons ab, am Rechner mit Thunderbird oder Apple Kontakte, und eine vCard-Datei liest du in einem Schritt ein. Mit der Sicherheitsnummer prüft ihr, dass bei euren Nachrichten niemand mitliest.',
+    nachrichten: 'Schreib anderen direkt und Ende-zu-Ende verschlüsselt – als Empfänger genügt der Openany-Name. Hier laufen auch deine E-Mail-Postfächer, auf Wunsch mit OpenPGP, und Matrix zusammen, und vor Ort gehen Nachrichten sogar ohne Internet.',
   },
 };

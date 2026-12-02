@@ -19,9 +19,8 @@
 use crate::entscheidung::{entscheiden, ursprung_waehlen, Entscheidung};
 use crate::gegenstelle::Gegenstelle;
 use crate::hinaus::{
-    album_aus_eintrag, album_gleich, anhang_aus_eintrag, auf_server_uebernehmen,
-    ausserhalb_behaelter, bild_aus_eintrag, bild_gleich, datei_aus_eintrag, datei_gleich,
-    freie_zk_id, geprueft_von, hinausbringen, ist_speicherart, konflikttitel,
+    anhang_aus_eintrag, auf_server_uebernehmen, ausserhalb_behaelter, datei_aus_eintrag,
+    datei_gleich, freie_zk_id, geprueft_von, hinausbringen, ist_speicherart, konflikttitel,
     mappenangaben_aus_eintrag, mappenangaben_gleich, wege_von,
 };
 use crate::zugang::Speicherzugang;
@@ -388,11 +387,11 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 // noch hinaus muss, gewinnt -- sie geht gleich im Schieben
                 // hinueber (`Speicher::steht_aus`).
                 //
-                // Dateien, Alben und Bilder ebenso: Ein Upload kommt beim
-                // naechsten Lauf als Aenderung vom Server zurueck. Liegt das
-                // Bild bis dahin schon im Papierkorb, holte dieses Echo es
+                // Dateien (auch Bilder) ebenso: Ein Upload kommt beim
+                // naechsten Lauf als Aenderung vom Server zurueck. Liegt die
+                // Datei bis dahin schon im Papierkorb, holte dieses Echo sie
                 // sonst heraus, bevor der Papierkorb hinausgeht.
-                Art::Kalender | Art::Kontakt | Art::Datei | Art::Album | Art::Medium
+                Art::Kalender | Art::Kontakt | Art::Datei
                     if s.steht_aus(self.basis(), &eintrag.art, &eintrag.key)? =>
                 {
                     Ok(())
@@ -400,8 +399,6 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 Art::Kalender => self.kalender_ziehen(s, eintrag, bericht),
                 Art::Kontakt => self.kontakt_ziehen(s, eintrag, vorab.foto, bericht),
                 Art::Datei => self.datei_ziehen(s, eintrag, bericht),
-                Art::Album => self.album_ziehen(s, eintrag, bericht),
-                Art::Medium => self.bild_ziehen(s, eintrag, bericht),
                 Art::Notizanhang => self.anhang_ziehen(s, eintrag, bericht),
                 Art::Mappe => self.mappe_ziehen(s, eintrag, bericht),
                 // WELCHE PROJEKTE ES GIBT, sagt nur dieser Strom -- der
@@ -653,26 +650,6 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         Ok(())
     }
 
-    fn album_ziehen(
-        &self,
-        s: &Speicher,
-        eintrag: &Eintrag,
-        bericht: &mut Bericht,
-    ) -> Result<(), Lauffehler> {
-        let Some(neu) = album_aus_eintrag(eintrag) else {
-            bericht.ueberspringen("album without required fields");
-            return Ok(());
-        };
-        if let Some(da) = s.album(&eintrag.key)? {
-            if album_gleich(&da, &neu) {
-                return Ok(());
-            }
-        }
-        s.album_schreiben(&neu, Protokoll::Von(self.basis()))?;
-        bericht.gezogen += 1;
-        Ok(())
-    }
-
     /// Ein Notiz-Anhang -- eine ZUORDNUNG, keine Datei.
     ///
     /// **Es reisen keine Bytes.** Der Eintrag nennt Mappe, Pfad und das Ziel
@@ -722,26 +699,6 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
             }
         }
         s.mappenangaben_schreiben(&neu, Protokoll::Von(self.basis()))?;
-        bericht.gezogen += 1;
-        Ok(())
-    }
-
-    fn bild_ziehen(
-        &self,
-        s: &Speicher,
-        eintrag: &Eintrag,
-        bericht: &mut Bericht,
-    ) -> Result<(), Lauffehler> {
-        let Some(neu) = bild_aus_eintrag(eintrag) else {
-            bericht.ueberspringen("picture without required fields");
-            return Ok(());
-        };
-        if let Some(da) = s.bild(&eintrag.key)? {
-            if bild_gleich(&da, &neu) {
-                return Ok(());
-            }
-        }
-        s.bild_schreiben(&neu, Protokoll::Von(self.basis()))?;
         bericht.gezogen += 1;
         Ok(())
     }
@@ -1371,7 +1328,7 @@ mod tests {
         Eintrag::neu(Art::Notizanhang, format!("{mappe}|{pfad}"), Was::Da)
             .mit("folder", mappe)
             .mit("path", pfad)
-            .mit("target_type", "media")
+            .mit("target_type", "file_node")
             .mit("target_uuid", ziel)
     }
 
@@ -1379,7 +1336,7 @@ mod tests {
         let a = openany_store::Anhang {
             mappe: "Reise".into(),
             pfad: "strand.jpg".into(),
-            ziel_art: "media".into(),
+            ziel_art: "file_node".into(),
             ziel_uuid: "bild-1".into(),
             groesse: 1234,
             abdruck: Some("abc".into()),
@@ -1533,7 +1490,7 @@ mod tests {
         assert_eq!(e.key, "Reise|strand.jpg");
         assert_eq!(e.text("folder"), Some("Reise"));
         assert_eq!(e.text("path"), Some("strand.jpg"));
-        assert_eq!(e.text("target_type"), Some("media"));
+        assert_eq!(e.text("target_type"), Some("file_node"));
         assert_eq!(e.text("target_uuid"), Some("bild-1"));
         assert_eq!(e.text("hash"), Some("abc"));
         assert_eq!(e.text("thumb_hash"), Some("def"));
@@ -1603,7 +1560,21 @@ mod tests {
 
         let anhang = s.anhang("UniStuff/BWL", "bild.png").unwrap().unwrap();
         assert_eq!(anhang.ziel_uuid, "ab16147a");
-        assert_eq!(anhang.ziel_art, "media");
+        assert_eq!(anhang.ziel_art, "file_node");
+    }
+
+    /// Ein Anhang auf ein früheres Medium (vor „Medien als Dateien“) hat kein
+    /// Ziel mehr -- er wird übergangen, die Notiz zeigt einen Platzhalter.
+    #[tokio::test]
+    async fn ein_anhang_auf_ein_frueheres_medium_wird_uebergangen() {
+        let s = speicher();
+        let alt = anhang_eintrag("Reise", "strand.jpg", "b-1").mit("target_type", "media");
+        let server = Pappserver::neu().seite(seite(1, false, vec![alt]));
+
+        let bericht = Laeufer::neu(&s, &server, "Tablet").lauf().await;
+
+        assert_eq!(bericht.gezogen, 0);
+        assert!(s.anhang("Reise", "strand.jpg").unwrap().is_none());
     }
 
     /// Ohne Ziel ist ein Anhang ein Verweis ins Leere -- drueben kann
@@ -1614,7 +1585,7 @@ mod tests {
         let ohne = Eintrag::neu(Art::Notizanhang, "Mappe|bild.png", Was::Da)
             .mit("folder", "Mappe")
             .mit("path", "bild.png")
-            .mit("target_type", "media");
+            .mit("target_type", "file_node");
         let server = Pappserver::neu().seite(seite(1, false, vec![ohne]));
 
         let bericht = Laeufer::neu(&s, &server, "Tablet").lauf().await;
@@ -1934,7 +1905,7 @@ mod tests {
             false,
             vec![
                 Eintrag::neu(Art::Unbekannt("rezept".into()), "r-1", Was::Da),
-                Eintrag::neu(Art::Album, "a-1", Was::Da),
+                Eintrag::neu(Art::Datei, "a-1", Was::Da),
                 Eintrag::neu(Art::Kalender, "k-1", Was::Da).mit("name", "Privat"),
             ],
         ));
@@ -1951,7 +1922,7 @@ mod tests {
                 .get("unknown kind \"rezept\" (newer counterpart)"),
             Some(&1)
         );
-        // Der Pappserver traegt keine Dateien -- das Album faellt schon an
+        // Der Pappserver traegt keine Dateien -- die Datei faellt schon an
         // der Vereinbarung, nicht erst an den Feldern.
         assert_eq!(
             bericht
@@ -2495,11 +2466,13 @@ mod tests {
                         art: "phone".into(),
                         beschriftung: Some("mobil".into()),
                         wert: "0171".into(),
+                        ..Default::default()
                     },
                     Weg {
                         art: "matrix".into(),
                         beschriftung: None,
                         wert: "@hannah:matrix.org".into(),
+                        ..Default::default()
                     },
                 ],
                 ..Default::default()
@@ -2574,16 +2547,19 @@ mod tests {
                         art: "phone".into(),
                         beschriftung: None,
                         wert: "0171".into(),
+                        ..Default::default()
                     },
                     Weg {
                         art: "matrix".into(),
                         beschriftung: None,
                         wert: "@alt:m.org".into(),
+                        ..Default::default()
                     },
                     Weg {
                         art: "meshtastic".into(),
                         beschriftung: None,
                         wert: "!1".into(),
+                        ..Default::default()
                     },
                 ],
                 ..Default::default()

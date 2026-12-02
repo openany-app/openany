@@ -11,9 +11,8 @@ import {
 } from 'lucide-vue-next';
 import { hilfeGliederung } from '@oberflaeche/shared/helpOutline';
 
-// Im gemeinsamen Paket: Der Sprung zu einer Stelle kommt
-// als Eigenschaft (`anker`) herein statt aus der Route: Die Webapp setzt ihn
-// aus `#…` in der Adresse, das Programm hat keine.
+// Der Sprung zu einer Stelle kommt als Eigenschaft (`anker`) herein; die App
+// hat keine Adresse, aus der er sich lesen ließe.
 const props = defineProps({
   anker: { type: String, default: '' },
   // Die Versionsnummer der App; ohne sie steht keine Zeile da.
@@ -99,7 +98,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <div class="max-w-seite mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <header class="karte shadow-sm p-5 mb-6">
       <div class="flex items-center gap-3 mb-2">
         <div class="w-10 h-10 rounded-xl bg-marke-leise flex items-center justify-center text-marke">
@@ -181,8 +180,8 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
           </div>
         </section>
 
-        <!-- Am Ende: Support (docs/plan-support.md). Das Programm setzt hier
-             das Formular ein, die Webapp einen Hinweis auf die App. -->
+        <!-- Am Ende: Support (docs/plan-support.md); die App setzt hier das
+             Formular ein. -->
         <section v-if="$slots.ende" id="support" class="scroll-mt-20 mt-12 pt-10 border-t border-linie">
           <slot name="ende" />
         </section>

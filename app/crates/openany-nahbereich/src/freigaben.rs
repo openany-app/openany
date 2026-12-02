@@ -19,10 +19,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const NOTIZ_MAPPE: &str = "note_folder";
-/// Ein Ordner aus Dateien oder Dokumente (Schluessel: seine uuid).
+/// Ein Ordner aus Dateien, Medien oder Dokumenten (Schluessel: seine uuid).
+/// Ein Album ist seit „Medien als Dateien“ ein Ordner der Zone `galerie`.
 pub const ORDNER: &str = "file_folder";
-/// Ein Album der Galerie (Schluessel: seine uuid).
-pub const ALBUM: &str = "album";
 /// Ein eigener Kalender (Schluessel: seine uuid), nur zum Lesen (E7,
 /// docs/plan-projekte-eine-art.md).
 pub const KALENDER: &str = "calendar";

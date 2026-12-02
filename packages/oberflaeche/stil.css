@@ -1,5 +1,6 @@
 /* ---------------------------------------------------------------------------
-   DAS AUSSEHEN VON OPENANY -- fuer Webapp und Programm dieselbe Datei.
+   DAS AUSSEHEN VON OPENANY -- fuer die App und die Seiten von openany.de
+   dieselbe Datei.
 
    Eingebunden aus der Einstiegs-CSS der jeweiligen Anwendung, NACH
    `@import "tailwindcss"` und mit `@source` auf dieses Paket (siehe README).
@@ -20,11 +21,19 @@
 :root {
   --rand-oben: env(safe-area-inset-top, 0px);
   --rand-unten: env(safe-area-inset-bottom, 0px);
+  /* Das Menü oben (KopfZeile, h-16) gibt es erst ab md; darunter klebt die
+     Kopfleiste der Ansicht (#kopfleiste in der Schale). */
+  --menue-hoehe: 0px;
   --rand-links: env(safe-area-inset-left, 0px);
   --rand-rechts: env(safe-area-inset-right, 0px);
   /* Nur im Programm auf Android gesetzt; im Browser meldet visualViewport die
      Tastatur selbst. */
   --rand-tastatur: 0px;
+}
+@media (min-width: 768px) {
+  :root {
+    --menue-hoehe: 4rem;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -55,6 +64,13 @@
 
 @theme {
   --font-family-sans: "Inter", "system-ui", "sans-serif";
+
+  /* Zwei Breiten für alle Ansichten. `max-w-seite`: Menü, Kopfleiste und
+     Inhalt stehen bündig darauf; Ränder erscheinen erst über 1920 px.
+     `max-w-lesen`: Fließtext (Notizen) und eine an die Breite gepasste
+     PDF-Seite -- über die ganze Seitenbreite liefen Zeilen zu lang. */
+  --container-seite: 120rem;
+  --container-lesen: 48rem;
 
   /* -------------------------------------------------------------------------
      DIE GRAUTOENE: EIN NAME JE ROLLE
@@ -423,8 +439,17 @@ html.design-flieder.dark .chat-bg {
   }
 }
 
-@media (max-width: 767.98px) {
-  .modul-seite > * {
+/* Ohne Rand bis an den Fensterrand, auf jeder Breite bis zur Seitenbreite
+   (`--container-seite`, 1920 px): Kästen verlieren Seitenlinien und runde
+   Ecken. Erst darüber, wo die Seite frei in der Mitte steht, sind sie wieder
+   gerahmt. */
+@media (max-width: 119.99rem) {
+  /* `randlos-stapel`: ein Stapel innerhalb der Seite, dessen Kästen genauso
+     randlos stehen (Speicher, Medien). `kasten-randlos`: ein einzelner,
+     tiefer verschachtelter Kasten (Speicher-Übersicht). */
+  .modul-seite > *,
+  .randlos-stapel > *,
+  .kasten-randlos {
     border-left-width: 0;
     border-right-width: 0;
     border-radius: 0;

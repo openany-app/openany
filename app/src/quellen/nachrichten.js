@@ -123,12 +123,7 @@ export const mailQuelle = {
     pgpEntfernen: (adresse) => invoke('mail_pgp_entfernen', { adresse }),
     pgpAusfuhr: (adresse, passphrase) => invoke('mail_pgp_ausfuhr', { adresse, passphrase }),
     pgpOeffentlich: (adresse) => invoke('mail_pgp_oeffentlich', { adresse }),
-    // ... und die öffentlichen der Gegenüber, nur auf diesem Gerät.
-    pgpListe: () => invoke('mail_pgp_liste'),
-    pgpSuchen: (adresse, schluesselserver = false) => invoke('mail_pgp_suchen', { adresse, schluesselserver }),
-    pgpHand: (daten) => invoke('mail_pgp_hand', { daten }),
-    pgpVergessen: (adresse) => invoke('mail_pgp_vergessen', { adresse }),
-    pgpWechselGesehen: (adresse) => invoke('mail_pgp_wechsel_gesehen', { adresse }),
+    // Die öffentlichen der Gegenüber liegen am Kontakt (adressbuch.js).
 };
 
 export const nachrichtenQuelle = {
@@ -165,6 +160,8 @@ export const nachrichtenQuelle = {
     anfragenErlauben: (an) => invoke('nah_anfragen_erlauben', { an }),
     // OpenPGP im Schreibfeld: eigener Schlüssel da, Empfänger bekannt?
     pgpStatus: (von, an) => invoke('mail_pgp_status', { von, an }),
+    // Absender ohne Kontakt: einen anlegen, mit dem Schlüssel aus seiner Mail.
+    alsKontakt: (adresse, name) => invoke('mail_als_kontakt', { adresse, name }),
     anhang: anhangBytes,
     anhangSpeichern,
     anhangAufsGeraet,

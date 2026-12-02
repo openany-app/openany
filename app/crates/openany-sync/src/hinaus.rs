@@ -216,50 +216,9 @@ pub(crate) fn hinausbringen(
                     .mit("size", d.groesse)
                     .mit("mime_type", d.mime)
                     .mit("hash", nullbar(d.abdruck))
+                    .mit("thumb_hash", nullbar(d.vorschau))
+                    .mit("exif", exif_wert(&d.exif))
                     .mit("updated_at", d.geaendert_at),
-            ))
-        }
-        Art::Album => {
-            let Some(a) = speicher.album(&key)? else {
-                return Ok(Some(Eintrag::neu(art, key, Was::Fort)));
-            };
-            if let Some(seit) = &a.papierkorb_at {
-                return Ok(Some(
-                    Eintrag::neu(art, key, Was::Papierkorb).mit("deleted_at", seit.clone()),
-                ));
-            }
-            let auf_server = speicher.auf_server(&key)?;
-            Ok(Some(
-                Eintrag::neu(art, key, Was::Da)
-                    .mit("auf_server", auf_server)
-                    .mit("name", a.name)
-                    .mit("description", a.beschreibung)
-                    .mit("parent", nullbar(a.eltern))
-                    .mit("updated_at", a.geaendert_at),
-            ))
-        }
-        Art::Medium => {
-            let Some(b) = speicher.bild(&key)? else {
-                return Ok(Some(Eintrag::neu(art, key, Was::Fort)));
-            };
-            if let Some(seit) = &b.papierkorb_at {
-                return Ok(Some(
-                    Eintrag::neu(art, key, Was::Papierkorb).mit("deleted_at", seit.clone()),
-                ));
-            }
-            let exif = serde_json::from_str::<Value>(&b.exif).unwrap_or(Value::Null);
-            let auf_server = speicher.auf_server(&key)?;
-            Ok(Some(
-                Eintrag::neu(art, key, Was::Da)
-                    .mit("auf_server", auf_server)
-                    .mit("name", b.name)
-                    .mit("album", nullbar(b.album))
-                    .mit("mime_type", b.mime)
-                    .mit("size", b.groesse)
-                    .mit("hash", nullbar(b.abdruck))
-                    .mit("thumb_hash", nullbar(b.vorschau))
-                    .mit("exif", exif)
-                    .mit("updated_at", b.geaendert_at),
             ))
         }
         Art::Notizanhang => {
@@ -349,9 +308,22 @@ pub(crate) fn datei_aus_eintrag(eintrag: &Eintrag) -> Option<openany_store::Date
             .unwrap_or(0),
         mime: eintrag.text("mime_type").unwrap_or_default().to_string(),
         abdruck: eintrag.text("hash").map(str::to_string),
+        vorschau: eintrag.text("thumb_hash").map(str::to_string),
+        exif: match eintrag.felder.get("exif") {
+            Some(v @ Value::Object(_)) => v.to_string(),
+            _ => String::new(),
+        },
         papierkorb_at: None,
         geaendert_at: eintrag.text("updated_at").unwrap_or_default().to_string(),
     })
+}
+
+/// EXIF als Objekt für die Leitung, leer als `null`.
+fn exif_wert(exif: &str) -> Value {
+    serde_json::from_str::<Value>(exif)
+        .ok()
+        .filter(Value::is_object)
+        .unwrap_or(Value::Null)
 }
 
 /// Steht dasselbe schon da? Dann nichts schreiben -- sonst liefe es zwischen
@@ -364,10 +336,12 @@ pub(crate) fn datei_gleich(a: &openany_store::Datei, b: &openany_store::Datei) -
         && a.groesse == b.groesse
         && a.mime == b.mime
         && a.abdruck == b.abdruck
+        && a.vorschau == b.vorschau
+        && exif_wert(&a.exif) == exif_wert(&b.exif)
         && a.papierkorb_at.is_none()
 }
 
-/// Dateien, Alben und Bilder -- was nur zwischen Geraeten reist
+/// Dateien, auch Bilder und Alben -- was nur zwischen Geraeten reist
 /// ([`crate::Gegenstelle::traegt_dateien`]).
 /// Ein Anhang aus einem Delta-Eintrag.
 ///
@@ -379,7 +353,12 @@ pub(crate) fn anhang_aus_eintrag(eintrag: &Eintrag) -> Option<openany_store::Anh
         // Die Wurzelmappe heisst drueben leer, nicht `null`.
         mappe: eintrag.text("folder").unwrap_or_default().to_string(),
         pfad: eintrag.text("path")?.to_string(),
-        ziel_art: eintrag.text("target_type")?.to_string(),
+        // Ein Anhang auf ein früheres Medium hat kein Ziel mehr (Stand 38 im
+        // Speicher): Die Notiz zeigt dort einen Platzhalter.
+        ziel_art: eintrag
+            .text("target_type")
+            .filter(|art| *art != "media")?
+            .to_string(),
         ziel_uuid: eintrag.text("target_uuid")?.to_string(),
         groesse: eintrag
             .felder
@@ -440,9 +419,6 @@ pub(crate) fn ausserhalb_behaelter(
         Art::Datei => speicher
             .datei(schluessel)?
             .is_some_and(|d| !d.ist_ordner && d.eltern.is_none() && d.papierkorb_at.is_none()),
-        Art::Medium => speicher
-            .bild(schluessel)?
-            .is_some_and(|b| b.album.is_none() && b.papierkorb_at.is_none()),
         _ => false,
     })
 }
@@ -464,59 +440,7 @@ pub(crate) fn auf_server_uebernehmen(
 }
 
 pub(crate) fn ist_speicherart(art: &Art) -> bool {
-    matches!(art, Art::Datei | Art::Album | Art::Medium)
-}
-
-pub(crate) fn album_aus_eintrag(eintrag: &Eintrag) -> Option<openany_store::Album> {
-    Some(openany_store::Album {
-        uuid: eintrag.key.clone(),
-        name: eintrag.text("name")?.to_string(),
-        beschreibung: eintrag.text("description").unwrap_or_default().to_string(),
-        eltern: eintrag.text("parent").map(str::to_string),
-        papierkorb_at: None,
-        geaendert_at: eintrag.text("updated_at").unwrap_or_default().to_string(),
-    })
-}
-
-pub(crate) fn album_gleich(a: &openany_store::Album, b: &openany_store::Album) -> bool {
-    a.name == b.name
-        && a.beschreibung == b.beschreibung
-        && a.eltern == b.eltern
-        && a.papierkorb_at.is_none()
-}
-
-pub(crate) fn bild_aus_eintrag(eintrag: &Eintrag) -> Option<openany_store::Bild> {
-    Some(openany_store::Bild {
-        uuid: eintrag.key.clone(),
-        album: eintrag.text("album").map(str::to_string),
-        name: eintrag.text("name")?.to_string(),
-        mime: eintrag.text("mime_type").unwrap_or_default().to_string(),
-        groesse: eintrag
-            .felder
-            .get("size")
-            .and_then(Value::as_u64)
-            .unwrap_or(0),
-        abdruck: eintrag.text("hash").map(str::to_string),
-        vorschau: eintrag.text("thumb_hash").map(str::to_string),
-        exif: match eintrag.felder.get("exif") {
-            Some(v @ Value::Object(_)) => v.to_string(),
-            _ => String::new(),
-        },
-        papierkorb_at: None,
-        geaendert_at: eintrag.text("updated_at").unwrap_or_default().to_string(),
-    })
-}
-
-pub(crate) fn bild_gleich(a: &openany_store::Bild, b: &openany_store::Bild) -> bool {
-    let exif = |t: &str| serde_json::from_str::<Value>(t).unwrap_or(Value::Null);
-    a.album == b.album
-        && a.name == b.name
-        && a.mime == b.mime
-        && a.groesse == b.groesse
-        && a.abdruck == b.abdruck
-        && a.vorschau == b.vorschau
-        && exif(&a.exif) == exif(&b.exif)
-        && a.papierkorb_at.is_none()
+    matches!(art, Art::Datei)
 }
 
 /// Der Zusatz im Titel einer Konfliktkopie.
@@ -608,6 +532,7 @@ fn alte_kennungen(mut wege: Vec<Weg>, eintrag: &Eintrag) -> Vec<Weg> {
                 art: art.into(),
                 beschriftung: None,
                 wert,
+                ..Default::default()
             };
             match platz {
                 Some(i) => wege.insert(i.min(wege.len()), neu),
@@ -662,5 +587,21 @@ mod tests {
         // Ohne Angaben (`null`) ist es keine leere Druckfassung, sondern keine.
         let leer = Eintrag::neu(Art::Mappe, "X", Was::Da).mit("druckfassung", Value::Null);
         assert_eq!(mappenangaben_aus_eintrag(&leer).unwrap().druckfassung, None);
+    }
+
+    #[test]
+    fn ein_pgp_schluessel_kommt_mit_den_wegen_an() {
+        let e = Eintrag::neu(Art::Kontakt, "c-1", Was::Da).mit(
+            "channels",
+            serde_json::json!([
+                { "kind": "email", "value": "max@beispiel.test",
+                  "pgp": { "fingerprint": "ABCD", "key": "k", "source": "wkd", "checked": true } },
+                { "kind": "phone", "value": "0171" },
+            ]),
+        );
+        let wege = wege_von(&e, vec![]);
+        let k = wege[0].pgp.as_ref().unwrap();
+        assert_eq!((k.fingerabdruck.as_str(), k.bestaetigt), ("ABCD", true));
+        assert_eq!(wege[1].pgp, None);
     }
 }

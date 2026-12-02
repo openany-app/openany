@@ -112,6 +112,10 @@ export default {
     weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     addEventTitle: 'Add an event on this day',
     openDayTitle: 'Look through this day',
+    moreTitle: 'Show all events on this day',
+  },
+  dayList: {
+    empty: 'No events on this day',
   },
   sidebar: {
     ausProjekten: 'From hubs',

@@ -53,6 +53,7 @@ export default {
     extern: 'Open with another app',
   },
   kameraFoto: 'Take photo',
+  kameraScan: 'Scan – with text recognition',
   kameraVideo: 'Record video',
   finden: 'Find',
   aktionen: 'Actions',
@@ -108,7 +109,7 @@ export default {
     keinPlatzVorab: 'Not enough space on this device: {gebraucht} needed, {frei} free.',
     hierAblegen: 'Drop here',
     nachAlbum: 'Album “{name}”',
-    nachMediathek: 'Media library',
+    nachMediathek: 'Media',
     nachOrdner: 'Folder “{name}”',
     nachDateien: 'Files',
     hinweisAlben: 'Folders become albums of their own.',
@@ -120,5 +121,16 @@ export default {
       zu_gross: 'Larger than 1 GB.',
       kein_platz: 'This device ran out of space.',
     },
+  },
+  // Willkommen in einem leeren Bereich (base/Willkommen.vue).
+  willkommen: {
+    notizen: 'Write as in a word processor or with Markdown shortcuts, sort notes into folders and connect them with [[wikilinks]] – the graph shows you how everything fits together. Only your own devices can read your notes, and one tap turns a note into a PDF.',
+    kalender: 'Keep as many calendars as you need – private, family, club – each in its own colour, and bring in existing ones from an ICS file or a subscription address. Only your own authorised devices can decrypt your events. In a hub you share a calendar with others, and only the members see it.',
+    dateien: 'For everything that is neither a photo nor a document: folders as on your computer, encrypted and on all your devices.',
+    medien: 'Photos, videos and recordings in albums. Take over the photos on your phone or let new ones come in on their own – if you like, only the preview stays on the device.',
+    dokumente: 'Documents in files. Photograph a letter and your device turns it into a searchable PDF – text recognition runs only on your device, the image is sent nowhere.',
+    hubs: 'A hub is a shared place with others: you share notes, calendars, files and albums, draw together on the board and write in the chat – via openany.de or without any server, just on site on the same Wi-Fi.',
+    adressbuch: 'A contact records how someone can be reached: phone, email and address, but also Matrix ID, Meshtastic and Openany name – and, at the email address, the PGP key for encrypted mail. Your address book syncs with your Android phone’s, on the computer with Thunderbird or Apple Contacts, and you read in a vCard file in one step. With the safety number you check that nobody is listening in on your messages.',
+    nachrichten: 'Write to others directly and end-to-end encrypted – the Openany name is all you need as recipient. Your email mailboxes, with OpenPGP if you like, and Matrix come together here too, and on site messages even work without internet.',
   },
 };

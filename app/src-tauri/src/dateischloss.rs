@@ -1,20 +1,22 @@
-//! Dateien, Bilder, Alben und Ordner Ende-zu-Ende (docs/plan-dateien-e2e.md, 7b).
+//! Dateien und Ordner Ende-zu-Ende (docs/plan-dateien-e2e.md, 7b) -- auch
+//! Bilder und Alben, die seit docs/plan-medien-als-dateien.md Dateien und
+//! Ordner der Zone `galerie` sind.
 //!
 //! Dasselbe Muster wie [`crate::notizschloss`]: **uebersetzt wird an der
 //! Grenze zum Server.** Speicher, Laeufer und der Abgleich vor Ort kennen
 //! alles im Klartext.
 //!
 //! **Der Kopf** traegt genau die Felder, die der Abgleich sonst offen
-//! schickte (Name, Eltern bzw. Album, Zone, Typ, Groesse, Abdruck, Vorschau,
-//! EXIF ...) -- dazu bei Dateien und Bildern den Schluessel des Inhalts und
+//! schickte (Name, Eltern, Zone, Typ, Groesse, Abdruck, Vorschau, EXIF ...)
+//! -- dazu bei Dateien den Schluessel des Inhalts und
 //! die Abdruecke der Chiffrate. Wer den Kopf oeffnet, kann die Bytes holen,
 //! pruefen und entschluesseln; der Server sieht davon nichts.
 //!
 //! Hinaus geht ein verdeckter Abdruck des Kopfs (wie bei Notizen), damit der
 //! Server Gleiches erkennt, ohne zu lesen.
 //!
-//! **In einer Freigabe** (geteiltes Album, geteilter Ordner, Bild einer
-//! geteilten Mappe; 7c) ist der Kopf mit dem Freigabeschluessel statt dem
+//! **In einer Freigabe** (geteilter Ordner oder Album, Bild einer geteilten
+//! Mappe; 7c) ist der Kopf mit dem Freigabeschluessel statt dem
 //! Kontoschluessel verschlossen und nennt die Freigabe offen -- so koennen
 //! Mitglieder ihn oeffnen. Die Bytes bleiben, wie sie sind.
 
@@ -37,7 +39,7 @@ struct Kopf {
     uuid: String,
     art: String,
     felder: Map<String, Value>,
-    /// Bei Dateien und Bildern: age-Identitaet des Inhalts.
+    /// Bei Dateien: age-Identitaet des Inhalts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     schluessel: Option<String>,
     /// Abdruck und Groesse des Chiffrats (so heisst es beim Server).
@@ -52,7 +54,7 @@ struct Kopf {
 
 /// Eine Art, die als Kopf reist?
 pub(crate) fn ist_dateiart(art: &Art) -> bool {
-    matches!(art, Art::Album | Art::Datei | Art::Medium)
+    *art == Art::Datei
 }
 
 /// Ein Eintrag, den der Server verschluesselt liefert?
@@ -65,9 +67,9 @@ fn ist_ordner(e: &Eintrag) -> bool {
     e.felder.get("is_folder").and_then(Value::as_bool) == Some(true)
 }
 
-/// Braucht dieser Eintrag einen Inhaltsschluessel (Datei oder Bild)?
+/// Braucht dieser Eintrag einen Inhaltsschluessel (eine Datei, kein Ordner)?
 pub(crate) fn traegt_inhalt(e: &Eintrag) -> bool {
-    e.art == Art::Medium || (e.art == Art::Datei && !ist_ordner(e))
+    e.art == Art::Datei && !ist_ordner(e)
 }
 
 fn hex(d: impl AsRef<[u8]>) -> String {
@@ -285,9 +287,10 @@ mod tests {
     }
 
     fn bild() -> Eintrag {
-        Eintrag::neu(Art::Medium, "u-1".to_string(), Was::Da)
+        Eintrag::neu(Art::Datei, "u-1".to_string(), Was::Da)
             .mit("name", "Strand.jpg")
-            .mit("album", "a-1")
+            .mit("zone", "galerie")
+            .mit("parent", "a-1")
             .mit("mime_type", "image/jpeg")
             .mit("size", 1234u64)
             .mit("hash", "a".repeat(64))
@@ -308,12 +311,12 @@ mod tests {
             .datei_kopf_verschliessen(&bild(), Some(&k), Some(&"d".repeat(64)), None)
             .unwrap();
         assert!(zu.text("name").is_none());
-        assert!(zu.text("album").is_none());
+        assert!(zu.text("parent").is_none());
         assert!(ist_verschluesselt(&zu));
 
         let auf = b.datei_kopf_oeffnen(&zu, None).unwrap();
         assert_eq!(auf.eintrag.text("name"), Some("Strand.jpg"));
-        assert_eq!(auf.eintrag.text("album"), Some("a-1"));
+        assert_eq!(auf.eintrag.text("parent"), Some("a-1"));
         assert_eq!(auf.eintrag.text("updated_at"), Some("2026-10-20T10:00:00Z"));
         assert_eq!(auf.inhalt, Some(k.clone()));
         let v = auf.vorschau.unwrap();
@@ -348,7 +351,7 @@ mod tests {
         let b = buch();
         let f = Freigabe {
             uuid: "f-1".into(),
-            art: "album".into(),
+            art: "ordner".into(),
             pfad: String::new(),
             wurzel: Some("a-1".into()),
             schluessel: Kontoschluessel::neu(),

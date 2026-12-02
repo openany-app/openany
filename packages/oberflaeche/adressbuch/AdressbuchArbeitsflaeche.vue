@@ -15,14 +15,16 @@
 // Muster wie Notizen und Kalender. Was vom Rahmen abhängt, kommt als
 // Eigenschaft herein: ob es Nachrichten gibt, ob Matrix verbunden ist, ob
 // das Formular gleich offen sein soll.
-import { ref, computed, onMounted, nextTick, inject } from 'vue';
+import { ref, computed, onMounted, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ModulePage from '@oberflaeche/base/ModulePage.vue';
 import ModuleHeader from '@oberflaeche/base/ModuleHeader.vue';
 import BaseModal from '@oberflaeche/base/BaseModal.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
+import Willkommen from '@oberflaeche/base/Willkommen.vue';
 import { Contact as ContactIcon, Plus, Pencil, Trash2, Loader2, X, ChevronRight, Search, Camera, Phone, Mail, MapPin, Building2, Radio, MessageSquare, Cake, Hash, ShieldCheck, ShieldAlert, ShieldQuestion } from 'lucide-vue-next';
 import SicherheitsnummerDialog from '../sicherheit/SicherheitsnummerDialog.vue';
+import KontaktSchluessel from './KontaktSchluessel.vue';
 import OpenanyMark from '@oberflaeche/base/OpenanyMark.vue';
 import { WEG_ARTEN, OFFENE_FELDER, VCARD_FELDER, wegZiel, nachrichtenWeg, vcardName, istDurchgereicht } from '@oberflaeche/shared/kontaktwege';
 import { passt } from '@oberflaeche/shared/textsuche';
@@ -38,9 +40,6 @@ const props = defineProps({
   // Gibt es Nachrichten, zu denen ein Weg führen kann? Ohne sie fehlt der
   // Knopf dorthin, und ein openany-Name ist schlichter Text.
   nachrichten: { type: Boolean, default: false },
-  // Kann man von hier aus SCHREIBEN? Die Webapp zeigt nur Hinweise (docs/plan-direktnachrichten-e2e.md): Der Knopf zu den
-  // Nachrichten bleibt, die Schreib-Verweise an den Kontakten fallen weg.
-  schreibbar: { type: Boolean, default: true },
   // Nur mit verbundenem Konto führt eine Matrix-Kennung irgendwohin.
   matrixVerbunden: { type: Boolean, default: false },
   // Beim Öffnen gleich das Formular (`?neu`) bzw. die Suche (`?suche=`).
@@ -52,10 +51,9 @@ const props = defineProps({
   wartet: { type: Boolean, default: false },
 });
 // `schreiben` trägt `{ kanal, kennung }` — die Absicht, dieser Gegenstelle
-// zu schreiben. Nur Rahmen ohne Router hören darauf (siehe `alsRoute`).
+// zu schreiben; der Rahmen öffnet dafür das Schreibfeld.
 const emit = defineEmits(['nachrichten', 'start-verbraucht', 'schreiben']);
 const api = props.dataSource;
-const Link = inject('oberflaeche:link', null);
 
 /** Die Adresse des Fotos – fertig aus der Quelle oder über contactPhotoUrl. */
 const fotoUrl = (kontakt) => kontakt.photo?.url ?? api.contactPhotoUrl?.(kontakt.id, kontakt.photo?.hash) ?? null;
@@ -215,6 +213,7 @@ const umklappen = (id) => {
  * Quelle, die das kann (die App).
  */
 const kannSicherheit = typeof api.sicherheitsnummer === 'function';
+const kannPgp = typeof api.pgpHandeln === 'function';
 const sicherheitFuer = ref(null);
 const staende = ref({});
 const openanyNamen = (k) => [...new Set((k.channels ?? []).filter((w) => w.kind === 'openany' && w.value?.trim()).map((w) => w.value.trim()))];
@@ -266,20 +265,15 @@ const zusammenfuehren = () => [
 const zuNachrichten = () => emit('nachrichten');
 
 /*
- * Vom Namen zur Route.
+ * Vom Weg zur Absicht, zu schreiben.
  *
  * WELCHER Weg zu einem Konto führt und wie es heisst, beantwortet
- * `nachrichtenWeg` in `shared/kontaktwege` — dieselbe Frage stellt sich
- * `openany-app`, nur mit anderer Antwort. WOHIN das in dieser Webapp führt,
- * steht hier: eine Route kennt drüben niemand.
- *
- * `?an=` ist derselbe Griff wie `?neu=` in der Gegenrichtung — Nachrichten
- * öffnet damit hier das Kontaktformular, das Adressbuch dort das
- * Schreibfeld. Eine Absicht, ein Fragezeichen.
+ * `nachrichtenWeg` in `shared/kontaktwege`. Hier steht nur, ob von diesem
+ * Rahmen aus überhaupt geschrieben werden kann.
  */
 const nachrichtenZiel = (weg) => {
   // Ohne Nachrichten führt nichts dorthin.
-  if (!props.nachrichten || !props.schreibbar) return null;
+  if (!props.nachrichten) return null;
   const ziel = nachrichtenWeg(weg);
   if (!ziel) return null;
 
@@ -291,24 +285,6 @@ const nachrichtenZiel = (weg) => {
 
   return ziel;
 };
-
-/*
- * VON DER ABSICHT ZUM WEG DORTHIN — und das ist zweierlei.
- *
- * `nachrichtenZiel` beantwortet nur, OB und an WEN geschrieben werden kann.
- * WIE man dorthin kommt, weiss der Rahmen: Die Webapp hat einen Router und
- * bekommt eine Route, das Programm hat keinen und bekommt ein Ereignis.
- * Dieselbe Aufteilung wie in `LeisteUnten`, `KopfZeile` und `MenuEintrag` —
- * „ein `Link`, wenn einer da ist, sonst ein Knopf"; verlangte
- * `nachrichtenZiel` selbst eine Link-Komponente, gäbe es im Programm keinen
- * Weg von einem Kontakt zu einer Nachricht.
- */
-const alsRoute = (ziel) => ({
-  path: '/messages',
-  query: ziel.kanal === 'matrix'
-    ? { an: ziel.kennung, kanal: 'matrix' }
-    : { an: ziel.kennung },
-});
 
 // Wie eine Zeile in der Liste aussieht: Sinnbild, Beschriftung, Wert – und ob
 // ein Klick etwas tun kann.
@@ -408,7 +384,7 @@ const loeschen = async (kontakt) => {
 
 // „+ Kontakt" IN DEN NACHRICHTEN SOLL HIER GLEICH DAS FORMULAR AUFSCHLAGEN –
 // und die Startseiten-Kachel bringt einen Suchbegriff mit. Woher das kommt
-// (in der Webapp aus `?neu` bzw. `?suche=`), weiß der Rahmen; hier steht nur,
+// (Nachrichten, Startseite), weiß der Rahmen; hier steht nur,
 // was damit geschieht. `start-verbraucht` sagt dem Rahmen, dass er die Frage
 // wegräumen kann – sonst öffnete der Zurück-Knopf das Formular erneut.
 const suchfeld = ref(null);
@@ -467,11 +443,7 @@ onMounted(async () => {
       <p class="mt-1 text-sm text-leise max-w-md mx-auto">{{ t('app.adressbuch.wartetHinweis') }}</p>
     </div>
 
-    <div v-else-if="kontakte.length === 0"
-      class="karte p-8 text-center">
-      <p class="font-bold text-schrift">{{ t('contacts.empty') }}</p>
-      <p class="mt-1 text-sm text-leise">{{ t('contacts.emptyHint') }}</p>
-    </div>
+    <Willkommen v-else-if="kontakte.length === 0" kasten :icon="ContactIcon" text="adressbuch" ziel="contacts-adressbuch" />
 
     <template v-else>
       <p v-if="wartet" class="mb-3 p-3 rounded-xl border border-linie text-sm text-leise">
@@ -552,11 +524,7 @@ onMounted(async () => {
             <!-- Drei Fälle, und die Reihenfolge ist die der Genauigkeit:
                  ein Weg nach innen (openany-Name → Nachrichten), ein Weg
                  nach außen (tel:, mailto:), oder gar keiner. -->
-            <component :is="Link" v-if="weg.nachricht && Link" :to="alsRoute(weg.nachricht)"
-              :title="t('contacts.writeMessage')"
-              class="text-marke hover:underline truncate">{{ weg.value }}</component>
-            <!-- Ohne Router: derselbe Weg, nur als Absicht an den Rahmen. -->
-            <button v-else-if="weg.nachricht" type="button"
+            <button v-if="weg.nachricht" type="button"
               @click="emit('schreiben', weg.nachricht)"
               :title="t('contacts.writeMessage')"
               class="text-marke hover:underline truncate cursor-pointer text-left">{{ weg.value }}</button>
@@ -583,6 +551,9 @@ onMounted(async () => {
                 class="text-xs font-bold text-marke hover:underline cursor-pointer">{{ t('app.sicherheit.vergleichen') }}</button>
             </div>
           </div>
+
+          <!-- PGP-Schlüssel je E-Mail-Adresse, wo die Quelle sie kennt. -->
+          <KontaktSchluessel v-if="kannPgp" :kontakt="kontakt" :api="api" @geaendert="laden" />
         </div>
       </li>
       </ul>

@@ -13,10 +13,8 @@ import { Loader2, Waypoints, Hash, Plus, Minus, Maximize2 } from 'lucide-vue-nex
 const { t } = useI18n();
 const emit = defineEmits(['open', 'tag']);
 const props = defineProps({
-  // Loader: liefert eine Promise mit { data: { nodes, edges, tags, tagEdges } }.
-  // Die Webapp fragt den Server (eigener, Mappen- oder Projekt-Graph), das
-  // Programm den eigenen Speicher (`notizbuch_graph`). Im gemeinsamen
-  // Paket, damit beide dieselbe Ansicht zeichnen.
+  // Loader: liefert eine Promise mit { data: { nodes, edges, tags, tagEdges } },
+  // in der App aus dem eigenen Speicher (`notizbuch_graph`).
   loadGraph: { type: Function, required: true },
 });
 

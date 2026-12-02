@@ -99,9 +99,8 @@ async function alleNotizen(quelle, mappeId) {
   for (let schutz = 0; schutz < 200; schutz++) {
     const { data } = await quelle.getNotes(mappeId, seite);
     liste.push(...(data.items ?? []));
-    // Die Webapp sagt `has_more`, die App nur `next_page`.
-    if (!(data.has_more ?? data.next_page != null)) break;
-    seite = data.next_page ?? seite + 1;
+    if (data.next_page == null) break;
+    seite = data.next_page;
   }
   // Die Inhalte -- die Liste bringt nur Titel mit.
   const notizen = [];

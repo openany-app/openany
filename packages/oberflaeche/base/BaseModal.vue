@@ -32,8 +32,8 @@ const onKeydown = (e) => { if (e.key === 'Escape' && !props.fest) emit('close');
  * ihn weg und schließt. Wird der Dialog anders geschlossen (Kreuz, Speichern),
  * räumt er seinen Eintrag selbst wieder ab.
  *
- * NUR, WO DIE ANWENDUNG ES WILL (`oberflaeche:zurueck-schliesst-dialog`). Die
- * Webapp hat einen Router, der den Verlauf für sich beansprucht; ein fremder
+ * NUR, WO DIE ANWENDUNG ES WILL (`oberflaeche:zurueck-schliesst-dialog`):
+ * Eine Seite mit eigenem Router beansprucht den Verlauf für sich; ein fremder
  * Eintrag darin wäre ein Navigationsschritt, den er nicht kennt.
  */
 const zurueckSchliesst = inject('oberflaeche:zurueck-schliesst-dialog', false);

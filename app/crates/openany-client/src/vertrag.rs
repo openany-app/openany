@@ -69,10 +69,12 @@ pub enum Art {
     Kalender,
     Termin,
     Kontakt,
-    Album,
+    /// Dateien, Ordner und Akten -- und seit dem Umbau „Medien als Dateien“
+    /// auch Bilder, Videos, Ton und Alben (Zone `galerie`). Die früheren
+    /// Arten `album` und `media` kennt dieser Stand nicht mehr; was der Server
+    /// noch so schickt, wird als unbekannt übergangen.
     Datei,
     Notizanhang,
-    Medium,
     /// Was an einer Notiz-Mappe haengt: Druckfassung und Quellenliste.
     /// Schluessel ist der Mappenpfad.
     Mappe,
@@ -89,10 +91,8 @@ impl Art {
             Self::Kalender => "calendar",
             Self::Termin => "event",
             Self::Kontakt => "contact",
-            Self::Album => "album",
             Self::Datei => "file_node",
             Self::Notizanhang => "note_asset",
-            Self::Medium => "media",
             Self::Mappe => "note_folder",
             Self::Unbekannt(s) => s,
         }
@@ -104,10 +104,8 @@ impl Art {
             "calendar" => Self::Kalender,
             "event" => Self::Termin,
             "contact" => Self::Kontakt,
-            "album" => Self::Album,
             "file_node" => Self::Datei,
             "note_asset" => Self::Notizanhang,
-            "media" => Self::Medium,
             "note_folder" => Self::Mappe,
             anderes => Self::Unbekannt(anderes.to_string()),
         }
@@ -116,11 +114,11 @@ impl Art {
     /// Bringt diese Art Bytes mit, die einzeln zu holen sind?
     ///
     /// Eine Notiz bringt ihren Text nicht im Eintrag mit -- er kommt ueber
-    /// `GET /api/sync/content`. Bilder und Dateien ebenso. Ein Termin dagegen
+    /// `GET /api/sync/content`. Dateien (auch Bilder) ebenso. Ein Termin dagegen
     /// reist vollstaendig: neun kurze Felder wiegen weniger als die zweite
     /// Anfrage, die sie holen wuerde.
     pub fn holt_inhalt(&self) -> bool {
-        matches!(self, Self::Notiz | Self::Medium | Self::Datei)
+        matches!(self, Self::Notiz | Self::Datei)
     }
 }
 
@@ -514,14 +512,21 @@ mod tests {
     }
 
     #[test]
-    fn nur_diese_drei_arten_holen_bytes_nach() {
+    fn nur_notizen_und_dateien_holen_bytes_nach() {
         assert!(Art::Notiz.holt_inhalt());
-        assert!(Art::Medium.holt_inhalt());
         assert!(Art::Datei.holt_inhalt());
         // Ein Termin reist vollstaendig -- eine zweite Anfrage je Termin
         // waere teurer als die neun Felder, die sie holen soll.
         assert!(!Art::Termin.holt_inhalt());
         assert!(!Art::Kalender.holt_inhalt());
         assert!(!Art::Kontakt.holt_inhalt());
+    }
+
+    #[test]
+    fn alben_und_medien_sind_unbekannt() {
+        // Seit „Medien als Dateien“: Was ein alter Server noch so schickt,
+        // wird übergangen, nicht verworfen.
+        assert_eq!(Art::aus("album"), Art::Unbekannt("album".into()));
+        assert_eq!(Art::aus("media"), Art::Unbekannt("media".into()));
     }
 }

@@ -19,10 +19,9 @@
 
 use crate::entscheidung::{entscheiden, ursprung_waehlen, Entscheidung};
 use crate::hinaus::{
-    album_aus_eintrag, album_gleich, anhang_aus_eintrag, auf_server_uebernehmen,
-    ausserhalb_behaelter, bild_aus_eintrag, bild_gleich, datei_aus_eintrag, datei_gleich,
-    freie_zk_id, geprueft_von, hinausbringen, konflikttitel, mappenangaben_aus_eintrag,
-    mappenangaben_gleich, wege_von,
+    anhang_aus_eintrag, auf_server_uebernehmen, ausserhalb_behaelter, datei_aus_eintrag,
+    datei_gleich, freie_zk_id, geprueft_von, hinausbringen, konflikttitel,
+    mappenangaben_aus_eintrag, mappenangaben_gleich, wege_von,
 };
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use openany_client::{
@@ -146,8 +145,6 @@ impl<'a> Auskunft<'a> {
                 Art::Kalender => self.kalender(eintrag)?,
                 Art::Kontakt => self.kontakt(eintrag)?,
                 Art::Datei => self.datei(eintrag)?,
-                Art::Album => self.album(eintrag)?,
-                Art::Medium => self.bild(eintrag)?,
                 Art::Notizanhang => self.anhang(eintrag)?,
                 Art::Mappe => self.mappe(eintrag)?,
                 Art::Unbekannt(_) => "ignored",
@@ -324,32 +321,6 @@ impl<'a> Auskunft<'a> {
         }
         self.speicher
             .datei_schreiben(&neu, Protokoll::Von(&self.basis))?;
-        Ok(if da.is_none() { "created" } else { "updated" })
-    }
-
-    fn album(&self, eintrag: &Eintrag) -> Result<&'static str, SpeicherFehler> {
-        let Some(neu) = album_aus_eintrag(eintrag) else {
-            return Ok("skipped");
-        };
-        let da = self.speicher.album(&eintrag.key)?;
-        if da.as_ref().is_some_and(|a| album_gleich(a, &neu)) {
-            return Ok("unchanged");
-        }
-        self.speicher
-            .album_schreiben(&neu, Protokoll::Von(&self.basis))?;
-        Ok(if da.is_none() { "created" } else { "updated" })
-    }
-
-    fn bild(&self, eintrag: &Eintrag) -> Result<&'static str, SpeicherFehler> {
-        let Some(neu) = bild_aus_eintrag(eintrag) else {
-            return Ok("skipped");
-        };
-        let da = self.speicher.bild(&eintrag.key)?;
-        if da.as_ref().is_some_and(|b| bild_gleich(b, &neu)) {
-            return Ok("unchanged");
-        }
-        self.speicher
-            .bild_schreiben(&neu, Protokoll::Von(&self.basis))?;
         Ok(if da.is_none() { "created" } else { "updated" })
     }
 

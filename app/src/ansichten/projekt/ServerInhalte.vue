@@ -54,10 +54,12 @@ async function mappenLaden() {
   kalender.value = k;
 }
 
-// Die Arten in der Reihenfolge der Überschriften. Ein Ordner ohne Zone
-// gilt als Ordner.
+// Die Arten in der Reihenfolge der Überschriften. Alben und Akten sind
+// Ordner -- welche, sagt die Zone (docs/plan-medien-als-dateien.md); ein
+// Ordner ohne Zone gilt als Ordner.
 const ARTEN = ['mappe', 'kalender', 'album', 'ordner', 'akte'];
-const artVon = (m) => (m.art === 'ordner' && m.zone === 'documents' ? 'akte' : m.art);
+const ORDNERART = { galerie: 'album', documents: 'akte' };
+const artVon = (m) => (m.art === 'ordner' ? ORDNERART[m.zone] ?? 'ordner' : m.art);
 const gruppen = computed(() => ARTEN
   .map((a) => ({ art: a, eintraege: a === 'kalender' ? kalender.value : mappen.value.filter((m) => artVon(m) === a) }))
   .filter((g) => g.eintraege.length));
@@ -79,7 +81,7 @@ const ohneFehler = (p, leer) => p.catch(() => leer);
 async function teilenOeffnen() {
   const [mappenListe, alben, dateien, akten, kalender] = await Promise.all([
     ohneFehler(lokaleNotizenQuelle().getNoteFolders().then((r) => r.data.folders ?? []), []),
-    ohneFehler(invoke('galerie_albenbaum').then((r) => r.albums ?? []), []),
+    ohneFehler(invoke('dateien_baum', { zone: 'galerie' }).then((r) => r.folders ?? []), []),
     ohneFehler(invoke('dateien_baum', { zone: 'files' }).then((r) => r.folders ?? []), []),
     ohneFehler(invoke('dateien_baum', { zone: 'documents' }).then((r) => r.folders ?? []), []),
     ohneFehler(teilbareKalender(props.project.id, { ohneAbos: true }), []),
@@ -107,7 +109,7 @@ async function teilen() {
   try {
     if (art.value === 'mappe') await quelle.mappeTeilen(props.project.id, gewaehlt.value, stufe.value);
     else if (art.value === 'kalender') await kalenderTeilen(props.project.id, gewaehlt.value, stufe.value);
-    else await quelle.sacheTeilen(props.project.id, art.value === 'akte' ? 'ordner' : art.value, gewaehlt.value);
+    else await quelle.sacheTeilen(props.project.id, 'ordner', gewaehlt.value);
     teilenOffen.value = false;
     await mappenLaden();
     window.dispatchEvent(new Event(GETEILT));
@@ -119,13 +121,13 @@ async function teilen() {
 }
 
 // Das Symbol steht an der Überschrift der Art, nicht an jedem Eintrag.
-const artIcon = (m) => ({ album: ImageIcon, ordner: Folder, akte: FolderArchive, kalender: CalendarDays }[m.art] ?? NotebookText);
-const anzahlText = (m) => (m.art === 'album' ? t('app.teilen.bilder', m.anzahl ?? 0) : m.art === 'ordner' ? t('app.teilen.dateien', m.anzahl ?? 0) : t('app.mappe.anzahl', m.anzahl ?? 0));
+const artIcon = (m) => ({ album: ImageIcon, ordner: Folder, akte: FolderArchive, kalender: CalendarDays }[artVon(m)] ?? NotebookText);
+const anzahlText = (m) => (artVon(m) === 'album' ? t('app.teilen.bilder', m.anzahl ?? 0) : m.art === 'ordner' ? t('app.teilen.dateien', m.anzahl ?? 0) : t('app.mappe.anzahl', m.anzahl ?? 0));
 const stufeText = (m) => (['mappe', 'kalender'].includes(m.art) && m.stufe === 'edit' ? t('app.mappe.bearbeiten') : t('app.mappe.ansehen'));
 
 function geteiltOeffnen(m) {
   if (m.art === 'kalender') kalenderOffen.value = m;
-  else if (m.art === 'album' || m.art === 'ordner') sacheOffen.value = m;
+  else if (m.art === 'ordner') sacheOffen.value = m;
   else mappeOffen.value = m;
 }
 

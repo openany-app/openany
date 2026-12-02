@@ -67,7 +67,7 @@ export default {
   plattformen: 'Pour Android, Windows, macOS et Linux. iPhone et iPad sont en préparation.',
   kopfAlt: [
     'Écran d’accueil de l’app avec aujourd’hui, carnet d’adresses, notes, stockage et hubs',
-    'Album de la médiathèque avec des paysages',
+    'Album de la section Médias avec des paysages',
   ],
   rundgangKnopf: 'Faire la visite',
   rundgangLabel: 'Visite',
@@ -76,7 +76,7 @@ export default {
     kalender: 'Agenda',
     hubs: 'Hubs',
     nachrichten: 'Messages',
-    mediathek: 'Médiathèque',
+    mediathek: 'Médias',
     dokumente: 'Documents',
     downloads: 'Téléchargements',
   },
@@ -239,13 +239,13 @@ export default {
           ],
           alt: [
             'Paramètres : connecter une boîte mail',
-            'Paramètres : clés des contacts',
+            'Carnet d’adresses : clé PGP d’un contact',
           ],
         },
       ],
     },
     mediathek: {
-      augenbraue: 'Médiathèque',
+      augenbraue: 'Médias',
       titel: 'Tes images, vidéos et enregistrements',
       abschnitte: [
         {
@@ -259,7 +259,7 @@ export default {
             'Enregistré chiffré',
           ],
           alt: [
-            'Album de la médiathèque avec des paysages',
+            'Album de la section Médias avec des paysages',
           ],
         },
         {

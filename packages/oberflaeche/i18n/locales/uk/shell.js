@@ -1,12 +1,12 @@
 export default {
   modules: {
-    calendar: { label: 'Календар', description: 'Події, повторювані події, імпорт та експорт ICS.' },
-    notes: { label: 'Нотатки', description: 'Нотатки в папках з редактором Markdown і завантаженням у PDF.' },
-    albums: { label: 'Медіатека', description: 'Альбоми з фото, відео й звуком – частина розділу Сховище.' },
-    files: { label: 'Сховище', description: 'Керування файлами й папками – разом із медіатекою.' },
-    messages: { label: 'Повідомлення', description: 'Сповіщення з хабів і про твої пристрої; особисті повідомлення — у застосунку. З лічильником непрочитаних.' },
-    contacts: { label: 'Адресна книга', description: 'Хто і як з ним зв’язатися – ідентифікатори Matrix і Meshtastic.' },
-    projects: { label: 'Хаби', description: 'Спільні робочі простори з чатом і доступами.' },
+    calendar: { label: 'Календар' },
+    notes: { label: 'Нотатки' },
+    albums: { label: 'Медіа' },
+    files: { label: 'Сховище' },
+    messages: { label: 'Повідомлення' },
+    contacts: { label: 'Адресна книга' },
+    projects: { label: 'Хаби' },
   },
   header: {
     greeting: 'Привіт, {name}',

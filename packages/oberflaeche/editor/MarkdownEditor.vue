@@ -31,8 +31,8 @@ const { t, locale } = useI18n();
 // Notizen-Moduls gebraucht (z. B. Kanban-Kartenbeschreibungen).
 const props = defineProps({
   modelValue: { type: String, default: '' },
-  // Ob es einen Einfuegen-Dialog gibt (Webapp: ja, Programm: noch nicht).
-  // Ohne ihn fuehrte die Bueroklammer ins Leere.
+  // Ob die Quelle einen Einfuegen-Dialog hat. Ohne ihn fuehrte die
+  // Bueroklammer ins Leere.
   einfuegbar: { type: Boolean, default: true },
   readOnly: { type: Boolean, default: false },
   // Autosave-Status vom Parent: null | 'saving' | 'saved' | 'error'
@@ -847,7 +847,10 @@ defineExpose({ undo, redo, insertImageAsset, insertFileAsset });
   user-select: none;
   white-space: nowrap;
 }
-.md-editor-content .ProseMirror { padding: 1.5rem; min-height: 100%; outline: none; color: #334155; line-height: 1.7; }
+/* Lesebreite (`--container-lesen` in stil.css) plus Innenrand, mittig: Die
+   Fläche nutzt die ganze Seitenbreite, die Zeilen bleiben lesbar. Der
+   Ersatzwert gilt, falls Tailwind die Variable nicht ausgibt. */
+.md-editor-content .ProseMirror { padding: 1.5rem; min-height: 100%; outline: none; color: #334155; line-height: 1.7; max-width: calc(var(--container-lesen, 48rem) + 3rem); margin-inline: auto; }
 .dark .md-editor-content .ProseMirror { color: #d4d4d4; }
 .md-editor-content .ProseMirror > * + * { margin-top: 0.75em; }
 .md-editor-content .ProseMirror h1 { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; color: #0f172a; }

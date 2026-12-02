@@ -29,8 +29,7 @@ export function useNoteExport({ api }) {
     exportingPdfId.value = note.id;
     try {
       const res = await api.exportNotePdf(note.id);
-      // In die Akte „Notizen" unter Dokumente (shared/ablage.js); die
-      // Webapp lädt zusätzlich herunter.
+      // In die Akte „Notizen" unter Dokumente (shared/ablage.js).
       await pdfAblegen(api, {
         akte: 'Notizen',
         name: filename(note.title, note.id, 'notiz', '.pdf'),

@@ -16,7 +16,7 @@ import ModulePage from '@oberflaeche/base/ModulePage.vue';
 import ModuleHeader from '@oberflaeche/base/ModuleHeader.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import BaseModal from '@oberflaeche/base/BaseModal.vue';
-import HilfeLink from '@oberflaeche/base/HilfeLink.vue';
+import Willkommen from '@oberflaeche/base/Willkommen.vue';
 import ProjektSeite from '@oberflaeche/projekte/ProjektSeite.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { projekteQuelle as quelle } from '../quellen/projekte';
@@ -186,15 +186,9 @@ async function abgleichen() {
 
     <!-- Noch nichts da: Das ist kein Fehler, sondern der Zustand vor dem
          ersten Abgleich. -->
-    <div v-else-if="!projekte.length" class="karte shadow-sm py-16 px-6 text-center space-y-3">
-      <div class="w-16 h-16 rounded-full bg-slate-50 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
-        <Orbit class="w-8 h-8" />
-      </div>
-      <p class="text-sm text-fliess">{{ t('app.projekte.keine') }}</p>
-      <p class="text-sm text-fliess max-w-md mx-auto">{{ t('app.projekte.wasIstEinHub') }}</p>
-      <p class="text-sm text-leise max-w-sm mx-auto">{{ t('app.projekte.keineHinweis') }}</p>
-      <HilfeLink ziel="projects-grundlagen">{{ t('app.projekte.mehrInDerHilfe') }}</HilfeLink>
-    </div>
+    <Willkommen v-else-if="!projekte.length" kasten :icon="Orbit" text="hubs" ziel="projects-grundlagen">
+      <p class="text-sm text-leise max-w-md">{{ t('app.projekte.keineHinweis') }}</p>
+    </Willkommen>
 
     <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       <button

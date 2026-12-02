@@ -53,6 +53,7 @@ export default {
     extern: 'Abrir com outra aplicação',
   },
   kameraFoto: 'Tirar foto',
+  kameraScan: 'Digitalizar – com reconhecimento de texto',
   kameraVideo: 'Gravar vídeo',
   finden: 'Pesquisar',
   aktionen: 'Ações',
@@ -108,7 +109,7 @@ export default {
     keinPlatzVorab: 'Não há espaço suficiente neste dispositivo: são precisos {gebraucht}, há {frei} livres.',
     hierAblegen: 'Largar aqui',
     nachAlbum: 'Álbum «{name}»',
-    nachMediathek: 'Mediateca',
+    nachMediathek: 'Multimédia',
     nachOrdner: 'Pasta «{name}»',
     nachDateien: 'Ficheiros',
     hinweisAlben: 'As pastas tornam-se álbuns próprios.',
@@ -120,5 +121,16 @@ export default {
       zu_gross: 'Maior que 1 GB.',
       kein_platz: 'Este dispositivo ficou sem espaço.',
     },
+  },
+  // Willkommen in einem leeren Bereich (base/Willkommen.vue).
+  willkommen: {
+    notizen: 'Escreve como num processador de texto ou com atalhos Markdown, organiza as notas em pastas e liga-as com [[wikilinks]] – o grafo mostra-te como tudo se relaciona. Só os teus próprios dispositivos conseguem ler as tuas notas, e com um toque uma nota torna-se um PDF.',
+    kalender: 'Tem tantos calendários quantos precisares – pessoal, família, clube –, cada um com a sua cor, e junta os que já tens a partir de um ficheiro ICS ou de um endereço de subscrição. Só os teus próprios dispositivos autorizados conseguem decifrar os teus compromissos. Num hub partilhas um calendário com outras pessoas, e só os membros o veem.',
+    dateien: 'Para tudo o que não é uma fotografia nem um documento: pastas como no computador, cifradas e em todos os teus dispositivos.',
+    medien: 'Fotografias, vídeos e gravações em álbuns. Traz as fotografias do teu telemóvel ou deixa as novas chegarem sozinhas – se quiseres, no dispositivo fica só a pré-visualização.',
+    dokumente: 'Documentos em processos. Fotografa uma carta e o teu dispositivo transforma-a num PDF pesquisável – o reconhecimento de texto corre só no teu dispositivo, a imagem não é enviada para lado nenhum.',
+    hubs: 'Um hub é um lugar partilhado com outras pessoas: partilham notas, calendários, ficheiros e álbuns, desenham juntos no quadro e escrevem no chat – através de openany.de ou sem servidor nenhum, só no local, na mesma rede Wi-Fi.',
+    adressbuch: 'Um contacto regista como chegar a alguém: telefone, e-mail e morada, mas também ID Matrix, Meshtastic e nome Openany – e, no endereço de e-mail, a chave PGP para e-mails cifrados. Os teus contactos sincronizam com os do teu telemóvel Android e, no computador, com o Thunderbird ou os Contactos da Apple, e um ficheiro vCard importas num só passo. Com o número de segurança confirmam que ninguém está a ouvir as vossas mensagens.',
+    nachrichten: 'Escreve diretamente a outras pessoas, com cifragem ponto a ponto – como destinatário basta o nome Openany. Aqui juntam-se também as tuas caixas de e-mail, com OpenPGP se quiseres, e o Matrix, e no local as mensagens funcionam até sem internet.',
   },
 };

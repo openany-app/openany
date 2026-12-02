@@ -67,7 +67,7 @@ export default {
   plattformen: 'Para Android, Windows, macOS y Linux. iPhone y iPad están en camino.',
   kopfAlt: [
     'Pantalla de inicio de la app con hoy, agenda, notas, almacenamiento y hubs',
-    'Álbum de la mediateca con paisajes',
+    'Álbum de la sección Medios con paisajes',
   ],
   rundgangKnopf: 'Ver el recorrido',
   rundgangLabel: 'Recorrido',
@@ -76,7 +76,7 @@ export default {
     kalender: 'Calendario',
     hubs: 'Hubs',
     nachrichten: 'Mensajes',
-    mediathek: 'Mediateca',
+    mediathek: 'Medios',
     dokumente: 'Documentos',
     downloads: 'Descargas',
   },
@@ -239,13 +239,13 @@ export default {
           ],
           alt: [
             'Ajustes: conectar un buzón de correo',
-            'Ajustes: claves de los contactos',
+            'Agenda: clave PGP en un contacto',
           ],
         },
       ],
     },
     mediathek: {
-      augenbraue: 'Mediateca',
+      augenbraue: 'Medios',
       titel: 'Tus imágenes, vídeos y grabaciones',
       abschnitte: [
         {
@@ -259,7 +259,7 @@ export default {
             'Guardado cifrado',
           ],
           alt: [
-            'Álbum de la mediateca con paisajes',
+            'Álbum de la sección Medios con paisajes',
           ],
         },
         {

@@ -1,14 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 
-/**
- * Ein Fingerabdruck zum Vergleichen: in Vierergruppen, mit einem größeren
- * Abstand in der Mitte -- so, wie Thunderbird und GnuPG ihn zeigen.
- */
-export function fingerabdruckLesbar(f) {
-    const gruppen = String(f ?? '').toUpperCase().match(/.{1,4}/g) ?? [];
-    const haelfte = Math.ceil(gruppen.length / 2);
-    return `${gruppen.slice(0, haelfte).join(' ')}  ${gruppen.slice(haelfte).join(' ')}`.trim();
-}
+export { fingerabdruckLesbar } from '@oberflaeche/shared/fingerabdruck';
 
 /**
  * Text als Datei auf dem Gerät ablegen, AUSSERHALB von „Dateien" (die gehen

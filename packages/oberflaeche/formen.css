@@ -3,12 +3,10 @@
  * zwei Knöpfe.
  *
  * IM PAKET, weil die App und die eigenständige Meldeseite
- * (frontend/melden.html) sie teilen. Die Webapp trägt ihre Formulare über
- * Komponenten (`base/`), nicht über diese Klassen.
+ * (frontend/melden.html) sie teilen.
  *
- * WARUM ÜBERHAUPT KLASSEN, wo die Webapp die Tailwind-Klassen inline
- * wiederholt: Drüben stehen die Formulare in vielen Dateien und werden von
- * Komponenten getragen (`base/`). Hier gibt es vier Ansichten und keine
+ * WARUM ÜBERHAUPT KLASSEN statt der Tailwind-Klassen inline: Hier gibt es
+ * vier Ansichten und keine
  * Komponentenbibliothek; dieselbe Kette aus zwölf Klassen viermal
  * hinzuschreiben wäre die Sorte Wiederholung, bei der die fünfte Stelle
  * abweicht und niemand weiß, ob mit Absicht.

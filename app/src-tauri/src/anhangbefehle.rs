@@ -1,7 +1,7 @@
 //! Notiz-Anhaenge ANLEGEN und OEFFNEN -- das Gegenstueck zu `notizbuch_anhaenge`.
 //!
-//! **Die Aufteilung:** Ein Bild geht in die Galerie, in ein Album "Notizen" beziehungsweise
-//! "Notizen: <Mappe>"; ein Dokument (PDF, Text, Office) in die Akte
+//! **Die Aufteilung:** Ein Bild geht in die Medien, in ein Album "Notizen" beziehungsweise
+//! "Notizen – <Mappe>"; ein Dokument (PDF, Text, Office) in die Akte
 //! "Notizen" der Dokumente; alles andere in einen Ordner "Notizen" der
 //! Dateien. Die Bytes gehoeren dem Ziel; der Anhang ist nur die Zuordnung
 //! "dieser Pfad im Text meint jene Sache".
@@ -18,7 +18,7 @@
 use crate::dateibefehle::{self, hochladen_nehmen, Hochladen};
 use crate::galeriebefehle::{exif_json, vorschau_jpeg};
 use crate::Zustand;
-use openany_store::{Album, Anhang, Bild, Datei, Protokoll, Speicher};
+use openany_store::{Anhang, Datei, Protokoll, Speicher};
 use serde::Serialize;
 use std::sync::Arc;
 
@@ -129,22 +129,20 @@ pub async fn notizbuch_anhang_fertig(
     let speicher = zustand.speicher.lock().await;
 
     let (ziel_art, ziel_uuid) = if ist_bild {
-        let album = behaelter_album(&speicher, &mappe)?;
-        let b = Bild {
-            uuid: uuid::Uuid::new_v4().to_string(),
-            album: Some(album),
-            name: h.name.clone(),
-            mime: h.mime.clone(),
+        let b = bild_im_album(
+            &speicher,
+            &mappe,
+            &h.name,
+            &h.mime,
             groesse,
-            abdruck: Some(abdruck.clone()),
-            vorschau: vorschau.clone(),
+            &abdruck,
+            vorschau.clone(),
             exif,
-            ..Default::default()
-        };
+        )?;
         speicher
-            .bild_schreiben(&b, Protokoll::Merken)
+            .datei_schreiben(&b, Protokoll::Merken)
             .map_err(fehler)?;
-        ("media", b.uuid)
+        ("file_node", b.uuid)
     } else {
         let zone = if ist_dokument(&h.mime, &h.name) {
             "documents"
@@ -226,14 +224,10 @@ pub async fn notizbuch_anhang_oeffnen(
             .anhang(&mappenpfad, &path)
             .map_err(fehler)?
             .ok_or("This attachment no longer exists.")?;
-        let mime = if a.ziel_art == "media" {
-            speicher.bild(&a.ziel_uuid).map_err(fehler)?.map(|b| b.mime)
-        } else {
-            speicher
-                .datei(&a.ziel_uuid)
-                .map_err(fehler)?
-                .map(|d| d.mime)
-        };
+        let mime = speicher
+            .datei(&a.ziel_uuid)
+            .map_err(fehler)?
+            .map(|d| d.mime);
         (a, mime.unwrap_or_default())
     };
 
@@ -296,7 +290,7 @@ async fn bild_einlesen(
 }
 
 /// Was der Notizordner an Bildern gefunden hat, in die App holen: neue als
-/// Anhang (Galerie, Album „Notizen: <Mappe>“ -- wie beim Einfuegen in der
+/// Anhang (Medien, Album „Notizen – <Mappe>“ -- wie beim Einfuegen in der
 /// App), geaenderte als neuer Inhalt fuer ihren Anhang. Gibt zurueck, ob
 /// sich etwas getan hat.
 #[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
@@ -315,30 +309,28 @@ pub(crate) async fn aus_dem_notizordner(
         if speicher.anhang(&f.mappe, &f.name).ok().flatten().is_some() {
             continue;
         }
-        let Ok(album) = behaelter_album(&speicher, &f.mappe) else {
-            continue;
-        };
-        let b = Bild {
-            uuid: uuid::Uuid::new_v4().to_string(),
-            album: Some(album),
-            name: f.name.clone(),
-            mime: bildtyp(&f.name).into(),
+        let Ok(b) = bild_im_album(
+            &speicher,
+            &f.mappe,
+            &f.name,
+            bildtyp(&f.name),
             groesse,
-            abdruck: Some(abdruck.clone()),
-            vorschau: vorschau.clone(),
+            &abdruck,
+            vorschau.clone(),
             exif,
-            ..Default::default()
+        ) else {
+            continue;
         };
         let a = Anhang {
             mappe: f.mappe.clone(),
             pfad: f.name.clone(),
-            ziel_art: "media".into(),
+            ziel_art: "file_node".into(),
             ziel_uuid: b.uuid.clone(),
             groesse,
             abdruck: Some(abdruck.clone()),
             vorschau,
         };
-        if speicher.bild_schreiben(&b, Protokoll::Merken).is_ok()
+        if speicher.datei_schreiben(&b, Protokoll::Merken).is_ok()
             && speicher.anhang_schreiben(&a, Protokoll::Merken).is_ok()
         {
             let _ = speicher.notizordner_bild_merken(v, &f.relpfad, &abdruck);
@@ -350,9 +342,9 @@ pub(crate) async fn aus_dem_notizordner(
             continue;
         };
         let speicher = zustand.speicher.lock().await;
-        if let Ok(Some(b)) = speicher.bild(&a.ziel_uuid) {
-            let _ = speicher.bild_schreiben(
-                &Bild {
+        if let Ok(Some(b)) = speicher.datei(&a.ziel_uuid) {
+            let _ = speicher.datei_schreiben(
+                &Datei {
                     groesse,
                     abdruck: Some(abdruck.clone()),
                     vorschau: vorschau.clone(),
@@ -380,31 +372,40 @@ pub(crate) async fn aus_dem_notizordner(
 /* ── Behaelter ────────────────────────────────────────────────────────── */
 
 /// Das Album fuer Bilder aus Notizen dieser Mappe -- vorhanden oder neu.
+/// Ein Ordner der Zone `galerie`; ohne Doppelpunkt, den ein Dateiname nicht
+/// tragen darf.
 fn behaelter_album(speicher: &Speicher, mappe: &str) -> Result<String, String> {
     let name = match mappe.rsplit('/').next().filter(|m| !m.is_empty()) {
-        Some(m) => format!("{BEHAELTER}: {m}"),
+        Some(m) => format!("{BEHAELTER} – {m}"),
         None => BEHAELTER.to_string(),
     };
-    if let Some(a) = speicher
-        .alben_unter(None)
-        .map_err(fehler)?
-        .into_iter()
-        .find(|a| a.name == name)
-    {
-        return Ok(a.uuid);
-    }
-    let a = Album {
+    crate::ablegen::behaelter(speicher, crate::galeriebefehle::GALERIE, None, &name).map(|(u, _)| u)
+}
+
+/// Ein Bild einer Notiz als Datei im Album der Mappe -- noch nicht geschrieben.
+#[allow(clippy::too_many_arguments)]
+fn bild_im_album(
+    speicher: &Speicher,
+    mappe: &str,
+    name: &str,
+    mime: &str,
+    groesse: u64,
+    abdruck: &str,
+    vorschau: Option<String>,
+    exif: String,
+) -> Result<Datei, String> {
+    Ok(Datei {
         uuid: uuid::Uuid::new_v4().to_string(),
-        name,
-        beschreibung: String::new(),
-        eltern: None,
-        papierkorb_at: None,
-        geaendert_at: String::new(),
-    };
-    speicher
-        .album_schreiben(&a, Protokoll::Merken)
-        .map_err(fehler)?;
-    Ok(a.uuid)
+        zone: crate::galeriebefehle::GALERIE.into(),
+        eltern: Some(behaelter_album(speicher, mappe)?),
+        name: name.to_string(),
+        mime: mime.to_string(),
+        groesse,
+        abdruck: Some(abdruck.to_string()),
+        vorschau,
+        exif,
+        ..Default::default()
+    })
 }
 
 /// Der Ordner "Notizen" oben in der Zone -- vorhanden oder neu.
@@ -502,7 +503,7 @@ mod tests {
         let a = Anhang {
             mappe: "Reise".into(),
             pfad: "strand.jpg".into(),
-            ziel_art: "media".into(),
+            ziel_art: "file_node".into(),
             ziel_uuid: "b-1".into(),
             ..Default::default()
         };
@@ -528,7 +529,12 @@ mod tests {
 
         let mappe = behaelter_album(&s, "Reise/Sommer").unwrap();
         assert_ne!(mappe, erstes);
-        assert_eq!(s.album(&mappe).unwrap().unwrap().name, "Notizen: Sommer");
+        let album = s.datei(&mappe).unwrap().unwrap();
+        assert_eq!(
+            (album.name.as_str(), album.zone.as_str()),
+            ("Notizen – Sommer", "galerie")
+        );
+        assert!(album.ist_ordner);
 
         let ordner = behaelter_ordner(&s, "documents").unwrap();
         assert_eq!(behaelter_ordner(&s, "documents").unwrap(), ordner);

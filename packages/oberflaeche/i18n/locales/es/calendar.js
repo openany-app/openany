@@ -112,6 +112,10 @@ export default {
     weekdays: ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'],
     addEventTitle: 'Añadir una cita en este día',
     openDayTitle: 'Revisar este día',
+    moreTitle: 'Mostrar todas las citas de este día',
+  },
+  dayList: {
+    empty: 'No hay citas este día',
   },
   sidebar: {
     ausProjekten: 'De hubs',

@@ -112,6 +112,10 @@ export default {
     weekdays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
     addEventTitle: 'Додати подію в цей день',
     openDayTitle: 'Переглянути цей день',
+    moreTitle: 'Показати всі події цього дня',
+  },
+  dayList: {
+    empty: 'Немає подій цього дня',
   },
   sidebar: {
     ausProjekten: 'З хабів',

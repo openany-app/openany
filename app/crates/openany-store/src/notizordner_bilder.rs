@@ -188,10 +188,15 @@ impl Speicher {
             }
         };
 
-        // 1. Was die App kennt: die Bilder der Notizen in der Mappe.
+        // 1. Was die App kennt: die Bilder der Notizen in der Mappe -- seit
+        // „Medien als Dateien“ Anhänge auf eine Datei, deren Name ein Bild ist.
         let mut bekannt: BTreeSet<String> = BTreeSet::new();
         for a in self.anhaenge_alle()? {
-            if a.ziel_art != "media" || !liegt_in(Some(&a.mappe), &v.mappe) || !harmlos(&a.pfad) {
+            if a.ziel_art != "file_node"
+                || !ist_bild(&a.pfad)
+                || !liegt_in(Some(&a.mappe), &v.mappe)
+                || !harmlos(&a.pfad)
+            {
                 continue;
             }
             let rel = relpfad_von(&a);
@@ -326,7 +331,7 @@ impl Speicher {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Bild, Notiz, Protokoll};
+    use crate::{Datei, Notiz, Protokoll};
 
     fn aufbau() -> (
         Speicher,
@@ -354,9 +359,10 @@ mod tests {
     }
 
     fn anhang(s: &Speicher, mappe: &str, pfad: &str, abdruck: &str) -> Anhang {
-        s.bild_schreiben(
-            &Bild {
+        s.datei_schreiben(
+            &Datei {
                 uuid: format!("b-{pfad}"),
+                zone: "galerie".into(),
                 name: pfad.into(),
                 abdruck: Some(abdruck.into()),
                 ..Default::default()
@@ -367,7 +373,7 @@ mod tests {
         let a = Anhang {
             mappe: mappe.into(),
             pfad: pfad.into(),
-            ziel_art: "media".into(),
+            ziel_art: "file_node".into(),
             ziel_uuid: format!("b-{pfad}"),
             groesse: 1,
             abdruck: Some(abdruck.into()),

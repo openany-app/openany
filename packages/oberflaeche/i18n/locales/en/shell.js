@@ -1,12 +1,12 @@
 export default {
   modules: {
-    calendar: { label: 'Calendar', description: 'Events, recurring appointments, ICS import/export.' },
-    notes: { label: 'Notes', description: 'Notes in folders with a markdown editor and PDF download.' },
-    albums: { label: 'Media library', description: 'Albums with photos, videos and audio – part of the Storage section.' },
-    files: { label: 'Storage', description: 'Manage files and folders – including the media library.' },
-    messages: { label: 'Messages', description: 'Notices from hubs and about your devices; direct messages in the app. With an unread counter.' },
-    contacts: { label: 'Address book', description: 'Who, and how to reach them – Matrix and Meshtastic identifiers.' },
-    projects: { label: 'Hubs', description: 'Shared workspaces with chat and sharing.' },
+    calendar: { label: 'Calendar' },
+    notes: { label: 'Notes' },
+    albums: { label: 'Media' },
+    files: { label: 'Storage' },
+    messages: { label: 'Messages' },
+    contacts: { label: 'Address book' },
+    projects: { label: 'Hubs' },
   },
   header: {
     greeting: 'Hi, {name}',

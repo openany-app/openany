@@ -2,20 +2,16 @@
 /*
  * Die Nachrichten-Arbeitsfläche: Verlauf, Schreibfeld, Adressbuch-Türen.
  *
- * WARUM ES DIESE DATEI GIBT. Zwei Abschriften desselben Schreibfelds,
- * derselben Verlaufszeile, desselben Kopfes in Webapp und Programm laufen
- * auseinander, ohne dass je etwas fehlschlägt. Deshalb dasselbe Muster wie
- * Notizen, Kalender und Adressbuch: EINE Fläche im Paket, eine Datenquelle
- * je Rahmen.
+ * Dasselbe Muster wie Notizen, Kalender und Adressbuch: EINE Fläche im Paket,
+ * die Datenquelle kommt vom Rahmen.
  *
  * ═══ WAS HIER STEHT UND WAS NICHT ═══
  *
- * Hier: alles, was in beiden Rahmen gleich ist — der Modul-Kopf mit seinen
- * drei Knöpfen, der Verlauf, das Schreibfeld mit der Wahl des Weges.
+ * Hier: der Modul-Kopf mit seinen drei Knöpfen, der Verlauf, das
+ * Schreibfeld mit der Wahl des Weges.
  *
- * Nicht hier: WOHIN die Adressbuch-Knöpfe führen (die Webapp hat einen
- * Router, das Programm nicht — deshalb `adressbuch`/`neuer-kontakt` als
- * Ereignis), und was nur ein Rahmen kennt. Die Matrix-Anmeldung des
+ * Nicht hier: WOHIN die Adressbuch-Knöpfe führen (`adressbuch`/
+ * `neuer-kontakt` als Ereignis an den Rahmen), und was nur der Rahmen kennt. Die Matrix-Anmeldung des
  * Programms und seine Störungsmeldungen stehen im `<slot name="oben">`:
  * Drüben meldet sich openany.de am Konto an, hier das Gerät selbst — das ist
  * kein gemeinsamer Zustand, sondern der Unterschied in der Zusage.
@@ -25,6 +21,7 @@ import { useI18n } from 'vue-i18n';
 import { Mail, Plus, Send, Trash2, X, MessageSquare, Search, Paperclip, MailOpen, Users, ListOrdered, Loader2, Contact as ContactIcon, UserPlus, Download, Lock, ShieldCheck, ShieldAlert, ShieldQuestion, Ban, Radar, UserCheck, Check } from 'lucide-vue-next';
 import SicherheitsnummerDialog from '../sicherheit/SicherheitsnummerDialog.vue';
 import ModulePage from '@oberflaeche/base/ModulePage.vue';
+import Willkommen from '@oberflaeche/base/Willkommen.vue';
 import ModuleHeader from '@oberflaeche/base/ModuleHeader.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
@@ -72,43 +69,28 @@ const props = defineProps({
   // Zustand ab).
   bereit: { type: Boolean, default: true },
   /*
-   * Zerlegt den Nachrichtentext in Stücke, damit Web-Adressen anklickbar
-   * werden. ALS EIGENSCHAFT UND NICHT IM PAKET: Der Zerleger der Webapp
-   * kennt auch `[[Wikilinks]]` und hängt dafür an `planningTypes` — einer
-   * Datei, die das Programm nichts angeht. Vorgabe ist ein Stück Text.
-   *
-   * Das Ergebnis wird über `v-for` ausgegeben, nie über `v-html`; die
-   * Maskierung bleibt Vues Aufgabe.
-   */
-  zerleger: { type: Function, default: (body) => [{ type: 'text', value: String(body ?? '') }] },
-  /*
-   * Was unter der Wahl des Weges steht, als `{ matrix, openany }`.
-   *
-   * ALS EIGENSCHAFT, WEIL DIE ZUSAGE ENTGEGENGESETZT IST: In der Webapp
-   * meldet sich openany.de am Matrix-Konto an und kann mitlesen; im Programm
-   * ist das Gerät selbst das Matrix-Gerät und der Server sieht keine Zeile.
-   * Ein gemeinsamer Satz wäre in genau einem der beiden Rahmen gelogen.
+   * Was unter der Wahl des Weges steht, als `{ matrix, openany }` -- etwa
+   * dass das Gerät selbst das Matrix-Gerät ist und der Server nicht mitliest.
    */
   wegHinweise: { type: Object, default: null },
-  // Die Knöpfe zum Adressbuch. Die Webapp hat keines
-  // (docs/plan-adressbuch-e2e.md).
-  adressbuch: { type: Boolean, default: true },
   /*
-   * „Vor Ort" (nur im Programm): Direktnachrichten an Geräte in der Nähe,
-   * ohne Server. Die Quelle nennt dann `nahZiele()` (wen man anschreiben
-   * kann), `blockieren(person)` und `kontaktBestaetigen(ziel)` (6 Ziffern
-   * vor Ort). In der Webapp aus.
+   * „Vor Ort": Direktnachrichten an Geräte in der Nähe, ohne Server. Die
+   * Quelle nennt dann `nahZiele()` (wen man anschreiben kann),
+   * `blockieren(person)` und `kontaktBestaetigen(ziel)` (6 Ziffern vor Ort).
    */
   nahVerfuegbar: { type: Boolean, default: false },
   /*
-   * Den internen Weg gibt es nur mit einem openany-Server. In der Webapp
-   * immer; im Programm nur, wenn es gekoppelt ist (local-first: nur zeigen,
-   * was hier geht).
+   * Den internen Weg gibt es nur mit einem openany-Server, also nur, wenn
+   * das Gerät gekoppelt ist (local-first: nur zeigen, was hier geht).
    */
   openanyVerfuegbar: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['adressbuch', 'neuer-kontakt', 'geaendert']);
+
+// Der Nachrichtentext in Stücken für `v-for` (nie `v-html`; die Maskierung
+// bleibt Vues Aufgabe).
+const textStuecke = (body) => [{ type: 'text', value: String(body ?? '') }];
 
 const { t } = useI18n();
 const toast = useToast();
@@ -138,9 +120,7 @@ const suchtext = ref('');
 const ansicht = ref('verlauf'); // 'verlauf' | 'kontakte'
 const unterhaltungen = ref([]);
 const kannNachKontakt = computed(() => typeof quelle.unterhaltungen === 'function');
-// Schreiben und Anhänge nur, wo die Quelle es kann. Die Webapp zeigt seit
-// Schritt 3 nur Hinweise (docs/plan-direktnachrichten-e2e.md): ohne
-// Schreibfeld, ohne Antworten -- Direktnachrichten gibt es nur in der App.
+// Schreiben und Anhänge nur, wo die Quelle es kann.
 const kannSchreiben = typeof quelle.senden === 'function';
 const kannAnhaenge = typeof quelle.anhang === 'function';
 const gefiltert = computed(() => {
@@ -296,8 +276,7 @@ async function nahZieleLaden() {
  * fehlt die Methode, gibt es keine Büroklammer. Der interne Weg bekommt
  * keine, bis er Anhänge wirklich tragen kann.
  */
-// openany: In der App verschlüsselt das Gerät die Datei, bevor sie hinausgeht. Die Webapp hat
-// kein `anhangGrenze` und damit keinen Anhang.
+// openany: Das Gerät verschlüsselt die Datei, bevor sie hinausgeht.
 const anhaengbar = computed(() => ['matrix', 'email', 'openany'].includes(entwurf.value.weg) && typeof quelle.anhangGrenze === 'function');
 const anhangGrenze = ref(0);
 // Je Weg eine eigene Grenze (Matrix 10 MB, E-Mail 15 MB).
@@ -408,6 +387,17 @@ onMounted(async () => {
 });
 
 /** Auf demselben Weg zurück, auf dem es kam. */
+async function alsKontakt(n) {
+  try {
+    // Der Kontakt heißt wie die Adresse; umbenennen geht im Adressbuch.
+    await quelle.alsKontakt(n.antwort_an ?? n.peer ?? '', null);
+    toast.success(t('settings.messages.alsKontaktAngelegt'));
+    await laden();
+  } catch (e) {
+    toast.error(String(e));
+  }
+}
+
 function antworten(n) {
   // E-Mail: an die Adresse, auch wenn `peer` den Namen aus dem Adressbuch
   // zeigt.
@@ -432,13 +422,16 @@ async function senden() {
 
   sendet.value = true;
   try {
-    await quelle.senden(ziel, text, entwurf.value.weg, anhang, {
+    const ergebnis = await quelle.senden(ziel, text, entwurf.value.weg, anhang, {
       betreff: entwurf.value.betreff,
       antwortAuf: entwurf.value.antwortAuf,
       von: entwurf.value.von || null,
       verschluesseln: pgpMoeglich.value && entwurf.value.verschluesseln,
     });
     toast.success(t('settings.messages.sendSuccess'));
+    // Verschlüsselt an eine neue Adresse: Ihr Schlüssel liegt jetzt an einem
+    // neuen Kontakt, der wie die Adresse heißt.
+    if (ergebnis?.neue_kontakte?.length) toast.success(t('settings.messages.kontakteAngelegt', { adressen: ergebnis.neue_kontakte.join(', ') }));
     // Der Weg und der Empfänger bleiben stehen — die Nachricht nicht.
     entwurf.value = { ...entwurf.value, text: '', anhang: null, betreff: '', antwortAuf: null, verschluesseln: false };
     schreibenOffen.value = false;
@@ -524,8 +517,7 @@ async function loeschen(n) {
 
 /*
  * EINEN ANHANG ANSEHEN. PDFs im PDF-Betrachter (nur lesen), Bilder groß,
- * alles andere wird gespeichert -- in der Webapp als Download, im Programm
- * in Dateien (`anhangSpeichern` der Quelle).
+ * alles andere wird in Dateien gespeichert (`anhangSpeichern` der Quelle).
  */
 const anhangLaden = (n, i = 0) => () => quelle.anhang(n, i);
 // Eine Mail kann mehrere Anhänge tragen, eine Matrix-Nachricht einen.
@@ -612,7 +604,7 @@ const klappen = (n) => {
            Zeile sonst breiter als der Bildschirm, und das Symbol allein
            trägt dort ohnehin. -->
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-        <BaseButton v-if="adressbuch" variant="secondary" groesse="kopf" class="shrink-0"
+        <BaseButton variant="secondary" groesse="kopf" class="shrink-0"
                     :title="t('shell.modules.contacts.label')"
                     @click="emit('adressbuch')">
           <ContactIcon class="w-4 h-4" />
@@ -622,7 +614,7 @@ const klappen = (n) => {
         <!-- EIGENES SYMBOL statt eines zweiten Plus: Auf dem Telefon fallen
              die Beschriftungen weg, und dann stünden hier zwei Pluszeichen
              nebeneinander — eines beschriftet, eines nackt. -->
-        <BaseButton v-if="adressbuch" variant="secondary" groesse="kopf" class="shrink-0"
+        <BaseButton variant="secondary" groesse="kopf" class="shrink-0"
                     :title="t('contacts.add')"
                     @click="emit('neuer-kontakt')">
           <UserPlus class="w-4 h-4" />
@@ -705,9 +697,10 @@ const klappen = (n) => {
 
       <!-- Nach Kontakt: je Gegenüber eine Zeile. -->
       <template v-if="ansicht === 'kontakte' && kannNachKontakt">
-        <div v-if="unterhaltungen.length === 0" class="flex flex-col items-center justify-center py-12 text-leise space-y-2">
+        <Willkommen v-if="unterhaltungen.length === 0 && !gefiltert" class="py-10" :icon="MessageSquare" text="nachrichten" ziel="messages-direkt" />
+        <div v-else-if="unterhaltungen.length === 0" class="flex flex-col items-center justify-center py-12 text-leise space-y-2">
           <Users class="w-8 h-8 opacity-40" />
-          <p class="text-sm font-medium">{{ gefiltert ? t('settings.messages.noMatches') : t('settings.messages.noMessages') }}</p>
+          <p class="text-sm font-medium">{{ t('settings.messages.noMatches') }}</p>
         </div>
         <ul v-else class="divide-y divide-linie rounded-xl border border-linie">
           <li v-for="u in unterhaltungen" :key="u.mit.join('|')">
@@ -737,9 +730,10 @@ const klappen = (n) => {
         </ul>
       </template>
 
+      <Willkommen v-else-if="liste.length === 0 && !gefiltert" class="py-10" :icon="MessageSquare" text="nachrichten" ziel="messages-direkt" />
       <div v-else-if="liste.length === 0" class="flex flex-col items-center justify-center py-12 text-leise space-y-2">
         <MessageSquare class="w-8 h-8 opacity-40" />
-        <p class="text-sm font-medium">{{ gefiltert ? t('settings.messages.noMatches') : t('settings.messages.noMessages') }}</p>
+        <p class="text-sm font-medium">{{ t('settings.messages.noMatches') }}</p>
       </div>
 
       <div v-else class="space-y-3">
@@ -854,7 +848,7 @@ const klappen = (n) => {
           </p>
           <p v-if="n.body" class="text-sm text-schrift font-medium whitespace-pre-line leading-relaxed break-words"
              :class="brauchtKlapp(n) && !istAusgeklappt(n) ? 'line-clamp-6' : ''"
-          ><template v-for="(s, i) in zerleger(n.body)" :key="i"><a
+          ><template v-for="(s, i) in textStuecke(n.body)" :key="i"><a
             v-if="s.type === 'url'"
             :href="s.href"
             target="_blank"
@@ -875,6 +869,11 @@ const klappen = (n) => {
             <button v-if="n.peer && kannSchreiben" type="button" @click="antworten(n)"
                     class="text-xs font-bold text-marke hover:underline cursor-pointer">
               {{ t('settings.messages.reply') }}
+            </button>
+            <!-- Absender ohne Kontakt: anlegen, samt Schlüssel aus seiner Mail. -->
+            <button v-if="n.ohne_kontakt && typeof quelle.alsKontakt === 'function'" type="button" @click="alsKontakt(n)"
+                    class="text-xs font-bold text-marke hover:underline cursor-pointer">
+              {{ t('settings.messages.alsKontakt') }}
             </button>
             <button v-if="n.transport === 'nah' && !n.von_mir && typeof quelle.blockieren === 'function'" type="button" @click="blockieren(n)"
                     class="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer">
@@ -1017,6 +1016,7 @@ const klappen = (n) => {
               </p>
               <p v-else class="text-xs text-leise">
                 {{ t('settings.messages.encryptReady', { fingerabdruck: fingerabdruckKurz(pgp.empfaenger) }) }}
+                <template v-if="pgp.neuer_kontakt"> {{ t('settings.messages.encryptNewContact') }}</template>
               </p>
             </template>
           </div>

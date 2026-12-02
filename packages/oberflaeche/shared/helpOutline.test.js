@@ -93,3 +93,27 @@ describe('die ?-Links der Einstellungen', () => {
     }
   });
 });
+
+describe('die Sprungziele überall (Willkommen und HilfeLink)', () => {
+  const vueDateien = (ordner) => readdirSync(ordner, { withFileTypes: true }).flatMap((e) => {
+    if (e.name === 'node_modules' || e.name.startsWith('.')) return [];
+    const pfad = join(ordner, e.name);
+    if (e.isDirectory()) return vueDateien(pfad);
+    return e.name.endsWith('.vue') ? [pfad] : [];
+  });
+  const ziele = (ordner) => vueDateien(ordner).flatMap((datei) => [
+    ...readFileSync(datei, 'utf8').matchAll(/<(?:HilfeLink|Willkommen)\b[^>]*?\sziel="([^"]+)"/gs),
+  ].map((m) => m[1]));
+  const abschnitte = hilfeGliederung().flatMap((s) => s.subs.map((sub) => `${s.id}-${sub.id}`));
+
+  it('zeigen auf genau einen Abschnitt', () => {
+    const alle = [
+      ...ziele(join(import.meta.dirname, '..')),
+      ...ziele(join(import.meta.dirname, '../../../app/src')),
+    ];
+    expect(alle.length).toBeGreaterThan(0);
+    for (const ziel of alle) {
+      expect(abschnitte.filter((id) => id === ziel), ziel).toHaveLength(1);
+    }
+  });
+});

@@ -52,7 +52,9 @@ async function nichtMehrBehalten(id) {
 
 /* Wofür der Platz auf dem Server belegt ist. Ohne Netz bleibt der Abschnitt weg. */
 const server = ref(null);
-const serverOrte = ['nachrichten', 'notizen', 'kalender', 'kontakte', 'boards', 'galerie', 'dateien', 'dokumente'];
+// Medien zählen beim Server zu den Dateien: Welcher Bereich eine Datei ist,
+// steht verschlüsselt in ihrem Kopf.
+const serverOrte = ['nachrichten', 'notizen', 'kalender', 'kontakte', 'boards', 'dateien', 'dokumente'];
 async function serverLesen() {
     server.value = await invoke('server_belegung').catch(() => null);
 }

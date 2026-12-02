@@ -112,8 +112,9 @@ export function lokaleDateienQuelle(oeffnen) {
         uebernahme: uebernahmeQuelle(),
         deleteFileOrFolder: async (id) => ({ data: await invoke('datei_papierkorb', { id }) }),
         getFileTree: async (zone) => ({ data: await invoke('dateien_baum', { zone }) }),
-        // Suche nach Namen über alle Ordner -- im eigenen Speicher, auch ohne Netz.
-        sucheDateien: async (q, zone) => ({ data: await invoke('dateien_suchen', { zone, q }) }),
+        // Ordner oben in „Dateien“, die nur noch Medien bzw. Dokumente enthalten (S5).
+        wechselVorschlaege: () => invoke('speicher_wechsel_vorschlaege'),
+        bereichWechseln: (id) => invoke('ordner_bereich_wechseln', { id }),
         // Der Inhaltsleser (Stufe 2): liest, was hier liegt, und legt den Text hier ab.
         textOffen: (zone, version) => invoke('dateien_text_offen', { zone, version }),
         textSetzen: (id, abdruck, stand, text, version) => invoke('datei_text_setzen', { id, abdruck, stand, text, version }),

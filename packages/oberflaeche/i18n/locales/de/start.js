@@ -67,7 +67,7 @@ export default {
   plattformen: 'Für Android, Windows, macOS und Linux. iPhone und iPad sind in Arbeit.',
   kopfAlt: [
     'Startübersicht der App mit Heute, Adressbuch, Notizen, Speicher und Hubs',
-    'Album in der Mediathek mit Landschaftsbildern',
+    'Album unter Medien mit Landschaftsbildern',
   ],
   rundgangKnopf: 'Rundgang ansehen',
   rundgangLabel: 'Rundgang',
@@ -76,7 +76,7 @@ export default {
     kalender: 'Kalender',
     hubs: 'Hubs',
     nachrichten: 'Nachrichten',
-    mediathek: 'Mediathek',
+    mediathek: 'Medien',
     dokumente: 'Dokumente',
     downloads: 'Downloads',
   },
@@ -239,13 +239,13 @@ export default {
           ],
           alt: [
             'Einstellungen: E-Mail-Postfach verbinden',
-            'Einstellungen: Schlüssel der Kontakte',
+            'Adressbuch: PGP-Schlüssel am Kontakt',
           ],
         },
       ],
     },
     mediathek: {
-      augenbraue: 'Mediathek',
+      augenbraue: 'Medien',
       titel: 'Deine Bilder, Videos und Aufnahmen',
       abschnitte: [
         {
@@ -259,7 +259,7 @@ export default {
             'Verschlüsselt gespeichert',
           ],
           alt: [
-            'Album in der Mediathek mit Landschaftsbildern',
+            'Album unter Medien mit Landschaftsbildern',
           ],
         },
         {

@@ -23,8 +23,7 @@ export default {
         },
         startseite: {
           title: 'L’accueil',
-          p1: 'L’accueil affiche des tuiles compactes des modules que tu as choisis : les rendez-vous du jour, le carnet d’adresses avec recherche, les trois notes modifiées le plus récemment, les trois derniers fichiers avec l’espace occupé et tes hubs. Chaque tuile mène à son module ; tu choisis lesquelles apparaissent dans les paramètres, sous « Modules sur l’accueil ».',
-          p2: 'Au début, toutes les tuiles sont choisies. Si tu les retires toutes, la page de bienvenue apparaît à la place : elle présente toutes les fonctions et te permet de composer directement les tuiles. La sélection ne masque rien – tous les espaces restent accessibles via la barre et le menu.',
+          p1: 'L’accueil affiche des tuiles compactes de tous les modules : les rendez-vous du jour, le carnet d’adresses avec recherche, les trois notes modifiées le plus récemment, les trois derniers fichiers avec l’espace occupé et tes hubs. Chaque tuile mène à son module.',
         },
         navigation: {
           title: 'Menu et structure',
@@ -57,8 +56,8 @@ export default {
         },
         einfuegen: {
           title: 'Insérer des images et des fichiers',
-          p1: 'Le bouton trombone de la barre d’outils insère dans une note un fichier de ton appareil. Les images apparaissent sous forme d’aperçu compact dans la note (la pleine résolution se trouve dans la Médiathèque), les autres fichiers sous forme de lien à ouvrir.',
-          p2: 'Les contenus insérés sont rangés automatiquement : les images dans un album de la Médiathèque, les fichiers texte et Office dans un classeur de Documents, tout le reste dans un dossier de fichiers – chaque fois dans un espace dédié aux notes.',
+          p1: 'Le bouton trombone de la barre d’outils insère dans une note un fichier de ton appareil. Les images apparaissent sous forme d’aperçu compact dans la note (la pleine résolution se trouve dans la section Médias), les autres fichiers sous forme de lien à ouvrir.',
+          p2: 'Les contenus insérés sont rangés automatiquement : les images dans un album de la section Médias, les fichiers texte et Office dans un classeur de Documents, tout le reste dans un dossier de fichiers – chaque fois dans un espace dédié aux notes.',
         },
         zitate: {
           title: 'Citations et bibliographie',
@@ -91,7 +90,7 @@ export default {
         },
         ordner: {
           title: 'Notes en fichiers (Zettlr)',
-          p1: 'Dans l’app sur ton ordinateur, tu peux relier un de tes classeurs à un dossier : ouvre le classeur, choisis « Relier à un dossier … » dans le menu « … » et sélectionne le dossier. Chaque note y est un fichier « Id Titre.md », les sous-classeurs des sous-dossiers – comme Zettlr ou Obsidian l’attendent. Ce que tu y modifies, renommes, déplaces ou crées est repris par l’app tant qu’elle tourne ; si les deux côtés ont changé, une copie de conflit est créée. Si tu supprimes un fichier, la note va à la corbeille. Le dossier est stocké sans chiffrement sur ton ordinateur ; « Délier le dossier » laisse les fichiers en place. Les images des notes se trouvent à côté de la note, sous le nom utilisé dans le texte ; une nouvelle image placée là et citée par une note est reprise dans l’app (médiathèque, album « Notizen: … »).',
+          p1: 'Dans l’app sur ton ordinateur, tu peux relier un de tes classeurs à un dossier : ouvre le classeur, choisis « Relier à un dossier … » dans le menu « … » et sélectionne le dossier. Chaque note y est un fichier « Id Titre.md », les sous-classeurs des sous-dossiers – comme Zettlr ou Obsidian l’attendent. Ce que tu y modifies, renommes, déplaces ou crées est repris par l’app tant qu’elle tourne ; si les deux côtés ont changé, une copie de conflit est créée. Si tu supprimes un fichier, la note va à la corbeille. Le dossier est stocké sans chiffrement sur ton ordinateur ; « Délier le dossier » laisse les fichiers en place. Les images des notes se trouvent à côté de la note, sous le nom utilisé dans le texte ; une nouvelle image placée là et citée par une note est reprise dans l’app (Médias, album « Notizen: … »).',
         },
       },
     },
@@ -99,9 +98,13 @@ export default {
       title: 'Stockage',
       subs: {
         aufbau: {
-          title: 'Médiathèque, fichiers, documents',
-          p1: 'Le stockage se divise en trois onglets en haut de la page : la Médiathèque pour les photos et vidéos, Fichiers pour tout le reste et Documents pour les papiers rangés en classeurs. Quand tu changes d’onglet, l’autre espace reste tel que tu l’as laissé – dossiers ouverts et listes chargées ne sont pas perdus.',
+          title: 'Médias, fichiers, documents',
+          p1: 'Le stockage se divise en trois onglets en haut de la page : la section Médias pour les photos et vidéos, Fichiers pour tout le reste et Documents pour les papiers rangés en classeurs. Quand tu changes d’onglet, l’autre espace reste tel que tu l’as laissé – dossiers ouverts et listes chargées ne sont pas perdus.',
           p2: 'L’onglet qui s’ouvre en premier quand tu ouvres le stockage se règle dans les paramètres, sous « Démarrage du stockage » ; tant que tu n’as rien choisi, ce sont les Documents.',
+        },
+        wechsel: {
+          title: 'Dossiers mieux placés ailleurs',
+          p1: 'Si un dossier en haut de Fichiers ne contient que des photos, vidéos et sons, un avis y demande une fois s’il doit passer dans Médias comme album ; s’il ne contient que des PDF et des fichiers Office, s’il doit passer dans Documents comme dossier. Rien n’est déplacé en silence. « Laisser ici » est retenu sur cet appareil, et les dossiers partagés dans des hubs ne demandent pas.',
         },
         dokumente: {
           title: 'Archivage de documents',
@@ -111,7 +114,7 @@ export default {
         texterkennung: {
           title: 'Documents interrogeables',
           p1: 'Si tu photographies un document papier et le ranges dans un classeur – avec le bouton appareil photo ou comme photo de ta collection d’images –, il devient automatiquement un PDF doté d’une couche de texte invisible. Le document ressemble à ta photo, mais on peut y rechercher, surligner, copier et le faire lire à voix haute. La reconnaissance s’exécute sur ton propre appareil – l’image n’est envoyée nulle part.',
-          p2: 'Si tu ranges plusieurs photos à la fois, on te demande s’il faut en faire un document de plusieurs pages – comme les pages d’une lettre – ou des documents séparés. La photo elle-même n’est pas conservée en plus ; pour garder l’image, range-la dans la Médiathèque. La première conversion est plus longue, car la reconnaissance de texte est chargée une seule fois puis conservée.',
+          p2: 'Si tu ranges plusieurs photos à la fois, on te demande s’il faut en faire un document de plusieurs pages – comme les pages d’une lettre – ou des documents séparés. La photo elle-même n’est pas conservée en plus ; pour garder l’image, range-la dans la section Médias. La première conversion est plus longue, car la reconnaissance de texte est chargée une seule fois puis conservée.',
           p3: 'Si un PDF scanné se trouve déjà dans un classeur, tu peux lui appliquer la reconnaissance après coup : « Reconnaître le texte » lit le document page par page. Si le papier est bien blanc, les pages restent inchangées et seul le texte est ajouté. Si elles sont grises ou éclairées de façon inégale – comme une feuille photographiée –, elles sont en plus éclaircies ; le message final t’indique ce qui s’est passé. Si le PDF était déjà interrogeable, il n’est pas modifié.',
         },
         dateien: {
@@ -121,7 +124,7 @@ export default {
         },
         suche: {
           title: 'Rechercher',
-          p1: 'La loupe dans Fichiers et Documents ouvre un champ de recherche qui parcourt tous les dossiers ou classeurs à la fois, pas seulement celui qui est ouvert. Un clic sur un résultat ouvre le fichier ; à côté figure son emplacement, et un clic dessus t’emmène dans le dossier.',
+          p1: 'La loupe à droite des onglets Fichiers, Médias et Documents ouvre un champ de recherche qui fouille les trois espaces à la fois – tous les dossiers, albums et classeurs, pas seulement celui qui est ouvert. Un clic sur un résultat ouvre le fichier, le dossier ou l’album ; une image ouvre son album. À côté figure son emplacement, et un clic dessus t’y emmène. Les médias sont trouvés par leur nom.',
           p2: 'La recherche ne trouve pas seulement par nom, mais aussi dans le texte : dans les PDF, les textes Word et OpenDocument ainsi que les fichiers texte, CSV et Markdown jusqu’à 50 Mo. Openany lit ce texte petit à petit en arrière-plan tant que le stockage est ouvert ; tant que tout n’est pas lu, la recherche t’indique combien de fichiers ne se trouvent pour l’instant que par leur nom. Pour un résultat dans le texte, la liste montre le passage avec le mot cherché mis en évidence. Les PDF scannés sans couche de texte n’apparaissent qu’après leur avoir appliqué « Reconnaître le texte ».',
         },
         pdf: {
@@ -131,24 +134,24 @@ export default {
           p3: 'Tu peux ajouter des commentaires aux surlignages et aux traits : choisis « Commentaires » et touche l’endroit ; la même vue liste tous les commentaires du document. Tout est enregistré sous forme d’annotations PDF ordinaires, que d’autres programmes affichent aussi. Au premier enregistrement, Openany place la version précédente dans la corbeille, pour que tu puisses revenir à l’original ; si tu quittes le PDF avec des modifications non enregistrées, il te le demande d’abord.',
         },
         galerie: {
-          title: 'Médiathèque et albums',
-          p1: 'L’onglet « Médiathèque » contient tes photos et vidéos – dans des albums avec vignettes ou, sans album, en dessous sous « Médias ». Les albums s’imbriquent – par exemple un album par voyage avec un sous-album par jour – et se déplacent à tout moment. La visionneuse fait défiler toutes les images d’un album. Tu déplaces une photo depuis la grande vue ; un appui long dans la grille en sélectionne plusieurs, à déplacer ou supprimer ensemble. Ce que tu peux faire avec l’album ouvert se trouve sous « … », à droite de la barre de chemin.',
+          title: 'Médias et albums',
+          p1: 'L’onglet « Médias » contient tes photos et vidéos – dans des albums avec vignettes ou, sans album, en dessous sous « Médias ». Les albums s’imbriquent – par exemple un album par voyage avec un sous-album par jour – et se déplacent à tout moment. La visionneuse fait défiler toutes les images d’un album. Tu déplaces une photo depuis la grande vue ; un appui long dans la grille en sélectionne plusieurs, à déplacer ou supprimer ensemble. Ce que tu peux faire avec l’album ouvert se trouve sous « … », à droite de la barre de chemin.',
           p2: 'La prise de vue la plus récente est en haut, regroupée par mois avec un titre pour chaque mois. C’est la date de prise de vue des données de la photo qui compte ; si elle manque – captures d’écran ou images retouchées, par exemple –, c’est le jour du téléversement.',
-          p3: 'Dans la grande vue, tu télécharges une photo ou une vidéo en fichier original : dans le dossier Download sur mobile, à l’endroit de ton choix sur ordinateur. Les albums peuvent être partagés avec un hub sous « Partages ». Les originaux restent chez toi. Via « Actions » dans l’album, tu importes ta propre image de couverture ; elle ne compte pas comme élément.',
+          p3: 'Dans la grande vue, tu télécharges une photo ou une vidéo en fichier original : dans le dossier Download sur mobile, à l’endroit de ton choix sur ordinateur. Les albums peuvent être partagés avec un hub sous « Partages ». Les originaux restent chez toi.',
         },
         fotosVomGeraet: {
           title: "Photos de l’appareil",
-          p1: "Sous Android, dans la médiathèque, « Ajouter » → « Ajouter les photos de l’appareil » reprend les photos et vidéos déjà présentes sur l’appareil : toutes, seulement certains albums de l’appareil, ou à partir d’une date. Les albums de l’appareil deviennent des albums du même nom dans openany ; avant, tu vois si la place suffit, et ce qui est déjà repris est ignoré. Si l’appareil est relié à openany.de, tu choisis une fois comment les photos arrivent : sur openany.de, et seul l’aperçu reste sur l’appareil, sans place prise deux fois – ou en copie sur cet appareil.",
-          p2: "Avec « Ajouter automatiquement les nouvelles photos » – dans la médiathèque sous « Ajouter » ou dans Paramètres → Stockage et sauvegarde –, ce que l’appareil photo prend désormais arrive tout seul dans la médiathèque, même quand openany n’est pas ouvert : depuis les albums de l’appareil que tu choisis, à partir de l’activation. Au choix, seulement en Wi-Fi ou seulement pendant la charge. Android limite le travail en arrière-plan, les photos arrivent donc avec un peu de retard. Sur openany.de, elles comptent dans ton stockage. Si tu utilises Google Photos, désactive sa sauvegarde – sinon les deux envoient.",
+          p1: "Sous Android, dans la section Médias, « Ajouter » → « Ajouter les photos de l’appareil » reprend les photos et vidéos déjà présentes sur l’appareil : toutes, seulement certains albums de l’appareil, ou à partir d’une date. Les albums de l’appareil deviennent des albums du même nom dans openany ; avant, tu vois si la place suffit, et ce qui est déjà repris est ignoré. Si l’appareil est relié à openany.de, tu choisis une fois comment les photos arrivent : sur openany.de, et seul l’aperçu reste sur l’appareil, sans place prise deux fois – ou en copie sur cet appareil.",
+          p2: "Avec « Ajouter automatiquement les nouvelles photos » – dans la section Médias sous « Ajouter » ou dans Paramètres → Stockage et sauvegarde –, ce que l’appareil photo prend désormais arrive tout seul dans la section Médias, même quand openany n’est pas ouvert : depuis les albums de l’appareil que tu choisis, à partir de l’activation. Au choix, seulement en Wi-Fi ou seulement pendant la charge. Android limite le travail en arrière-plan, les photos arrivent donc avec un peu de retard. Sur openany.de, elles comptent dans ton stockage. Si tu utilises Google Photos, désactive sa sauvegarde – sinon les deux envoient.",
         },
         videos: {
           title: 'Vidéos et appareil photo',
-          p1: 'En plus des photos, la Médiathèque accepte aussi les vidéos. Elles apparaissent sous forme de tuile avec une image fixe ; les toucher les ouvre avec l’application vidéo de ton appareil.',
-          p2: 'Sur téléphone et tablette, la Médiathèque et chaque album ont deux boutons appareil photo : l’un pour une photo, l’autre pour une vidéo. L’enregistrement arrive directement là où tu te trouves. Sur ordinateur, ces boutons n’existent pas ; tu téléverses comme d’habitude.',
+          p1: 'En plus des photos, la section Médias accepte aussi les vidéos. Elles apparaissent sous forme de tuile avec une image fixe ; les toucher les ouvre avec l’application vidéo de ton appareil.',
+          p2: 'Sur téléphone et tablette, la section Médias et chaque album ont deux boutons appareil photo : l’un pour une photo, l’autre pour une vidéo. L’enregistrement arrive directement là où tu te trouves. Sur ordinateur, ces boutons n’existent pas ; tu téléverses comme d’habitude.',
         },
         ton: {
           title: 'Enregistrements audio et musique',
-          p1: 'La médiathèque accueille aussi les fichiers audio, comme MP3 ou M4A. Ils apparaissent sous forme de tuile avec nom et durée ; un appui les lit dans l’app. Les fichiers audio venus de l’extérieur sont aussi rangés ici.',
+          p1: 'La section Médias accueille aussi les fichiers audio, comme MP3 ou M4A. Ils apparaissent sous forme de tuile avec nom et durée ; un appui les lit dans l’app. Les fichiers audio venus de l’extérieur sont aussi rangés ici.',
           p2: 'Le bouton micro enregistre directement, avec pause, abandon et sauvegarde. L’enregistrement va dans l’album ouvert, sinon dans l’album « Enregistrements ». Sur Android, il continue écran éteint, comme l’indique la notification. Ce bouton n’existe pas sous Linux.',
           p3: 'Sur Android (version 10 ou plus) et Windows, tu peux choisir le son du système plutôt que le micro. Le système demande ton accord à chaque fois. Certaines applis l’interdisent et les appels ne sont jamais possibles. N’enregistre une conversation que si tout le monde est d’accord.',
         },
@@ -171,7 +174,7 @@ export default {
       subs: {
         verwalten: {
           title: 'Plusieurs agendas',
-          p1: 'Tu peux tenir autant d’agendas que tu veux côte à côte – par exemple perso, famille, club –, chacun avec sa couleur. Un clic affiche ou masque un agenda. En haut, tu passes du mois à la semaine et au jour ; semaine et jour affichent les rendez-vous par heure, et les rendez-vous passés apparaissent discrètement grisés. Sur téléphone et tablette, tu changes de page en balayant : vers le haut et le bas dans le mois, sur le côté dans la semaine et le jour. Sur ordinateur, il y a des flèches pour cela.',
+          p1: 'Tu peux tenir autant d’agendas que tu veux côte à côte – par exemple perso, famille, club –, chacun avec sa couleur. Un clic affiche ou masque un agenda. En haut, tu passes du mois à la semaine et au jour ; semaine et jour affichent les rendez-vous par heure, et les rendez-vous passés apparaissent discrètement grisés. Sur téléphone et tablette, tu changes de page en balayant sur le côté ; sur ordinateur, avec les flèches. Dans le mois, balayer vers le haut réduit le mois et affiche en dessous les rendez-vous du jour choisi ; cette liste se feuillette aussi sur le côté, et balayer vers le bas ramène le mois entier. Si tous les rendez-vous d’un jour ne tiennent pas dans sa case, « +N » indique combien il en manque ; un appui dessus affiche la journée entière.',
         },
         termine: {
           title: 'Créer des rendez-vous',
@@ -272,7 +275,7 @@ export default {
         pgp: {
           title: 'E-mail chiffré avec OpenPGP',
           p1: 'Tu peux chiffrer tes e-mails de bout en bout avec OpenPGP. Pour cela, chaque boîte a besoin de sa propre clé : dans les paramètres, à la boîte, tu la crées avec « Créer une clé » – ou, si tu utilises déjà la boîte avec PGP, par exemple dans Thunderbird, tu importes la clé existante avec « Importer une clé », afin que les deux programmes lisent les mêmes e-mails. La clé secrète se trouve uniquement sur cet appareil. « Enregistrer une copie de sauvegarde » la dépose, verrouillée par une phrase secrète, dans le dossier de téléchargements ; « Enregistrer la clé publique » te donne le fichier à envoyer aux autres.',
-          p2: 'Les clés publiques de tes contacts, l’application les rassemble d’elle-même sous « Clés des contacts », à partir des e-mails qui les joignent. S’il en manque une, tu la cherches par adresse – si tu le souhaites aussi sur keys.openpgp.org, qui apprend alors qui tu cherches – ou tu l’importes depuis un fichier. Compare de préférence une fois l’empreinte avec ton interlocuteur ; si une clé change, l’application te le signale.',
+          p2: 'Les clés publiques de tes correspondants se trouvent à leur contact dans le carnet d’adresses, à l’adresse e-mail concernée – chiffrées de bout en bout sur tous tes appareils. Elles arrivent toutes seules avec les e-mails qui les transportent et depuis le fournisseur de messagerie de la personne ; s’il en manque une, tu la recherches au contact (si tu veux aussi sur keys.openpgp.org, qui saura alors qui tu recherches) ou tu l’importes depuis un fichier. Si tu écris chiffré à une adresse qui n’est dans aucun contact, l’application crée un contact portant le nom de l’adresse. Si une clé change, l’application ne remplace pas l’ancienne en silence mais le signale au contact.',
           p3: 'En écrivant, tu actives « Envoyer chiffré » ; en dessous, tu vois si la clé du destinataire est connue. Si tu réponds à un e-mail chiffré, l’option est déjà activée. Dans le fil, les e-mails portent la marque « chiffré » et, s’ils sont signés, « signé » – ou un avertissement si la signature ne correspond pas.',
         },
         vorOrt: {
@@ -300,7 +303,7 @@ export default {
         },
         vcard: {
           title: 'Enregistrer et importer des vCard',
-          p1: 'Dans Paramètres → Carnet d’adresses, tu enregistres tous les contacts dans un fichier vCard ou tu en importes un d’un autre programme. L’import ne fait qu’ajouter : les contacts existants sont reconnus par leur identifiant ou leur nom et gardent ce qu’ils ont. Le fichier lui-même n’est pas chiffré – conserve-le en conséquence.',
+          p1: 'Dans Paramètres → Carnet d’adresses, tu enregistres tous les contacts dans un fichier vCard ou tu en importes un d’un autre programme. L’import ne fait qu’ajouter : les contacts existants sont reconnus par leur identifiant ou leur nom et gardent ce qu’ils ont. Le fichier lui-même n’est pas chiffré – conserve-le en conséquence. Les clés PGP voyagent avec eux ; à l’import, elles ne font que compléter et n’en remplacent jamais une autre.',
         },
         imTelefon: {
           title: "Dans les contacts du téléphone",
@@ -314,15 +317,15 @@ export default {
           title: 'Numéro de sécurité',
           p1: 'Le numéro de sécurité te permet de vérifier que personne ne lit entre vous – pas même openany.de. Ouvre-le dans le contact, sous « Sécurité », ou dans les messages après avoir ouvert une conversation depuis « Par contact ». Comparez les douze groupes de chiffres sur vos deux appareils ; s’ils correspondent, touche « Ça correspond ». Les messages de cette personne portent alors une coche à côté du cadenas. Si sa clé change plus tard, par exemple après la perte d’un appareil, la coche disparaît et un avis vous invite à comparer de nouveau.',
         },
+        schluessel: {
+          title: 'Clés PGP',
+          p1: 'Chaque adresse e-mail d’un contact peut porter sa clé PGP publique ; elle te sert à chiffrer les e-mails que tu lui envoies. Si quelqu’un de ton carnet envoie sa clé dans un e-mail, elle arrive toute seule au contact. Sous « Clés PGP », tu vois l’empreinte ; comparez-la une fois, par exemple au téléphone, et appuie sur « Elle correspond ». Pour un e-mail de quelqu’un sans contact, « Ajouter comme contact » en crée un – avec la clé si l’e-mail en apportait une.',
+        },
       },
     },
     settings: {
       title: 'Paramètres et compte',
       subs: {
-        module: {
-          title: 'Modules sur l’accueil',
-          p1: 'Ici, tu choisis quels modules apparaissent en tuile sur l’accueil – Notes, Agenda, Stockage, Hubs et Carnet d’adresses. La sélection ne masque rien ; tous les modules restent accessibles. Sans sélection, l’accueil affiche la page de bienvenue.',
-        },
         spracheDesign: {
           title: 'Apparence et langue',
           p1: 'Sous « Apparence », tu choisis entre deux designs : « Net », bleu pétrole avec des angles plus marqués et une surface calme, ou « Lilas », avec des angles arrondis et un fond à motif. Les deux existent en clair et en sombre – ce que tu règles indépendamment avec le bouton de l’en-tête ou du menu mobile. Sous « Langue », tu choisis la langue dans laquelle Openany te parle : allemand, anglais, espagnol, français, portugais, polonais ou ukrainien. Tant que tu n’as pas choisi, il suit la langue de ton appareil ou de ton navigateur ; si elle n’est pas disponible, Openany parle anglais.',
@@ -352,7 +355,7 @@ export default {
           title: 'Stockage sur cet appareil',
           p1: 'Sous « Stockage sur cet appareil », tu décides de ce qui reste ici. « Tout garder » récupère tout ce qui se trouve dans tes albums, dossiers et classeurs tant qu’il y a de la place ; c’est prévu pour les ordinateurs et les tablettes. Avec « Albums, dossiers et classeurs sélectionnés », seul ce que tu choisis dans Stockage avec « Garder sur cet appareil » reste ici ; du reste, tu ne vois que le nom. Les nouvelles photos de l’appareil photo vont dans l’album « Appareil photo ». Ce qui ne se trouve ni dans un album, ni dans un dossier ou un classeur reste sur son appareil et n’est jamais synchronisé.',
           p2: 'Vont sur le serveur les notes, les calendriers, les contacts, les messages et les noms des albums, dossiers et classeurs. Les photos et les fichiers n’y vont que s’ils sont partagés dans un hub, joints à une note, ou si tu choisis « Mettre sur le serveur », un par un ou pour tout un album, dossier ou classeur. Tout le reste se synchronise directement entre tes appareils. « Retirer du serveur » ne supprime rien : tes appareils gardent leurs copies, et la dernière copie reste toujours.',
-          p3: 'Sous « Stockage sur cet appareil », tu vois aussi ce qui se trouve sur le serveur, réparti entre messages, notes, médiathèque, fichiers et documents.',
+          p3: 'Sous « Stockage sur cet appareil », tu vois aussi ce qui se trouve sur le serveur, réparti entre messages, notes, Médias, fichiers et documents.',
         },
         sofort: {
           title: 'Notifier immédiatement',
@@ -365,7 +368,7 @@ export default {
         },
         sicherung: {
           title: 'Sauvegarde dans un fichier',
-          p1: 'Sous « Sauvegarde », « Créer une sauvegarde » produit un fichier chiffré avec tout ce qu’Openany a sur cet appareil : notes, calendrier, contacts, fichiers, médiathèque, hubs, messages et tes boîtes mail avec mot de passe et ta propre clé OpenPGP. L’application propose une phrase secrète de six mots ; note-la et garde-la séparée du fichier. Sans elle, le fichier ne peut pas être ouvert – pas même par nous.',
+          p1: 'Sous « Sauvegarde », « Créer une sauvegarde » produit un fichier chiffré avec tout ce qu’Openany a sur cet appareil : notes, calendrier, contacts, fichiers, Médias, hubs, messages et tes boîtes mail avec mot de passe et ta propre clé OpenPGP. L’application propose une phrase secrète de six mots ; note-la et garde-la séparée du fichier. Sans elle, le fichier ne peut pas être ouvert – pas même par nous.',
           p2: '« Restaurer une sauvegarde » ouvre un tel fichier sur un autre appareil. Elle remplace tout ce qui s’y trouvait ; ensuite la connexion à openany.de est supprimée et tu associes de nouveau les appareils à proximité. Ce qui identifie un appareil n’est pas inclus.',
         },
         tresor: {

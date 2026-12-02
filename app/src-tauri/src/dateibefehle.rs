@@ -55,10 +55,18 @@ fn fehler(e: impl ToString) -> String {
 
 /// Wie drüben: `1.5 MB`, bei Ordnern und leeren Dateien nichts.
 fn groesse_text(d: &Datei) -> String {
-    if d.ist_ordner || d.groesse == 0 {
+    if d.ist_ordner {
         return String::new();
     }
-    let mut wert = d.groesse as f64;
+    groesse_lesbar(d.groesse)
+}
+
+/// `1.5 MB`; leer bei 0 Bytes.
+fn groesse_lesbar(bytes: u64) -> String {
+    if bytes == 0 {
+        return String::new();
+    }
+    let mut wert = bytes as f64;
     let mut i = 0;
     let einheiten = ["B", "KB", "MB", "GB"];
     while wert >= 1024.0 && i < einheiten.len() - 1 {
@@ -320,22 +328,33 @@ pub async fn dateien_liste(
     })
 }
 
-/// Ein Treffer der Suche: wie in der Liste, dazu wo er liegt.
+/// Ein Treffer der Suche über den ganzen Speicher.
 #[derive(Serialize)]
-pub struct Treffer {
-    #[serde(flatten)]
-    datei: DateiAnzeige,
+pub struct Fund {
+    /// `files`, `gallery` oder `documents` -- wie die Reiter.
+    bereich: &'static str,
+    id: String,
+    name: String,
+    /// Wie in der Dateiliste: `folder` (auch für Akten und Alben), `image`,
+    /// `pdf` …
+    #[serde(rename = "type")]
+    typ: &'static str,
+    size: String,
+    /// Der Ordner oder das Album, in dem er liegt.
     parent_id: Option<String>,
-    /// Die Ordner von oben bis zu ihm.
+    /// Die Ordner oder Alben von oben bis zu ihm.
     pfad: Vec<String>,
-    /// Im Inhalt gefunden: ein Stueck um die Fundstelle.
+    /// Im Inhalt gefunden: ein Stück um die Fundstelle.
     ausschnitt: Option<String>,
 }
 
 #[derive(Serialize)]
 pub struct Suchergebnis {
-    results: Vec<Treffer>,
+    results: Vec<Fund>,
 }
+
+/// Höchstens so viele Treffer, über alle Bereiche zusammen.
+const HOECHSTENS: usize = 50;
 
 /// Passt der Name auf die Suche? Ohne Ruecksicht auf Gross und klein --
 /// auch bei Umlauten.
@@ -369,31 +388,50 @@ fn ausschnitt(text: &str, q: &str) -> Option<String> {
     ))
 }
 
-/// Suche ueber alle Ordner einer Zone -- nach Namen und im Inhalt (soweit
-/// der Inhaltsleser ihn hier gelesen hat) -- im eigenen Speicher, also auch
-/// ohne Netz. Hoechstens 50 Treffer. Was unter einem Ordner im Papierkorb
-/// liegt, faellt heraus.
+/// Suche über den ganzen Speicher -- Dateien, Medien, Dokumente, in dieser
+/// Reihenfolge --, im eigenen Speicher, also auch ohne Netz. Dateien und
+/// Dokumente nach Namen und im Inhalt (soweit der Inhaltsleser ihn hier
+/// gelesen hat), Medien und Alben nach Namen. Was unter einem Ordner oder
+/// Album im Papierkorb liegt, fällt heraus, ebenso, was dieses Gerät nicht
+/// zeigt (Speicherregel „ausgewählt").
 #[tauri::command]
-pub async fn dateien_suchen(
+pub async fn speicher_suchen(
     zustand: tauri::State<'_, Arc<Zustand>>,
-    zone: String,
     q: String,
 ) -> Result<Suchergebnis, String> {
-    let zone = zone_pruefen(&zone)?;
     let q = q.trim().to_string();
     if q.chars().count() < 2 {
         return Ok(Suchergebnis {
             results: Vec::new(),
         });
     }
+    let sichtbar = {
+        let speicher = zustand.speicher.lock().await;
+        sichtbare_bereiche(&*zustand.einstellungen.lock().await, &speicher)
+    };
+    let zeigt = |behaelter: Option<&str>| match (&sichtbar, behaelter) {
+        (Some(b), Some(id)) => b.contains(id),
+        _ => true,
+    };
+
     let speicher = zustand.speicher.lock().await;
+    let mut funde = in_dateien(&speicher, "files", &q)?;
+    funde.extend(in_dateien(&speicher, crate::galeriebefehle::GALERIE, &q)?);
+    funde.extend(in_dateien(&speicher, "documents", &q)?);
+    funde.retain(|f| zeigt(f.parent_id.as_deref()));
+    funde.truncate(HOECHSTENS);
+    Ok(Suchergebnis { results: funde })
+}
+
+/// Treffer unter den Dateien einer Zone.
+fn in_dateien(speicher: &Speicher, zone: &'static str, q: &str) -> Result<Vec<Fund>, String> {
     let texte = speicher.dateitexte_der_zone(zone).map_err(fehler)?;
-    let mut gefunden = Vec::new();
+    let mut funde = Vec::new();
     for d in speicher.dateien_der_zone(zone).map_err(fehler)? {
-        let stelle = if name_passt(&d.name, &q) {
+        let ausschnitt = if name_passt(&d.name, q) {
             None
         } else {
-            match texte.get(&d.uuid).and_then(|t| ausschnitt(t, &q)) {
+            match texte.get(&d.uuid).and_then(|t| ausschnitt(t, q)) {
                 Some(a) => Some(a),
                 None => continue,
             }
@@ -402,33 +440,26 @@ pub async fn dateien_suchen(
         if weg.iter().any(|o| o.papierkorb_at.is_some()) {
             continue;
         }
-        gefunden.push((d, weg, stelle));
-        if gefunden.len() == 50 {
+        funde.push(Fund {
+            // Wie die Reiter: Die Zone der Medien heißt dort `gallery`.
+            bereich: if zone == crate::galeriebefehle::GALERIE {
+                "gallery"
+            } else {
+                zone
+            },
+            typ: d.anzeigetyp(),
+            size: groesse_text(&d),
+            id: d.uuid,
+            name: d.name,
+            parent_id: d.eltern,
+            pfad: weg.into_iter().map(|o| o.name).collect(),
+            ausschnitt,
+        });
+        if funde.len() == HOECHSTENS {
             break;
         }
     }
-    let server =
-        crate::aufserver::Gewuenscht::lesen(&speicher, &Default::default()).map_err(fehler)?;
-    let e = zustand.einstellungen.lock().await;
-    let sichtbar = sichtbare_bereiche(&e, &speicher);
-    let markiert = e.behalten.clone();
-    drop(e);
-    drop(speicher);
-    gefunden.retain(|(d, _, _)| match (&sichtbar, d.eltern.as_deref()) {
-        (Some(b), Some(el)) => b.contains(el),
-        _ => true,
-    });
-    Ok(Suchergebnis {
-        results: gefunden
-            .into_iter()
-            .map(|(d, weg, stelle)| Treffer {
-                parent_id: d.eltern.clone(),
-                pfad: weg.into_iter().map(|o| o.name).collect(),
-                ausschnitt: stelle,
-                datei: anzeige(&zustand, d, &markiert, &server),
-            })
-            .collect(),
-    })
+    Ok(funde)
 }
 
 /// Eine Datei, deren Text der Inhaltsleser holen soll.
@@ -540,8 +571,18 @@ pub async fn datei_ordner_anlegen(
     ordner: Option<String>,
     name: String,
 ) -> Result<String, String> {
-    let zone = zone_pruefen(&zone)?;
-    let name = name_saeubern(&name)?;
+    ordner_anlegen(&zustand, &zone, ordner, &name).await
+}
+
+/// Einen Ordner anlegen -- auch ein Album (Zone `galerie`). Gibt seine uuid.
+pub(crate) async fn ordner_anlegen(
+    zustand: &Zustand,
+    zone: &str,
+    ordner: Option<String>,
+    name: &str,
+) -> Result<String, String> {
+    let zone = zone_pruefen(zone)?;
+    let name = name_saeubern(name)?;
     let speicher = zustand.speicher.lock().await;
     ordner_holen(&speicher, zone, ordner.as_deref())?;
     if speicher
@@ -566,7 +607,7 @@ pub async fn datei_ordner_anlegen(
         )
         .map_err(fehler)?;
     drop(speicher);
-    neuen_behaelter_waehlen(&zustand, &uuid, eltern.as_deref()).await;
+    neuen_behaelter_waehlen(zustand, &uuid, eltern.as_deref()).await;
     Ok(uuid)
 }
 
@@ -612,9 +653,13 @@ pub async fn datei_verschieben(
     if d.eltern == ordner {
         return Ok(());
     }
-    if speicher
-        .dateiname_vergeben(&d.zone, ordner.as_deref(), &d.name, Some(&d.uuid))
-        .map_err(fehler)?
+    // Zwei Fotos dürfen gleich heißen (`IMG_0001.jpg` von zwei Geräten):
+    // In den Medien zählt der Name einer Datei nicht als Kennung.
+    let name_zaehlt = d.ist_ordner || d.zone != "galerie";
+    if name_zaehlt
+        && speicher
+            .dateiname_vergeben(&d.zone, ordner.as_deref(), &d.name, Some(&d.uuid))
+            .map_err(fehler)?
     {
         return Err(NAME_VERGEBEN.into());
     }
@@ -1120,13 +1165,12 @@ pub(crate) fn sichtbare_bereiche(
     let mut alle = std::collections::BTreeSet::new();
     for m in e.alles_behalten() {
         alle.extend(speicher.ordner_mit_inhalt(&m).unwrap_or_default());
-        alle.extend(speicher.album_mit_unteralben(&m).unwrap_or_default());
     }
     Some(alle)
 }
 
-/// Die Abdrücke aller Originale in markierten Ordnern und Alben -- ob sie hier
-/// liegen oder nicht.
+/// Die Abdrücke aller Originale in markierten Ordnern (auch Alben) -- ob sie
+/// hier liegen oder nicht.
 async fn fehlend_ausgewaehlt(
     zustand: &Zustand,
     markiert: &[String],
@@ -1139,15 +1183,10 @@ async fn fehlend_ausgewaehlt(
             aus.extend(d.abdruck);
         }
     }
-    for b in speicher.lebendige_bilder().map_err(fehler)? {
-        if b.album.as_deref().is_some_and(|a| bereiche.contains(a)) {
-            aus.extend(b.abdruck);
-        }
-    }
     Ok(aus)
 }
 
-/// Die markierten Ordner und Alben, aufgefaltet zu allem, was darin liegt.
+/// Die markierten Ordner (auch Alben), aufgefaltet zu allem, was darin liegt.
 async fn behaltene_bereiche(
     zustand: &Zustand,
     markiert: &[String],
@@ -1156,7 +1195,6 @@ async fn behaltene_bereiche(
     let mut alle = std::collections::BTreeSet::new();
     for m in markiert {
         alle.extend(speicher.ordner_mit_inhalt(m).map_err(fehler)?);
-        alle.extend(speicher.album_mit_unteralben(m).map_err(fehler)?);
     }
     Ok(alle)
 }
@@ -1178,9 +1216,11 @@ async fn fehlend(zustand: &Zustand, originale: Originale) -> Result<Vec<(String,
     let speicher = zustand.speicher.lock().await;
     let mut gesehen = std::collections::BTreeSet::new();
     let mut liste: Vec<(String, u64)> = Vec::new();
-    let bilder = speicher.lebendige_bilder().map_err(fehler)?;
-    for b in &bilder {
-        if let Some(v) = b.vorschau.as_ref().filter(|_| nimmt(b.album.as_deref())) {
+    let dateien = speicher.lebendige_dateien().map_err(fehler)?;
+    // Vorschaubilder zuerst: Sie sind klein, und ohne sie zeigt das Raster
+    // nur Platzhalter.
+    for d in &dateien {
+        if let Some(v) = d.vorschau.as_ref().filter(|_| nimmt(d.eltern.as_deref())) {
             liste.push((v.clone(), VORSCHAU_GROESSE));
         }
     }
@@ -1188,9 +1228,9 @@ async fn fehlend(zustand: &Zustand, originale: Originale) -> Result<Vec<(String,
     /*
      * ANHAENGE: DIE VORSCHAU IMMER, das Original nie von hier aus.
      *
-     * Ein Bild, das an einer Notiz haengt, kommt drueben NICHT im
-     * `media`-Strom (Regel 1: jede Datei genau einmal) -- dieses Programm hat
-     * also keine Bildzeile dafuer und faende es in der Schleife oben nicht.
+     * Ein Bild, das an einer Notiz haengt, kommt drueben NICHT als eigene
+     * Datei (Regel 1: jede Datei genau einmal) -- dieses Programm hat also
+     * keine Zeile dafuer und faende es in der Schleife oben nicht.
      * Ohne diesen Zusatz kamen 26 Zuordnungen an und kein einziges Bild.
      *
      * Das Original bleibt aussen vor: Im Flusstext steht die Vorschau, und
@@ -1202,14 +1242,9 @@ async fn fehlend(zustand: &Zustand, originale: Originale) -> Result<Vec<(String,
             liste.push((v, VORSCHAU_GROESSE));
         }
     }
-    for d in speicher.lebendige_dateien().map_err(fehler)? {
+    for d in dateien {
         if let Some(a) = d.abdruck.filter(|_| nimmt(d.eltern.as_deref())) {
             liste.push((a, d.groesse));
-        }
-    }
-    for b in bilder {
-        if let Some(a) = b.abdruck.filter(|_| nimmt(b.album.as_deref())) {
-            liste.push((a, b.groesse));
         }
     }
     // Ohne Kopie übernommen: Das Original bleibt draußen, auch bei „alles“.
@@ -1405,20 +1440,6 @@ async fn hier_und_nicht_dort(
         openany_sync::sache_als_eintrag(&speicher, art, uuid).map_err(fehler)
     };
 
-    for d in speicher.lebendige_dateien().map_err(fehler)? {
-        if let Some(a) = d.abdruck.filter(|a| zustand.inhalte.hat(a)) {
-            liste.push(Hinauf {
-                eintrag: eintrag(&openany_client::Art::Datei, &d.uuid)?,
-                schluessel: speicher.inhaltsschluessel(&a).map_err(fehler)?,
-                vorschau: None,
-                abdruck: a,
-                art: "file_node".into(),
-                behaelter: d.eltern,
-                uuid: d.uuid,
-            });
-        }
-    }
-
     // Ohne Kopie übernommen: Das Original liegt außen und kommt von dort --
     // auf Wunsch nur ohne gemessene Verbindung (WLAN).
     let aussen = speicher.aussen_alle().map_err(fehler)?;
@@ -1426,16 +1447,16 @@ async fn hier_und_nicht_dort(
     let erreichbar = |a: &String| {
         zustand.inhalte.hat(a) || aussen.get(a).is_some_and(|x| !(x.nur_wlan && gemessen))
     };
-    for b in speicher.lebendige_bilder().map_err(fehler)? {
-        if let Some(a) = b.abdruck.filter(erreichbar) {
+    for d in speicher.lebendige_dateien().map_err(fehler)? {
+        if let Some(a) = d.abdruck.filter(erreichbar) {
             liste.push(Hinauf {
-                eintrag: eintrag(&openany_client::Art::Medium, &b.uuid)?,
+                eintrag: eintrag(&openany_client::Art::Datei, &d.uuid)?,
                 schluessel: speicher.inhaltsschluessel(&a).map_err(fehler)?,
-                vorschau: b.vorschau,
+                vorschau: d.vorschau,
                 abdruck: a,
-                art: "media".into(),
-                behaelter: b.album,
-                uuid: b.uuid,
+                art: "file_node".into(),
+                behaelter: d.eltern,
+                uuid: d.uuid,
             });
         }
     }
@@ -1615,21 +1636,16 @@ pub async fn speicher_lage(
         markiert
             .into_iter()
             .filter_map(|id| {
-                if let Ok(Some(d)) = speicher.datei(&id) {
-                    return Some(Behalten {
-                        id,
-                        name: d.name,
-                        art: "ordner",
-                    });
-                }
-                if let Ok(Some(a)) = speicher.album(&id) {
-                    return Some(Behalten {
-                        id,
-                        name: a.name,
-                        art: "album",
-                    });
-                }
-                None
+                let d = speicher.datei(&id).ok().flatten()?;
+                Some(Behalten {
+                    art: if d.zone == crate::galeriebefehle::GALERIE {
+                        "album"
+                    } else {
+                        "ordner"
+                    },
+                    id,
+                    name: d.name,
+                })
             })
             .collect()
     };
@@ -1715,13 +1731,6 @@ pub async fn platz_freigeben(
             .map_err(fehler)?
             .into_iter()
             .filter_map(|d| Some((d.abdruck?, d.groesse)))
-            .chain(
-                speicher
-                    .lebendige_bilder()
-                    .map_err(fehler)?
-                    .into_iter()
-                    .filter_map(|b| Some((b.abdruck?, b.groesse))),
-            )
             .filter(|(a, _)| zustand.inhalte.hat(a) && gesehen.insert(a.clone()))
             .collect()
     };
@@ -1922,9 +1931,99 @@ pub async fn dokument_ablegen(
             Protokoll::Merken,
         )
         .map_err(fehler)?;
+    drop(speicher);
+    // Wer hier ablegt, will die Akte hier sehen -- auch eine, die ein anderes
+    // Gerät angelegt hat. Sonst meldet die Oberfläche „abgelegt“, und die
+    // Akte zeigt auf einem Telefon mit „ausgewählt“ nur „Nicht auf diesem
+    // Gerät“.
+    neuen_behaelter_waehlen(&zustand, &ordner, None).await;
     Ok(Abgelegt {
         id: uuid,
         name,
         parent_id: ordner,
     })
+}
+
+#[cfg(test)]
+mod suche_tests {
+    use super::in_dateien;
+    use openany_store::{Datei, Protokoll, Speicher};
+
+    fn speicher() -> (Speicher, tempfile::TempDir) {
+        let ordner = tempfile::tempdir().unwrap();
+        let s = Speicher::oeffnen(ordner.path().join("t.sqlite")).unwrap();
+        (s, ordner)
+    }
+
+    fn datei(s: &Speicher, uuid: &str, zone: &str, eltern: Option<&str>, name: &str, ordner: bool) {
+        let d = Datei {
+            uuid: uuid.into(),
+            zone: zone.into(),
+            ist_ordner: ordner,
+            eltern: eltern.map(Into::into),
+            name: name.into(),
+            groesse: if ordner { 0 } else { 2048 },
+            abdruck: (!ordner).then(|| format!("abdruck-{uuid}")),
+            ..Default::default()
+        };
+        s.datei_schreiben(&d, Protokoll::Still).unwrap();
+    }
+
+    #[test]
+    fn findet_in_dateien_medien_und_dokumenten_mit_weg() {
+        let (s, _o) = speicher();
+        datei(&s, "o1", "files", None, "Garten", true);
+        datei(&s, "d1", "files", Some("o1"), "garten-plan.txt", false);
+        datei(&s, "a1", "documents", None, "Gartenvertrag.pdf", false);
+        datei(&s, "x1", "files", None, "anderes.txt", false);
+        datei(&s, "al1", "galerie", None, "Reisen", true);
+        datei(&s, "al2", "galerie", Some("al1"), "Gartenfest", true);
+        let bild = Datei {
+            uuid: "b1".into(),
+            zone: "galerie".into(),
+            eltern: Some("al2".into()),
+            name: "garten-01.jpg".into(),
+            mime: "image/jpeg".into(),
+            groesse: 1024,
+            abdruck: Some("abdruck-b1".into()),
+            ..Default::default()
+        };
+        s.datei_schreiben(&bild, Protokoll::Still).unwrap();
+
+        let dateien = in_dateien(&s, "files", "garten").unwrap();
+        let namen: Vec<_> = dateien.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(namen, ["Garten", "garten-plan.txt"]);
+        assert_eq!(dateien[1].pfad, ["Garten"]);
+        assert_eq!(dateien[1].size, "2 KB");
+
+        let medien = in_dateien(&s, "galerie", "Garten").unwrap();
+        let namen: Vec<_> = medien.iter().map(|f| (f.name.as_str(), f.typ)).collect();
+        assert_eq!(
+            namen,
+            [("Gartenfest", "folder"), ("garten-01.jpg", "image")]
+        );
+        assert_eq!(medien[0].pfad, ["Reisen"]);
+        assert_eq!(medien[1].pfad, ["Reisen", "Gartenfest"]);
+        assert!(medien.iter().all(|f| f.bereich == "gallery"));
+
+        let akten = in_dateien(&s, "documents", "garten").unwrap();
+        assert_eq!(akten.len(), 1);
+        assert_eq!(akten[0].bereich, "documents");
+    }
+
+    #[test]
+    fn medien_im_papierkorb_fallen_heraus() {
+        let (s, _o) = speicher();
+        let a = Datei {
+            uuid: "al1".into(),
+            zone: "galerie".into(),
+            ist_ordner: true,
+            name: "Alt".into(),
+            papierkorb_at: Some("2026-11-01 10:00:00".into()),
+            ..Default::default()
+        };
+        s.datei_schreiben(&a, Protokoll::Still).unwrap();
+        datei(&s, "b1", "galerie", Some("al1"), "alt-01.jpg", false);
+        assert!(in_dateien(&s, "galerie", "alt").unwrap().is_empty());
+    }
 }

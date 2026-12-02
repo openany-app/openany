@@ -69,7 +69,8 @@ onBeforeUnmount(() => beobachter?.disconnect());
 </script>
 
 <template>
-  <nav v-if="gruppen.length" class="lg:sticky lg:top-20 karte shadow-sm p-5 max-h-[calc(100vh-7rem)] overflow-y-auto">
+  <!-- Klebt unter Menü und Kopfleiste (2,75 rem), mit 1 rem Abstand. -->
+  <nav v-if="gruppen.length" class="lg:sticky lg:top-[calc(var(--rand-oben)+var(--menue-hoehe)+3.75rem)] karte shadow-sm p-5 max-h-[calc(100vh-var(--menue-hoehe)-5.75rem)] overflow-y-auto">
     <ul class="space-y-1">
       <li v-for="g in gruppen" :key="g.id">
         <div class="flex items-center gap-1">

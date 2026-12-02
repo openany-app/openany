@@ -1,7 +1,9 @@
 // Wischen auf Handy und Tablet: meldet eine klare Geste nach links, rechts,
 // oben oder unten. Klar heißt: mindestens 50 Pixel weit und deutlich mehr in
 // die eine Richtung als in die andere -- ein schräges Scrollen löst nichts
-// aus. Ab `md` (Pfeile im Kopf) bleibt es still.
+// aus. Ab `md` (Pfeile im Kopf) bleibt es still. Mitgemeldet wird, wo die
+// Geste begann: Im geteilten Monat blättert dieselbe Richtung oben den Monat
+// und unten den Tag.
 import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 
 const MINDESTWEG = 50;
@@ -12,16 +14,17 @@ export function useWischen(elRef, melden) {
 
   const beginn = (e) => {
     if (e.touches.length !== 1) { start = null; return; }
-    start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    start = { x: e.touches[0].clientX, y: e.touches[0].clientY, ziel: e.target };
   };
   const ende = (e) => {
     if (!start || window.matchMedia('(min-width: 768px)').matches) { start = null; return; }
     const t = e.changedTouches[0];
     const dx = t.clientX - start.x;
     const dy = t.clientY - start.y;
+    const { ziel } = start;
     start = null;
-    if (Math.abs(dx) >= MINDESTWEG && Math.abs(dx) > VORRANG * Math.abs(dy)) melden(dx < 0 ? 'links' : 'rechts');
-    else if (Math.abs(dy) >= MINDESTWEG && Math.abs(dy) > VORRANG * Math.abs(dx)) melden(dy < 0 ? 'hoch' : 'runter');
+    if (Math.abs(dx) >= MINDESTWEG && Math.abs(dx) > VORRANG * Math.abs(dy)) melden(dx < 0 ? 'links' : 'rechts', ziel);
+    else if (Math.abs(dy) >= MINDESTWEG && Math.abs(dy) > VORRANG * Math.abs(dx)) melden(dy < 0 ? 'hoch' : 'runter', ziel);
   };
 
   let el = null;

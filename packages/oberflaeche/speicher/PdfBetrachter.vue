@@ -1,6 +1,6 @@
 <script setup>
 /*
- * Ein PDF ansehen -- in Dateien und Akten, in der Webapp wie im Programm.
+ * Ein PDF ansehen -- in Dateien und Akten.
  *
  * Mit pdf.js: dieselbe Bibliothek, die Firefox als Betrachter hat und die
  * die Texterkennung ohnehin schon mitbringt.
@@ -10,9 +10,8 @@
  * die Suche mit Hervorhebung -- das ist dort fertig und in Firefox erprobt.
  * Selbst gebaut wäre jedes davon ein eigenes Vorhaben.
  *
- * Die Bytes kommen über `laden()`. Die Webapp holt sie vom Server, das
- * Programm aus seiner Ablage (dann auch ohne Netz). Woher, weiß der
- * Betrachter nicht. Knöpfe wie „Herunterladen" kommen über den Slot
+ * Die Bytes kommen über `laden()`, aus der Ablage des Geräts (auch ohne
+ * Netz) oder vom Server. Woher, weiß der Betrachter nicht. Knöpfe wie „Herunterladen" kommen über den Slot
  * `aktionen`.
  *
  * FORMULARE AUSFÜLLEN (docs/plan-pdf-bearbeiten.md, Schritt 1).
@@ -71,8 +70,8 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 const { t } = useI18n();
 
-// Im Programm öffnet ein Link im Dokument den Browser des Systems; die
-// Webapp braucht das nicht (target=_blank genügt).
+// Ein Link im Dokument öffnet den Browser des Systems (die Anwendung reicht
+// dafür `oberflaeche:url-oeffnen` herein).
 const urlOeffnen = inject('oberflaeche:url-oeffnen', null);
 const { confirmDialog } = useConfirm();
 const toast = useToast();
@@ -313,8 +312,8 @@ onMounted(async () => {
     await aufschlagen();
   } catch (e) {
     console.error('PDF-Betrachter', e);
-    // Das Programm meldet Fehler als Text („Der Inhalt liegt nicht auf diesem
-    // Gerät."), die Webapp als Error. pdf.js' eigene Ausnahmen sagen dem
+    // Die Quelle meldet Fehler als Text („Der Inhalt liegt nicht auf diesem
+    // Gerät.") oder als Error. pdf.js' eigene Ausnahmen sagen dem
     // Menschen nichts und bleiben weg.
     fehlertext.value = typeof e === 'string' ? e
       : e?.message && !/^[A-Z][a-zA-Z]+Exception/.test(e.name ?? '') ? String(e.message) : '';
@@ -327,8 +326,20 @@ onMounted(async () => {
 function zoomen(schritte) {
   viewer?.updateScale({ steps: schritte, drawingDelay: 400 });
 }
+// „An Breite“ höchstens bis zur Lesebreite (`--container-lesen`, wie der
+// Notiztext): Auf einem breiten Bildschirm würde die Seite sonst so groß,
+// dass eine Zeile über den halben Monitor läuft.
+function lesebreite() {
+  const wurzel = getComputedStyle(document.documentElement);
+  const rem = parseFloat(wurzel.fontSize) || 16;
+  return (parseFloat(wurzel.getPropertyValue('--container-lesen')) || 48) * rem;
+}
 function anBreite() {
-  if (viewer) viewer.currentScaleValue = 'page-width';
+  if (!viewer) return;
+  viewer.currentScaleValue = 'page-width';
+  const breite = viewer.getPageView(viewer.currentPageNumber - 1)?.width;
+  const grenze = lesebreite();
+  if (breite > grenze) viewer.currentScale = viewer.currentScale * (grenze / breite);
 }
 const prozent = computed(() => `${Math.round(massstab.value * 100)} %`);
 

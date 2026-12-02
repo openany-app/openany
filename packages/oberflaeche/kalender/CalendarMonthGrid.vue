@@ -2,18 +2,23 @@
 // Monatsraster: Tageszellen mit gepackten Termin-Balken. Klick auf eine
 // Zelle legt einen Termin an, Klick auf einen Balken öffnet die Details.
 // Die Belegung (eventsMap) berechnet useCalendarGrid.
-import { ref } from 'vue';
+//
+// Gestaucht (oberhalb der Tagesliste am Telefon) zeigt jede Zelle nur Zahl
+// und Farbpunkte, und Tippen wählt den Tag, statt einen Termin anzulegen.
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Plus } from 'lucide-vue-next';
 import { getLocalDateString } from '@oberflaeche/shared/date';
 import { formatTime } from '@oberflaeche/shared/date';
 import { useRestHoehe } from './useRestHoehe';
 
-defineProps({
+const props = defineProps({
   grid: { type: Array, required: true },       // Tageszellen
   eventsMap: { type: Map, required: true },     // dateString -> Slot-Array
+  gestaucht: { type: Boolean, default: false },
+  gewaehlt: { type: String, default: null },    // dateString des gewählten Tages
 });
-const emit = defineEmits(['add', 'open', 'open-day']);
+const emit = defineEmits(['add', 'open', 'open-day', 'waehlen', 'mehr']);
 
 const { t, tm } = useI18n();
 
@@ -22,7 +27,49 @@ const WEEKDAYS = tm('calendar.monthGrid.weekdays');
 // Das Raster füllt den Platz bis zum Menü; die Wochen teilen ihn sich.
 // Reicht er nicht (kleine Zellen), wächst es und die Seite scrollt.
 const raster = ref(null);
+const kopf = ref(null);
 const { rest } = useRestHoehe(raster);
+const hoehe = computed(() => (rest.value && !props.gestaucht ? { minHeight: `${rest.value}px` } : {}));
+
+const breite = ref(typeof window !== 'undefined' ? window.innerWidth : 1024);
+const breiteMessen = () => { breite.value = window.innerWidth; };
+onMounted(() => window.addEventListener('resize', breiteMessen));
+onUnmounted(() => window.removeEventListener('resize', breiteMessen));
+
+/*
+ * Wie viele Balken passen in eine Zelle? Höchstens drei; ist der Bildschirm
+ * niedrig (Laptop, sechs Wochen im Monat), weniger -- der Monat soll ganz zu
+ * sehen sein, statt dass die Seite scrollt. Was nicht passt, zählt „+N“,
+ * wobei leere Platzhalter-Zeilen (null) nicht mitzählen.
+ *
+ * Die Maße MÜSSEN zu den Klassen unten passen (Zellrand p-1 bzw. ab md
+ * p-0.5 samt Trennlinie, Zahlzeile, Balken samt Abstand), je Bereich: unter
+ * sm, sm bis md (Tablet hochkant), ab md.
+ */
+const MASS = {
+  klein: { rand: 9, zahl: 24, balken: 17, abstand: 2 },
+  mittel: { rand: 9, zahl: 32, balken: 24, abstand: 4 },
+  breit: { rand: 5, zahl: 20, balken: 20, abstand: 2 },
+};
+const HOECHSTENS = 3;
+const zeilen = computed(() => {
+  if (!rest.value) return HOECHSTENS;
+  const m = breite.value >= 768 ? MASS.breit : breite.value >= 640 ? MASS.mittel : MASS.klein;
+  const wochen = Math.max(1, props.grid.length / 7);
+  const zelle = (rest.value - (kopf.value?.offsetHeight || 0)) / wochen;
+  // n Balken brauchen n·balken + n·abstand (der erste Abstand ist der
+  // Rand unter der Zahlzeile).
+  const n = Math.floor((zelle - m.rand - m.zahl) / (m.balken + m.abstand));
+  return Math.min(HOECHSTENS, Math.max(1, n));
+});
+const alle = (cell) => props.eventsMap.get(cell.dateString) || [];
+const sichtbar = (cell) => alle(cell).slice(0, zeilen.value);
+const verborgen = (cell) => alle(cell).slice(zeilen.value).filter(Boolean).length;
+// Gestaucht: ein Punkt je Termin, höchstens drei.
+const punkte = (cell) => alle(cell).filter(Boolean).slice(0, HOECHSTENS);
+
+const tippen = (cell) => (props.gestaucht ? emit('waehlen', cell.date) : emit('add', cell.dateString));
+const zahlTippen = (cell) => (props.gestaucht ? emit('waehlen', cell.date) : emit('open-day', cell.dateString));
 
 const isToday = (date) => {
   const today = new Date();
@@ -71,8 +118,8 @@ const showEventText = (event, cell) => {
 </script>
 
 <template>
-  <div ref="raster" class="karte shadow-md overflow-hidden flex flex-col" :style="rest ? { minHeight: `${rest}px` } : {}">
-    <div class="grid grid-cols-7 border-b border-linie bg-marke-leise/30 dark:bg-slate-800/50 text-center py-3">
+  <div ref="raster" class="karte shadow-md overflow-hidden flex flex-col" :style="hoehe">
+    <div ref="kopf" class="grid grid-cols-7 border-b border-linie bg-marke-leise/30 dark:bg-slate-800/50 text-center" :class="gestaucht ? 'py-1.5' : 'py-3 md:py-1.5'">
       <div v-for="day in WEEKDAYS" :key="day" class="text-xs font-extrabold text-marke uppercase">{{ day }}</div>
     </div>
     <!-- Zeilenzahl ergibt sich aus dem Monat (4–6 Wochen) – keine feste
@@ -80,17 +127,31 @@ const showEventText = (event, cell) => {
     <div class="flex-1 grid grid-cols-7 auto-rows-fr divide-x divide-y divide-linie bg-vertieft">
       <div
         v-for="(cell, idx) in grid" :key="idx"
-        @click="emit('add', cell.dateString)"
-        class="min-h-[72px] md:min-h-[120px] flex flex-col p-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer group"
-        :class="cell.isCurrentMonth ? 'bg-flaeche' : 'bg-auflage'"
+        @click="tippen(cell)"
+        class="flex flex-col p-1 md:p-0.5 min-w-0 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer group"
+        :class="[
+          cell.isCurrentMonth ? 'bg-flaeche' : 'bg-auflage',
+          gestaucht ? 'h-11 items-center' : 'min-h-[72px] md:min-h-0',
+          gestaucht && cell.dateString === gewaehlt ? 'bg-marke-leise/60 dark:bg-slate-700/60' : '',
+        ]"
       >
-        <div class="flex justify-between items-center p-1">
+        <!-- Gestaucht: Zahl und darunter ein Farbpunkt je Termin. -->
+        <template v-if="gestaucht">
+          <button @click.stop="zahlTippen(cell)"
+            class="text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full"
+            :class="isToday(cell.date) ? 'bg-marke text-white' : cell.dateString === gewaehlt ? 'ring-2 ring-marke text-marke' : cell.isCurrentMonth ? 'text-slate-500' : 'text-slate-300 dark:text-slate-600'">{{ cell.date.getDate() }}</button>
+          <div class="flex gap-0.5 mt-0.5 h-1.5">
+            <span v-for="event in punkte(cell)" :key="event.id" class="w-1.5 h-1.5 rounded-full" :class="isPast(event) ? 'opacity-40' : ''" :style="{ backgroundColor: event.color }"></span>
+          </div>
+        </template>
+        <template v-else>
+        <div class="flex items-center gap-1 p-0.5 sm:max-md:p-1 md:p-0">
           <!-- Die Tageszahl öffnet die Durchsicht dieses Tages („was braucht
                das Kind morgen?"), die Zelle daneben weiterhin einen neuen
                Termin. Zwei Ziele in einer Zelle, aber das kleinere Ziel ist
                das seltenere. -->
-          <button @click.stop="emit('open-day', cell.dateString)" :title="t('calendar.monthGrid.openDayTitle')"
-            class="text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full hover:ring-2 hover:ring-marke"
+          <button @click.stop="zahlTippen(cell)" :title="t('calendar.monthGrid.openDayTitle')"
+            class="text-xs font-bold w-5 h-5 sm:w-6 sm:h-6 md:w-5 md:h-5 shrink-0 flex items-center justify-center rounded-full hover:ring-2 hover:ring-marke"
             :class="isToday(cell.date) ? 'bg-marke text-white' : cell.isCurrentMonth ? 'text-slate-500' : 'text-slate-300 dark:text-slate-600'">{{ cell.date.getDate() }}</button>
           <!-- Bleibt beim Überfahren verborgen, anders als die Knöpfe im Chat
                und in der Kalenderliste: Die ganze Zelle löst dasselbe aus
@@ -98,14 +159,19 @@ const showEventText = (event, cell) => {
                Ein Dutzend dauerhaft sichtbarer Pluszeichen je Monat wäre Lärm
                für eine Funktion, die ohnehin erreichbar ist. Verstecken ist
                vertretbar für einen HINWEIS, nicht für den einzigen Weg. -->
-          <button @click.stop="emit('add', cell.dateString)" class="opacity-0 group-hover:opacity-100 p-0.5 hover:bg-marke-leise rounded-xl transition-all text-slate-400 hover:text-marke cursor-pointer" :title="t('calendar.monthGrid.addEventTitle')"><Plus class="w-3.5 h-3.5" /></button>
+          <!-- „+N“ neben der Zahl statt in einer eigenen Zeile darunter: Am
+               Telefon öffnet es den Tag unter dem gestauchten Monat, breit
+               die Tagesansicht. -->
+          <button v-if="verborgen(cell)" @click.stop="emit('mehr', cell.date)" :title="t('calendar.monthGrid.moreTitle')"
+            class="px-1 rounded-lg text-[10px] sm:text-xs font-bold text-leise hover:text-marke hover:bg-marke-leise">+{{ verborgen(cell) }}</button>
+          <button @click.stop="emit('add', cell.dateString)" class="ml-auto opacity-0 group-hover:opacity-100 p-0.5 hover:bg-marke-leise rounded-xl transition-all text-slate-400 hover:text-marke cursor-pointer" :title="t('calendar.monthGrid.addEventTitle')"><Plus class="w-3.5 h-3.5" /></button>
         </div>
-        <div class="mt-1 flex-1 overflow-visible space-y-1">
-          <template v-for="(event, i) in eventsMap.get(cell.dateString) || []" :key="event ? event.id : 'empty-'+i">
+        <div class="mt-0.5 sm:max-md:mt-1 flex-1 overflow-visible space-y-0.5 sm:max-md:space-y-1">
+          <template v-for="(event, i) in sichtbar(cell)" :key="event ? event.id : 'empty-'+i">
             <div
               v-if="event"
               @click.stop="emit('open', event)"
-              class="h-[22px] sm:h-[24px] flex items-center text-[10px] sm:text-xs font-bold text-white truncate cursor-pointer hover:brightness-95 transition-all shadow-sm"
+              class="h-[17px] sm:h-[24px] md:h-5 flex items-center text-[9px] sm:text-xs md:text-[11px] font-bold text-white truncate cursor-pointer hover:brightness-95 transition-all shadow-sm"
               :class="[getEventClasses(event, cell), isPast(event) ? 'opacity-40' : '']"
               :style="{ backgroundColor: event.color }"
             >
@@ -116,10 +182,10 @@ const showEventText = (event, cell) => {
                 <span class="truncate">{{ event.title }}</span>
               </span>
             </div>
-            <div v-else class="h-[22px] sm:h-[24px]"></div>
+            <div v-else class="h-[17px] sm:h-[24px] md:h-5"></div>
           </template>
-
         </div>
+        </template>
       </div>
     </div>
   </div>

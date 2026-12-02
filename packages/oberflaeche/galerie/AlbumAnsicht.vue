@@ -1,7 +1,6 @@
 <script setup>
 /*
- * Ein Album — Unteralben, Bilder, Kopf mit „+ Album" und Hinzufügen. Dieselbe
- * Ansicht für Webapp und Programm.
+ * Ein Album — Unteralben, Bilder, Kopf mit „+ Album" und Hinzufügen.
  *
  * Alles Server- bzw. Gerätespezifische kommt über `dataSource`, siehe
  * GalerieArbeitsflaeche.vue.
@@ -10,7 +9,6 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { istVideo } from './videoStandbild';
 import { istTon } from './ton';
 import { useI18n } from 'vue-i18n';
-import ClampText from '../base/ClampText.vue';
 import BaseModal from '../base/BaseModal.vue';
 import KameraKnopf from '../base/KameraKnopf.vue';
 import TonAufnahme from './TonAufnahme.vue';
@@ -23,10 +21,11 @@ import ContainerBreadcrumbs from '../container/ContainerBreadcrumbs.vue';
 import AktionenMenue from '../container/AktionenMenue.vue';
 import MoveTargetModal from '../container/MoveTargetModal.vue';
 import BilderVerschieben from './BilderVerschieben.vue';
-import AlbumCard from './AlbumCard.vue';
+import BehaelterZeile from '../container/BehaelterZeile.vue';
+import { albumZeile } from './albumZeile';
 import MediaGrid from './MediaGrid.vue';
 import { folderTreeOptions } from '../shared/folderTree';
-import { UploadCloud, Loader2, Image as ImageIcon, Info, Plus, Download, Share2, FolderInput, Trash2, ImagePlus, ImageOff } from 'lucide-vue-next';
+import { Upload, Loader2, Image as ImageIcon, Info, Plus, Download, Share2, FolderInput, Trash2 } from 'lucide-vue-next';
 import { useToast } from '../composables/useToast';
 import { useConfirm } from '../composables/useConfirm';
 
@@ -104,8 +103,7 @@ const handleFileChange = async (event) => {
   try {
     for (let i = 0; i < files.length; i++) {
       // Der Picker filtert nicht auf Bilder (siehe Kommentar am Input).
-      // Videos gehen durch -- wie sie hochkommen, weiß die
-      // Datenquelle (in der Webapp: in Stücken, mit Standbild).
+      // Videos und Ton gehen durch -- wie sie ankommen, weiß die Datenquelle.
       if (!files[i].type.startsWith('image/') && !istVideo(files[i]) && !istTon(files[i])) {
         toast.error(t('albums.detail.skippedNonImage', { name: files[i].name }));
         continue;
@@ -162,27 +160,6 @@ const trashAlbum = async (target) => {
   }
 };
 
-const titelbildFeld = ref(null);
-const titelbildGewaehlt = async (event) => {
-  const datei = event.target.files?.[0];
-  event.target.value = null;
-  if (!datei) return;
-  try {
-    await quelle.titelbildSetzen(album.value.id, datei);
-    await fetchAlbum();
-  } catch (e) {
-    toast.error(typeof e === 'string' ? e : t('albums.detail.titelbildFehler'));
-  }
-};
-const titelbildEntfernen = async () => {
-  try {
-    await quelle.titelbildEntfernen(album.value.id);
-    await fetchAlbum();
-  } catch (e) {
-    toast.error(typeof e === 'string' ? e : t('albums.detail.titelbildFehler'));
-  }
-};
-
 // Das Menü „Aktionen" in der Pfadleiste -- für das geöffnete Album.
 const albumMenue = computed(() => {
   const a = album.value;
@@ -192,8 +169,6 @@ const albumMenue = computed(() => {
     ...(props.teilen ? [{ key: 'share', icon: Share2, title: t('shares.shareDialog.action'), onClick: () => emit('teilen', a) }] : []),
     // Im Programm: „Auf diesem Gerät behalten".
     ...(props.albumAktionen ? props.albumAktionen(a, fetchAlbum) : []),
-    ...(quelle.titelbildSetzen ? [{ key: 'cover', icon: ImagePlus, title: t('albums.detail.titelbildHochladen'), onClick: () => titelbildFeld.value.click() }] : []),
-    ...(quelle.titelbildEntfernen && a.titelbild_eigen ? [{ key: 'cover-weg', icon: ImageOff, title: t('albums.detail.titelbildEntfernen'), onClick: titelbildEntfernen }] : []),
     { key: 'move', icon: FolderInput, title: t('albums.detail.moveAlbum'), onClick: () => openMoveModal(a) },
     { key: 'trash', icon: Trash2, title: t('albums.albums.deleteAlbum'), onClick: () => trashAlbum(a), danger: true },
   ];
@@ -248,7 +223,7 @@ const moveAlbum = async (parentId) => {
 
 const isSubAlbumModalOpen = ref(false);
 const isCreatingSubAlbum = ref(false);
-const subAlbumForm = ref({ name: '', description: '' });
+const subAlbumForm = ref({ name: '' });
 const submitSubAlbum = async () => {
   if (!subAlbumForm.value.name.trim()) return;
   isCreatingSubAlbum.value = true;
@@ -257,7 +232,7 @@ const submitSubAlbum = async () => {
     if (!album.value.children) album.value.children = [];
     album.value.children.unshift({ ...res.data, media_count: 0, cover_media_id: null });
     isSubAlbumModalOpen.value = false;
-    subAlbumForm.value = { name: '', description: '' };
+    subAlbumForm.value = { name: '' };
   } catch (err) {
     console.error('Failed to create sub-album:', err);
     toast.error(err?.response?.data?.message || (typeof err === 'string' ? err : '') || t('albums.detail.createSubAlbumFailed'));
@@ -268,7 +243,7 @@ const submitSubAlbum = async () => {
 </script>
 
 <template>
-  <AblageRahmen :uebernahme="quelle.uebernahme ?? null" zone="galerie" :ziel="album?.id ?? null" :ziel-name="album?.name ?? ''" :bereit="Boolean(album && !album.nur_name)" class="space-y-1 sm:space-y-6">
+  <AblageRahmen :uebernahme="quelle.uebernahme ?? null" zone="galerie" :ziel="album?.id ?? null" :ziel-name="album?.name ?? ''" :bereit="Boolean(album && !album.nur_name)" class="randlos-stapel space-y-1 sm:space-y-6 md:space-y-2">
     <div v-if="isLoading" class="flex justify-center py-20">
       <Loader2 class="w-10 h-10 text-marke animate-spin" />
     </div>
@@ -282,7 +257,6 @@ const submitSubAlbum = async () => {
         <div class="flex items-center gap-4 min-w-0">
           <div class="min-w-0">
             <h2 class="text-lg sm:text-2xl font-extrabold text-schrift tracking-tight truncate">{{ album.name }}</h2>
-            <div class="hidden sm:block text-sm text-leise font-medium"><ClampText :text="album.description || t('albums.detail.noDescription')" :lines="1" /></div>
           </div>
         </div>
 
@@ -302,12 +276,11 @@ const submitSubAlbum = async () => {
                GPS-Daten aus den EXIF schwärzt. Nicht-Bilder filtert
                handleFileChange. -->
           <input type="file" ref="fileInput" class="hidden" multiple @change="handleFileChange" />
-          <input type="file" ref="titelbildFeld" class="hidden" accept="image/*" @change="titelbildGewaehlt" />
           <KameraKnopf arten="foto-video" :disabled="isUploading" @aufgenommen="(dateien) => handleFileChange({ target: { files: dateien } })" />
           <TonAufnahme :aufnehmer="quelle.tonAufnehmer ?? null" :album-id="album.id" :disabled="isUploading" @gespeichert="(bild) => (album.media ??= []).push(bild)" />
-          <BaseButton @click="triggerUpload" :disabled="isUploading" groesse="kopf">
+          <BaseButton variant="secondary" @click="triggerUpload" :disabled="isUploading" groesse="kopf">
             <Loader2 v-if="isUploading" class="w-4 h-4 animate-spin" />
-            <UploadCloud v-else class="w-4 h-4" />
+            <Upload v-else class="w-4 h-4" />
             <span>{{ hinzufuegenText }}<template v-if="isUploading && fortschritt !== null"> {{ Math.round(fortschritt * 100) }} %</template></span>
           </BaseButton>
         </div>
@@ -330,13 +303,8 @@ const submitSubAlbum = async () => {
 
       <div v-if="album.children && album.children.length > 0" class="space-y-3">
         <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-1">{{ t('albums.detail.subAlbums') }}</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
-          <AlbumCard
-            v-for="child in album.children" :key="child.id"
-            :album="child"
-            :cover-url="quelle.albumTitelbildUrl"
-            @open="emit('open', child.id)"
-          />
+        <div class="karte divide-y divide-linie overflow-hidden">
+          <BehaelterZeile v-for="child in album.children" :key="child.id" v-bind="albumZeile(child, t)" @open="emit('open', child.id)" />
         </div>
       </div>
 
@@ -363,7 +331,7 @@ const submitSubAlbum = async () => {
         <h3 class="text-xl font-extrabold text-schrift mb-2">{{ t(album.nur_name ? 'albums.detail.nurNameTitle' : 'albums.detail.noImagesTitle') }}</h3>
         <p class="text-leise max-w-sm mb-6">{{ t(album.nur_name ? 'albums.detail.nurNameHint' : 'albums.detail.noImagesHint') }}</p>
         <button v-if="!album.nur_name" @click="triggerUpload" class="flex items-center justify-center gap-2 px-6 py-3 bg-marke-leise hover:bg-marke-leise text-marke font-bold rounded-xl transition-all cursor-pointer">
-          <UploadCloud class="w-5 h-5" /> {{ hinzufuegenText }}
+          <Upload class="w-5 h-5" /> {{ hinzufuegenText }}
         </button>
       </div>
     </template>
@@ -393,11 +361,6 @@ const submitSubAlbum = async () => {
           <label class="block text-sm font-bold text-fliess mb-1.5">{{ t('albums.albums.name') }}</label>
           <input v-model="subAlbumForm.name" type="text" required autofocus :placeholder="t('albums.albums.namePlaceholder')"
                  class="w-full bg-vertieft border border-linie rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-marke focus:border-marke outline-none transition-all dark:text-white">
-        </div>
-        <div>
-          <label class="block text-sm font-bold text-fliess mb-1.5">{{ t('albums.albums.description') }} <span class="text-slate-400 font-normal">{{ t('albums.albums.optional') }}</span></label>
-          <textarea v-model="subAlbumForm.description" :placeholder="t('albums.albums.descriptionPlaceholder')" rows="3"
-                    class="w-full bg-vertieft border border-linie rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-marke focus:border-marke outline-none transition-all resize-none dark:text-white"></textarea>
         </div>
         <div class="pt-2 flex justify-end gap-3">
           <BaseButton variant="ghost" @click="isSubAlbumModalOpen = false">{{ t('albums.albums.cancel') }}</BaseButton>

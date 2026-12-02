@@ -27,8 +27,7 @@ export default {
         },
         startseite: {
           title: 'Die Startseite',
-          p1: 'Die Startseite zeigt kompakte Kacheln der Module, die du dafür ausgewählt hast: die Termine von heute, das Adressbuch mit Suche, die drei zuletzt bearbeiteten Notizen, die drei letzten Dateien samt belegtem Speicher und deine Hubs. Jede Kachel führt in ihr Modul; welche erscheinen, legst du in den Einstellungen unter „Module auf der Startseite" fest.',
-          p2: 'Zu Beginn sind alle Kacheln gewählt. Wählst du alle ab, erscheint stattdessen die Willkommens-Übersicht: Sie stellt alle Funktionen vor und lässt dich die Kacheln direkt zusammenstellen. Die Auswahl blendet nichts aus – alle Bereiche bleiben über die Leiste und das Menü erreichbar.',
+          p1: 'Die Startseite zeigt kompakte Kacheln aller Module: die Termine von heute, das Adressbuch mit Suche, die drei zuletzt bearbeiteten Notizen, die drei letzten Dateien samt belegtem Speicher und deine Hubs. Jede Kachel führt in ihr Modul.',
         },
         navigation: {
           title: 'Menü und Aufbau',
@@ -61,8 +60,8 @@ export default {
         },
         einfuegen: {
           title: 'Bilder und Dateien einfügen',
-          p1: 'Über den Büroklammer-Knopf in der Werkzeugleiste fügst du eine Datei von deinem Gerät in eine Notiz ein. Bilder erscheinen als platzsparende Vorschau direkt in der Notiz (die volle Auflösung liegt in der Mediathek), andere Dateien als Link zum Öffnen.',
-          p2: 'Eingefügte Inhalte werden automatisch einsortiert: Bilder in ein Mediathek-Album, Text- und Office-Dateien in eine Dokumenten-Akte, alles Übrige in einen Datei-Ordner – jeweils in einem eigenen Bereich für Notizen.',
+          p1: 'Über den Büroklammer-Knopf in der Werkzeugleiste fügst du eine Datei von deinem Gerät in eine Notiz ein. Bilder erscheinen als platzsparende Vorschau direkt in der Notiz (die volle Auflösung liegt unter Medien), andere Dateien als Link zum Öffnen.',
+          p2: 'Eingefügte Inhalte werden automatisch einsortiert: Bilder in ein Album unter Medien, Text- und Office-Dateien in eine Dokumenten-Akte, alles Übrige in einen Datei-Ordner – jeweils in einem eigenen Bereich für Notizen.',
         },
         zitate: {
           title: 'Zitate und Literatur',
@@ -95,7 +94,7 @@ export default {
         },
         ordner: {
           title: 'Notizen als Dateien (Zettlr)',
-          p1: 'In der App auf dem Computer kannst du eine eigene Mappe mit einem Ordner verbinden: Mappe öffnen, im Menü „…“ „Mit Ordner verbinden …“ wählen und den Ordner aussuchen. Jede Notiz liegt dort als Datei „Id Titel.md“, Untermappen als Unterordner – so, wie Zettlr oder Obsidian es erwarten. Was du dort änderst, umbenennst, verschiebst oder neu anlegst, übernimmt die App, solange sie läuft; haben sich beide Seiten geändert, entsteht eine Konfliktkopie. Löschst du eine Datei, landet die Notiz im Papierkorb. Der Ordner liegt unverschlüsselt auf deinem Computer; „Ordner trennen“ lässt die Dateien liegen. Bilder in Notizen liegen neben der Notiz, unter dem Namen aus dem Text; ein neues Bild dort, das eine Notiz nennt, kommt in die App (Mediathek, Album „Notizen: …“).',
+          p1: 'In der App auf dem Computer kannst du eine eigene Mappe mit einem Ordner verbinden: Mappe öffnen, im Menü „…“ „Mit Ordner verbinden …“ wählen und den Ordner aussuchen. Jede Notiz liegt dort als Datei „Id Titel.md“, Untermappen als Unterordner – so, wie Zettlr oder Obsidian es erwarten. Was du dort änderst, umbenennst, verschiebst oder neu anlegst, übernimmt die App, solange sie läuft; haben sich beide Seiten geändert, entsteht eine Konfliktkopie. Löschst du eine Datei, landet die Notiz im Papierkorb. Der Ordner liegt unverschlüsselt auf deinem Computer; „Ordner trennen“ lässt die Dateien liegen. Bilder in Notizen liegen neben der Notiz, unter dem Namen aus dem Text; ein neues Bild dort, das eine Notiz nennt, kommt in die App (Medien, Album „Notizen: …“).',
         },
       },
     },
@@ -103,9 +102,13 @@ export default {
       title: 'Speicher',
       subs: {
         aufbau: {
-          title: 'Mediathek, Dateien, Dokumente',
-          p1: 'Speicher teilt sich in drei Reiter, die oben in der Kopfzeile stehen: die Mediathek für Fotos, Videos und Ton, Dateien für alles Mögliche und Dokumente für Schriftstücke in Akten. Wechselst du den Reiter, bleibt der andere Bereich, wie du ihn verlassen hast – geöffnete Ordner und geladene Listen gehen nicht verloren.',
-          p2: 'Welcher Reiter zuerst aufgeht, wenn du Speicher öffnest, legst du in den Einstellungen unter „Start unter Speicher" fest; solange du nichts wählst, sind es die Dokumente.',
+          title: 'Dateien, Medien, Dokumente',
+          p1: 'Speicher hat drei Bereiche: Dateien für alles Mögliche, Medien für Fotos, Videos und Ton und Dokumente für Schriftstücke in Akten. Öffnest du Speicher, siehst du alle drei untereinander mit ihren Ordnern, Alben und Akten und darunter, was in keinem davon liegt. Ein Tipp auf einen Reiter oben zeigt nur diesen Bereich; ein zweiter Tipp darauf oder auf das Symbol links bringt dich zurück zur Übersicht. Wechselst du den Reiter, bleibt der andere Bereich, wie du ihn verlassen hast.',
+          p2: 'In der Übersicht steht bei jedem Bereich „Hinzufügen“, bei Medien dazu Kamera und Tonaufnahme, bei Dokumenten das Scannen mit Texterkennung. Was du dort hinzufügst, kommt auf die oberste Ebene des Bereichs, und du stehst danach in diesem Bereich.',
+        },
+        wechsel: {
+          title: 'Ordner, die woanders besser passen',
+          p1: 'Liegt oben unter Dateien ein Ordner, der nur noch Fotos, Videos und Ton enthält, fragt ein Hinweis in ihm einmal, ob er als Album zu den Medien wechseln soll; enthält er nur PDFs und Office-Dateien, ob er als Akte zu den Dokumenten soll. Still verschoben wird nichts. „Hier lassen“ merkt sich dieses Gerät, und in Hubs geteilte Ordner fragen nicht.',
         },
         dokumente: {
           title: 'Dokumentenablage',
@@ -115,7 +118,7 @@ export default {
         texterkennung: {
           title: 'Durchsuchbare Dokumente',
           p1: 'Fotografierst du ein Schriftstück ab und legst es in eine Akte – mit dem Kamera-Knopf oder als Foto aus deiner Bildersammlung –, wird daraus automatisch ein PDF mit einer unsichtbaren Textebene. Das Dokument sieht aus wie dein Foto, lässt sich aber durchsuchen, markieren, kopieren und vorlesen. Die Erkennung läuft auf deinem eigenen Gerät – das Bild wird dafür nirgendwo hingeschickt.',
-          p2: 'Legst du mehrere Fotos auf einmal ab, wirst du gefragt, ob daraus ein mehrseitiges Dokument werden soll – etwa die Seiten eines Briefes – oder einzelne. Das Foto selbst wird nicht zusätzlich gespeichert; wer das Bild behalten möchte, legt es in der Mediathek ab. Beim ersten Mal dauert die Umwandlung länger, weil die Texterkennung einmalig geladen und danach gespeichert wird.',
+          p2: 'Legst du mehrere Fotos auf einmal ab, wirst du gefragt, ob daraus ein mehrseitiges Dokument werden soll – etwa die Seiten eines Briefes – oder einzelne. Das Foto selbst wird nicht zusätzlich gespeichert; wer das Bild behalten möchte, legt es unter Medien ab. Beim ersten Mal dauert die Umwandlung länger, weil die Texterkennung einmalig geladen und danach gespeichert wird.',
           p3: 'Liegt schon ein eingescanntes PDF in einer Akte, kannst du die Erkennung nachträglich darauf anwenden: „Text erkennen" liest das Dokument Seite für Seite. Ist das Papier sauber weiß, bleiben die Seiten unverändert und es kommt nur der Text hinzu. Sind sie grau oder ungleichmäßig ausgeleuchtet – wie bei einem abfotografierten Blatt –, werden sie zusätzlich aufgehellt; die Meldung am Ende sagt dir, was passiert ist. War das PDF bereits durchsuchbar, bleibt es unangetastet.',
         },
         dateien: {
@@ -125,7 +128,7 @@ export default {
         },
         suche: {
           title: 'Suchen',
-          p1: 'Die Lupe in Dateien und Dokumenten öffnet ein Suchfeld, das alle Ordner beziehungsweise Akten auf einmal durchsucht, nicht nur den gerade geöffneten. Ein Klick auf einen Treffer öffnet die Datei; daneben steht, wo sie liegt, und ein Klick auf diese Angabe bringt dich in den Ordner.',
+          p1: 'Die Lupe rechts neben den Reitern Dateien, Medien und Dokumente öffnet ein Suchfeld, das alle drei Bereiche auf einmal durchsucht – alle Ordner, Alben und Akten, nicht nur den gerade geöffneten. Ein Klick auf einen Treffer öffnet die Datei, den Ordner oder das Album; ein Bild öffnet sein Album. Daneben steht, wo der Treffer liegt, und ein Klick auf diese Angabe bringt dich dorthin. Medien findet die Suche nach ihrem Namen.',
           p2: 'Gefunden wird nicht nur nach dem Namen, sondern auch im Text: in PDFs, Word- und OpenDocument-Texten sowie Text-, CSV- und Markdown-Dateien bis 50 MB. Openany liest diesen Text nach und nach im Hintergrund, solange Speicher geöffnet ist; bis alles gelesen ist, sagt dir die Suche, wie viele Dateien vorerst nur nach Namen gefunden werden. Bei einem Treffer im Text zeigt die Liste die Fundstelle mit dem gesuchten Wort hervorgehoben. Eingescannte PDFs ohne Textebene findet die Suche erst, nachdem du „Text erkennen" darauf angewendet hast.',
         },
         pdf: {
@@ -135,24 +138,24 @@ export default {
           p3: 'An Markierungen und Striche hängst du Kommentare: Wähle „Kommentare" und tippe die Stelle an; dieselbe Ansicht listet alle Kommentare des Dokuments auf. Gespeichert wird alles als gewöhnliche PDF-Anmerkung, die auch andere Programme anzeigen. Beim ersten Speichern legt Openany die Fassung davor in den Papierkorb, sodass du zum Original zurückkannst; verlässt du das PDF mit ungespeicherten Änderungen, fragt es vorher nach.',
         },
         galerie: {
-          title: 'Mediathek und Alben',
-          p1: 'Im Reiter „Mediathek" liegen deine Fotos, Videos und Tondateien – in Alben mit Vorschau-Kacheln oder, ohne Album, darunter unter „Medien". Alben lassen sich verschachteln, etwa ein Album je Reise mit einem Unteralbum je Tag, und jederzeit verschieben. Die Lightbox blättert durch alle Bilder eines Albums. Ein Foto verschiebst du in der großen Ansicht; hältst du es im Raster gedrückt, wählst du mehrere aus und verschiebst oder löschst sie zusammen. Was sich mit dem geöffneten Album tun lässt, steht rechts in der Pfadleiste im Menü „…“.',
+          title: 'Medien und Alben',
+          p1: 'Im Reiter „Medien" liegen deine Fotos, Videos und Tondateien – in Alben mit Vorschau-Kacheln oder, ohne Album, darunter unter „Ohne Album". Alben lassen sich verschachteln, etwa ein Album je Reise mit einem Unteralbum je Tag, und jederzeit verschieben. Die Lightbox blättert durch alle Bilder eines Albums. Ein Foto verschiebst du in der großen Ansicht; hältst du es im Raster gedrückt, wählst du mehrere aus und verschiebst oder löschst sie zusammen. Was sich mit dem geöffneten Album tun lässt, steht rechts in der Pfadleiste im Menü „…“.',
           p2: 'Die neueste Aufnahme steht oben, gegliedert nach Monaten mit einer Überschrift je Monat. Maßgeblich ist das Aufnahmedatum aus den Fotodaten; fehlt es – etwa bei Bildschirmfotos oder bearbeiteten Bildern –, zählt der Tag des Hochladens.',
-          p3: 'In der großen Ansicht lädst du ein Foto oder Video als Originaldatei herunter: auf dem Handy in den Download-Ordner, am Computer an einen Ort deiner Wahl. Alben lassen sich in einem Hub unter „Elemente“ teilen. Die Originale bleiben dabei bei dir. Über „Aktionen“ im Album lädst du ein eigenes Titelbild hoch; es zählt nicht als Eintrag.',
+          p3: 'In der großen Ansicht lädst du ein Foto oder Video als Originaldatei herunter: auf dem Handy in den Download-Ordner, am Computer an einen Ort deiner Wahl. Alben lassen sich in einem Hub unter „Elemente“ teilen. Die Originale bleiben dabei bei dir.',
         },
         fotosVomGeraet: {
           title: "Fotos vom Gerät",
-          p1: "Unter Android übernimmst du in der Mediathek über „Hinzufügen“ → „Fotos vom Gerät übernehmen“ Fotos und Videos, die schon auf dem Gerät liegen: alle, nur bestimmte Gerätealben oder ab einem Datum. Gerätealben werden gleichnamige Alben in openany; vorher steht da, ob der Platz reicht, und was schon übernommen ist, wird übersprungen. Ist das Gerät mit openany.de verbunden, wählst du einmal, wie die Fotos hineinkommen: auf openany.de, dann bleibt auf dem Gerät nur die Vorschau und nichts braucht doppelten Platz – oder als Kopie auf diesem Gerät.",
-          p2: "Mit „Neue Fotos automatisch übernehmen“ – in der Mediathek unter „Hinzufügen“ oder unter Einstellungen → Speicher und Sicherung – kommt, was die Kamera neu aufnimmt, von selbst in die Mediathek, auch wenn openany gerade nicht offen ist: aus den Gerätealben, die du wählst, ab dem Einschalten. Auf Wunsch nur im WLAN oder nur beim Laden. Android drosselt Arbeit im Hintergrund, die Fotos kommen deshalb mit etwas Verzug. Auf openany.de zählen sie zu deinem Speicher. Nutzt du Google Fotos, schalte dort die Sicherung aus – sonst laden beide hoch.",
+          p1: "Unter Android übernimmst du unter Medien über „Hinzufügen“ → „Fotos vom Gerät übernehmen“ Fotos und Videos, die schon auf dem Gerät liegen: alle, nur bestimmte Gerätealben oder ab einem Datum. Gerätealben werden gleichnamige Alben in openany; vorher steht da, ob der Platz reicht, und was schon übernommen ist, wird übersprungen. Ist das Gerät mit openany.de verbunden, wählst du einmal, wie die Fotos hineinkommen: auf openany.de, dann bleibt auf dem Gerät nur die Vorschau und nichts braucht doppelten Platz – oder als Kopie auf diesem Gerät.",
+          p2: "Mit „Neue Fotos automatisch übernehmen“ – unter Medien bei „Hinzufügen“ oder unter Einstellungen → Speicher und Sicherung – kommt, was die Kamera neu aufnimmt, von selbst zu den Medien, auch wenn openany gerade nicht offen ist: aus den Gerätealben, die du wählst, ab dem Einschalten. Auf Wunsch nur im WLAN oder nur beim Laden. Android drosselt Arbeit im Hintergrund, die Fotos kommen deshalb mit etwas Verzug. Auf openany.de zählen sie zu deinem Speicher. Nutzt du Google Fotos, schalte dort die Sicherung aus – sonst laden beide hoch.",
         },
         videos: {
           title: 'Videos und Kamera',
-          p1: 'Neben Fotos nimmt die Mediathek auch Videos auf. Sie erscheinen als Kachel mit einem Standbild; ein Tipp öffnet sie mit dem Video-Programm deines Geräts.',
-          p2: 'Auf Handy und Tablet stehen in der Mediathek und in jedem Album zwei Kamera-Knöpfe: einer für ein Foto, einer für ein Video. Die Aufnahme landet ohne Umweg an der Stelle, die gerade geöffnet ist. Am Computer gibt es die Knöpfe nicht, dort lädst du wie gewohnt hoch.',
+          p1: 'Neben Fotos liegen unter Medien auch Videos. Sie erscheinen als Kachel mit einem Standbild; ein Tipp öffnet sie mit dem Video-Programm deines Geräts.',
+          p2: 'Auf Handy und Tablet stehen unter Medien und in jedem Album zwei Kamera-Knöpfe: einer für ein Foto, einer für ein Video. Die Aufnahme landet ohne Umweg an der Stelle, die gerade geöffnet ist. Am Computer gibt es die Knöpfe nicht, dort lädst du wie gewohnt hoch.',
         },
         ton: {
           title: 'Tonaufnahmen und Musik',
-          p1: 'Die Mediathek nimmt auch Tondateien auf, etwa MP3 oder M4A. Sie erscheinen als Kachel mit Name und Dauer; ein Tipp spielt sie direkt in der App ab. Tondateien, die von außen kommen, sortiert die App ebenfalls hier ein.',
+          p1: 'Unter Medien liegen auch Tondateien, etwa MP3 oder M4A. Sie erscheinen als Kachel mit Name und Dauer; ein Tipp spielt sie direkt in der App ab. Tondateien, die von außen kommen, sortiert die App ebenfalls hier ein.',
           p2: 'Über den Mikrofon-Knopf nimmst du direkt auf, mit Pause, Verwerfen und Speichern. Die Aufnahme landet im geöffneten Album, sonst im Album „Aufnahmen". Auf Android läuft sie auch bei ausgeschaltetem Bildschirm weiter, die Benachrichtigung zeigt das an. Auf Linux gibt es den Knopf nicht.',
           p3: 'Auf Android (ab Version 10) und Windows kannst du statt des Mikrofons das Systemaudio wählen. Das System fragt dann jedes Mal nach deiner Einwilligung. Manche Apps sperren das Mitschneiden, Telefonate gehen nie. Gespräche darfst du nur aufnehmen, wenn alle Beteiligten einverstanden sind.',
         },
@@ -175,7 +178,7 @@ export default {
       subs: {
         verwalten: {
           title: 'Mehrere Kalender',
-          p1: 'Du kannst beliebig viele Kalender nebeneinander führen – etwa privat, Familie, Verein –, jeder mit eigener Farbe. Einzelne Kalender blendest du per Klick ein und aus. Oben wechselst du zwischen Monat, Woche und Tag; Woche und Tag zeigen die Termine nach Uhrzeit, und vergangene Termine erscheinen dezent ausgegraut. Auf Handy und Tablet blätterst du durch Wischen: im Monat nach oben und unten, in Woche und Tag zur Seite. Am Computer gibt es dafür Pfeile.',
+          p1: 'Du kannst beliebig viele Kalender nebeneinander führen – etwa privat, Familie, Verein –, jeder mit eigener Farbe. Einzelne Kalender blendest du per Klick ein und aus. Oben wechselst du zwischen Monat, Woche und Tag; Woche und Tag zeigen die Termine nach Uhrzeit, und vergangene Termine erscheinen dezent ausgegraut. Auf Handy und Tablet blätterst du durch Wischen zur Seite, am Computer mit den Pfeilen. Im Monat staucht Wischen nach oben den Monat, und darunter stehen die Termine des gewählten Tages; auch diese Liste blätterst du zur Seite, und Wischen nach unten holt den ganzen Monat zurück. Passen nicht alle Termine eines Tages in seine Zelle, zeigt „+N“, wie viele noch fehlen; ein Tipp darauf zeigt den ganzen Tag.',
         },
         termine: {
           title: 'Termine anlegen',
@@ -276,7 +279,7 @@ export default {
         pgp: {
           title: 'Verschlüsselte E-Mail mit OpenPGP',
           p1: 'Mails kannst du mit OpenPGP Ende-zu-Ende verschlüsseln. Dafür braucht jedes Postfach einen eigenen Schlüssel: In den Einstellungen am Postfach erzeugst du ihn mit „Schlüssel erzeugen" – oder, wenn du das Postfach schon mit PGP nutzt, etwa in Thunderbird, liest du den vorhandenen mit „Schlüssel einlesen" ein, damit beide Programme dieselben Mails lesen. Der geheime Schlüssel liegt nur auf diesem Gerät. „Sicherungskopie speichern" legt ihn, mit einer Passphrase verschlossen, im Download-Ordner ab; „Öffentlichen Schlüssel speichern" gibt dir die Datei, die du anderen schickst.',
-          p2: 'Die öffentlichen Schlüssel deiner Kontakte sammelt die App unter „Schlüssel der Kontakte" von selbst aus Mails, die sie mitschicken. Fehlt einer, suchst du ihn nach der Adresse – auf Wunsch auch bei keys.openpgp.org, das dann erfährt, nach wem du fragst – oder liest ihn aus einer Datei ein. Vergleiche den Fingerabdruck am besten einmal mit dem Gegenüber; ändert sich ein Schlüssel, weist die App darauf hin.',
+          p2: 'Die öffentlichen Schlüssel deiner Gegenüber liegen am Kontakt im Adressbuch, an der jeweiligen E-Mail-Adresse – Ende-zu-Ende verschlüsselt auf allen deinen Geräten. Sie kommen von selbst aus Mails, die sie mitschicken, und vom Mailanbieter des Gegenübers; fehlt einer, suchst du ihn am Kontakt (auf Wunsch auch bei keys.openpgp.org, das dann erfährt, nach wem du fragst) oder liest ihn aus einer Datei ein. Schreibst du verschlüsselt an eine Adresse, die in keinem Kontakt steht, legt die App einen Kontakt an, der wie die Adresse heißt. Ändert sich ein Schlüssel, ersetzt die App den alten nicht still, sondern weist am Kontakt darauf hin.',
           p3: 'Beim Schreiben schaltest du „Verschlüsselt senden" ein; darunter steht, ob der Schlüssel des Empfängers bekannt ist. Antwortest du auf eine verschlüsselte Mail, ist der Schalter schon an. Im Verlauf tragen Mails die Marke „verschlüsselt" und, wenn sie unterschrieben sind, „signiert" – oder eine Warnung, wenn die Unterschrift nicht stimmt.',
         },
         vorOrt: {
@@ -304,7 +307,7 @@ export default {
         },
         vcard: {
           title: 'Als vCard sichern und einlesen',
-          p1: 'Unter Einstellungen → Adressbuch speicherst du alle Kontakte als vCard-Datei oder liest eine aus einem anderen Programm ein. Einlesen legt nur dazu: Wer schon da ist, wird über seine Kennung oder seinen Namen wiedererkannt und behält, was er hat. Die Datei selbst ist nicht verschlüsselt – bewahre sie entsprechend auf.',
+          p1: 'Unter Einstellungen → Adressbuch speicherst du alle Kontakte als vCard-Datei oder liest eine aus einem anderen Programm ein. Einlesen legt nur dazu: Wer schon da ist, wird über seine Kennung oder seinen Namen wiedererkannt und behält, was er hat. Die Datei selbst ist nicht verschlüsselt – bewahre sie entsprechend auf. PGP-Schlüssel reisen mit; beim Einlesen ergänzen sie nur und ersetzen keinen anderen.',
         },
         imTelefon: {
           title: "Im Adressbuch des Telefons",
@@ -318,15 +321,15 @@ export default {
           title: 'Sicherheitsnummer',
           p1: 'Mit der Sicherheitsnummer prüfst du, dass niemand dazwischen mitliest – auch nicht openany.de. Öffne sie im Kontakt unter „Sicherheit“ oder in den Nachrichten, wenn du eine Unterhaltung aus „Nach Kontakt“ geöffnet hast. Vergleicht die zwölf Zahlengruppen auf euren beiden Geräten; stimmen sie überein, tippe „Stimmt überein“. Nachrichten dieses Menschen tragen dann ein Häkchen am Schloss. Ändert sich sein Schlüssel später, etwa nach einem verlorenen Gerät, verschwindet das Häkchen, und ein Hinweis bittet euch, neu zu vergleichen.',
         },
+        schluessel: {
+          title: 'PGP-Schlüssel',
+          p1: 'An jeder E-Mail-Adresse eines Kontakts kann sein öffentlicher PGP-Schlüssel liegen; damit verschlüsselst du Mails an ihn. Schickt jemand aus deinem Adressbuch seinen Schlüssel in einer Mail mit, kommt er von selbst an den Kontakt. Unter „PGP-Schlüssel“ siehst du den Fingerabdruck; vergleicht ihn einmal, etwa am Telefon, und tippe „Stimmt überein“. Bei einer Mail von jemandem ohne Kontakt legst du mit „Als Kontakt anlegen“ einen an – samt Schlüssel, wenn die Mail einen mitbrachte.',
+        },
       },
     },
     settings: {
       title: 'Einstellungen und Konto',
       subs: {
-        module: {
-          title: 'Module auf der Startseite',
-          p1: 'Hier wählst du, welche Module als Kachel auf der Startseite erscheinen – Notizen, Kalender, Speicher, Hubs und Adressbuch. Die Auswahl blendet nichts aus; alle Module bleiben erreichbar. Ohne Auswahl zeigt die Startseite die Willkommens-Übersicht.',
-        },
         spracheDesign: {
           title: 'Aussehen und Sprache',
           p1: 'Unter „Aussehen" wählst du zwischen zwei Designs: „Klar" in Petrol mit kantigeren Ecken und ruhiger Fläche oder „Flieder" mit runden Ecken und gemustertem Hintergrund. Beide gibt es hell und dunkel – das stellst du unabhängig davon über den Umschalter in der Kopfzeile oder im Handy-Menü um. Unter „Sprache" stellst du ein, in welcher Sprache Openany mit dir spricht: Deutsch, Englisch, Spanisch, Französisch, Portugiesisch, Polnisch oder Ukrainisch. Bis du selbst wählst, richtet es sich nach der Sprache deines Geräts oder Browsers; gibt es die hier nicht, spricht Openany Englisch.',
@@ -356,7 +359,7 @@ export default {
           title: 'Speicher auf diesem Gerät',
           p1: 'Unter „Speicher auf diesem Gerät“ entscheidest du, was hier liegt. „Alles behalten“ holt alles aus deinen Alben, Akten und Ordnern, solange Platz ist; das ist für Rechner und Tablet gedacht. Bei „Ausgewählte Alben, Akten und Ordner“ liegt hier nur, was du im Speicher mit „Auf diesem Gerät behalten“ wählst; von allem anderen siehst du nur den Namen. Neue Kamerafotos kommen in das Album „Kamera“. Was in keinem Album, keiner Akte und keinem Ordner liegt, bleibt auf dem Gerät und kommt in keinen Abgleich.',
           p2: 'Auf den Server gehen Notizen, Kalender, Kontakte, Nachrichten und die Namen von Alben, Akten und Ordnern. Fotos und Dateien gehen nur dorthin, wenn sie in einem Hub geteilt sind, an einer Notiz hängen oder du „Auf den Server legen“ wählst, einzeln oder für ein ganzes Album, eine Akte oder einen Ordner. Alles andere gleichen deine Geräte direkt untereinander ab. „Vom Server nehmen“ löscht nichts: Deine Geräte behalten ihre Kopien, und die letzte Kopie bleibt immer erhalten.',
-          p3: 'Unter „Speicher auf diesem Gerät“ siehst du auch, wie viel auf dem Server liegt, aufgeteilt nach Nachrichten, Notizen, Mediathek, Dateien und Dokumenten.',
+          p3: 'Unter „Speicher auf diesem Gerät“ siehst du auch, wie viel auf dem Server liegt, aufgeteilt nach Nachrichten, Notizen, Medien, Dateien und Dokumenten.',
         },
         sofort: {
           title: 'Sofort benachrichtigen',
@@ -369,7 +372,7 @@ export default {
         },
         sicherung: {
           title: 'Sicherung in einer Datei',
-          p1: 'Unter „Sicherung" legst du mit „Sicherung anlegen" eine verschlüsselte Datei mit allem an, was Openany auf diesem Gerät hat: Notizen, Kalender, Kontakte, Dateien, Mediathek, Hubs, Nachrichten und deine Postfächer samt Passwort und eigenem OpenPGP-Schlüssel. Die App schlägt eine Passphrase aus sechs Wörtern vor; schreib sie auf und bewahre sie getrennt von der Datei auf. Ohne sie lässt sich die Datei nicht öffnen – auch nicht von uns.',
+          p1: 'Unter „Sicherung" legst du mit „Sicherung anlegen" eine verschlüsselte Datei mit allem an, was Openany auf diesem Gerät hat: Notizen, Kalender, Kontakte, Dateien, Medien, Hubs, Nachrichten und deine Postfächer samt Passwort und eigenem OpenPGP-Schlüssel. Die App schlägt eine Passphrase aus sechs Wörtern vor; schreib sie auf und bewahre sie getrennt von der Datei auf. Ohne sie lässt sich die Datei nicht öffnen – auch nicht von uns.',
           p2: 'Mit „Sicherung einspielen" öffnest du eine solche Datei auf einem anderen Gerät. Sie ersetzt alles, was dort war; danach ist die Verbindung zu openany.de getrennt, und Geräte in der Nähe paarst du neu. Was ein Gerät ausweist, kommt nicht mit.',
         },
         tresor: {

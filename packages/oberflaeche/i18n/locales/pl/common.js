@@ -53,6 +53,7 @@ export default {
     extern: 'Otwórz w innej aplikacji',
   },
   kameraFoto: 'Zrób zdjęcie',
+  kameraScan: 'Skanuj – z rozpoznawaniem tekstu',
   kameraVideo: 'Nagraj film',
   finden: 'Szukaj',
   aktionen: 'Akcje',
@@ -108,7 +109,7 @@ export default {
     keinPlatzVorab: 'Za mało miejsca na tym urządzeniu: potrzeba {gebraucht}, wolne {frei}.',
     hierAblegen: 'Upuść tutaj',
     nachAlbum: 'Album „{name}”',
-    nachMediathek: 'Mediateka',
+    nachMediathek: 'Multimedia',
     nachOrdner: 'Folder „{name}”',
     nachDateien: 'Pliki',
     hinweisAlben: 'Foldery stają się osobnymi albumami.',
@@ -120,5 +121,16 @@ export default {
       zu_gross: 'Większy niż 1 GB.',
       kein_platz: 'Na tym urządzeniu zabrakło miejsca.',
     },
+  },
+  // Willkommen in einem leeren Bereich (base/Willkommen.vue).
+  willkommen: {
+    notizen: 'Pisz jak w edytorze tekstu albo skrótami Markdown, układaj notatki w teczkach i łącz je [[wikilinkami]] – graf pokazuje, jak wszystko się łączy. Twoje notatki mogą czytać tylko twoje własne urządzenia, a jednym dotknięciem notatka staje się plikiem PDF.',
+    kalender: 'Prowadź tyle kalendarzy, ile potrzebujesz – prywatny, rodzinny, klubowy – każdy we własnym kolorze, i dołącz istniejące z pliku ICS lub adresu subskrypcji. Twoje terminy mogą odszyfrować tylko twoje własne, upoważnione urządzenia. W hubie dzielisz się kalendarzem z innymi i widzą go tylko członkowie.',
+    dateien: 'Na wszystko, co nie jest zdjęciem ani dokumentem: foldery jak na komputerze, zaszyfrowane i na wszystkich twoich urządzeniach.',
+    medien: 'Zdjęcia, filmy i nagrania w albumach. Przejmij zdjęcia z telefonu albo pozwól, by nowe trafiały tu same – jeśli chcesz, na urządzeniu zostaje tylko podgląd.',
+    dokumente: 'Dokumenty w teczkach akt. Sfotografuj list, a twoje urządzenie zrobi z niego przeszukiwalny PDF – rozpoznawanie tekstu działa tylko u ciebie, obraz nigdzie nie jest wysyłany.',
+    hubs: 'Hub to wspólne miejsce z innymi: dzielicie się notatkami, kalendarzami, plikami i albumami, rysujecie razem na tablicy i piszecie na czacie – przez openany.de albo całkiem bez serwera, tylko na miejscu w tej samej sieci Wi-Fi.',
+    adressbuch: 'Kontakt zapisuje, jak można się z kimś skontaktować: telefon, e-mail i adres, ale też identyfikator Matrix, Meshtastic i nazwę Openany – a przy adresie e-mail klucz PGP do szyfrowanej poczty. Twoja książka adresowa synchronizuje się z książką telefonu z Androidem, a na komputerze z Thunderbirdem lub Kontaktami Apple, a plik vCard wczytasz jednym krokiem. Numerem bezpieczeństwa sprawdzacie, że nikt nie podsłuchuje waszych wiadomości.',
+    nachrichten: 'Pisz do innych bezpośrednio i z szyfrowaniem end-to-end – jako odbiorca wystarczy nazwa Openany. Tu spotykają się też twoje skrzynki e-mail, w razie potrzeby z OpenPGP, oraz Matrix, a na miejscu wiadomości działają nawet bez internetu.',
   },
 };

@@ -196,6 +196,7 @@ fn wege_zusammen(alt: &[Weg], neu: &[Sysweg]) -> Vec<Weg> {
             art: n.art.clone(),
             beschriftung,
             wert: n.wert.trim().to_string(),
+            ..Default::default()
         });
     }
     aus
@@ -242,7 +243,15 @@ async fn uebernehmen(zustand: &Arc<Zustand>, a: &Aenderung) -> Result<Erledigt, 
     if !name.is_empty() {
         k.anzeigename = name.to_string();
     }
-    let wege = wege_zusammen(&k.wege, &a.wege);
+    // Das Telefon kennt keine PGP-Schluessel; an gleichen Adressen bleiben sie.
+    let wege = {
+        let mut neu = Kontakt {
+            wege: wege_zusammen(&k.wege, &a.wege),
+            ..Default::default()
+        };
+        neu.pgp_uebernehmen(&k.wege);
+        neu.wege
+    };
     let geaendert = vorhanden.is_none()
         || k.anzeigename
             != vorhanden
@@ -507,6 +516,7 @@ mod tests {
             art: art.into(),
             beschriftung: b.map(Into::into),
             wert: wert.into(),
+            ..Default::default()
         }
     }
 

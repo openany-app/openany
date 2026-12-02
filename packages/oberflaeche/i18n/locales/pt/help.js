@@ -23,8 +23,7 @@ export default {
         },
         startseite: {
           title: 'A página inicial',
-          p1: 'A página inicial mostra mosaicos compactos dos módulos que escolheste: os compromissos de hoje, os contactos com pesquisa, as três notas editadas mais recentemente, os três últimos ficheiros com o espaço ocupado e os teus hubs. Cada mosaico leva ao seu módulo; quais aparecem defines nas definições, em «Módulos na página inicial».',
-          p2: 'No início estão escolhidos todos os mosaicos. Se os retirares todos, aparece em vez disso a apresentação de boas-vindas: mostra todas as funções e deixa-te compor os mosaicos diretamente. A escolha não esconde nada – todas as áreas continuam acessíveis pela barra e pelo menu.',
+          p1: 'A página inicial mostra mosaicos compactos de todos os módulos: os compromissos de hoje, os contactos com pesquisa, as três notas editadas mais recentemente, os três últimos ficheiros com o espaço ocupado e os teus hubs. Cada mosaico leva ao seu módulo.',
         },
         navigation: {
           title: 'Menu e estrutura',
@@ -57,8 +56,8 @@ export default {
         },
         einfuegen: {
           title: 'Inserir imagens e ficheiros',
-          p1: 'O botão do clipe na barra de ferramentas insere numa nota um ficheiro do teu dispositivo. As imagens aparecem como pré-visualização compacta na própria nota (a resolução completa está na Mediateca) e os outros ficheiros como ligação para abrir.',
-          p2: 'Os conteúdos inseridos são arrumados automaticamente: imagens num álbum da Mediateca, ficheiros de texto e Office num dossiê dos Documentos, tudo o resto numa pasta de ficheiros – sempre numa área própria para notas.',
+          p1: 'O botão do clipe na barra de ferramentas insere numa nota um ficheiro do teu dispositivo. As imagens aparecem como pré-visualização compacta na própria nota (a resolução completa está na secção Multimédia) e os outros ficheiros como ligação para abrir.',
+          p2: 'Os conteúdos inseridos são arrumados automaticamente: imagens num álbum da secção Multimédia, ficheiros de texto e Office num dossiê dos Documentos, tudo o resto numa pasta de ficheiros – sempre numa área própria para notas.',
         },
         zitate: {
           title: 'Citações e bibliografia',
@@ -91,7 +90,7 @@ export default {
         },
         ordner: {
           title: 'Notas como ficheiros (Zettlr)',
-          p1: 'Na app do computador podes ligar uma das tuas pastas de notas a uma pasta do sistema: abre a pasta, escolhe «Ligar a uma pasta …» no menu «…» e seleciona o destino. Cada nota fica lá como ficheiro «Id Título.md», as subpastas como subdiretórios – como o Zettlr ou o Obsidian esperam. O que alterares, renomeares, moveres ou criares lá é recolhido pela app enquanto estiver aberta; se ambos os lados mudaram, é criada uma cópia de conflito. Se apagares um ficheiro, a nota vai para o lixo. A pasta fica sem cifra no teu computador; «Desligar pasta» deixa os ficheiros onde estão. As imagens das notas ficam ao lado da nota, com o nome usado no texto; uma imagem nova aí que uma nota referencie passa para a app (mediateca, álbum «Notizen: …»).',
+          p1: 'Na app do computador podes ligar uma das tuas pastas de notas a uma pasta do sistema: abre a pasta, escolhe «Ligar a uma pasta …» no menu «…» e seleciona o destino. Cada nota fica lá como ficheiro «Id Título.md», as subpastas como subdiretórios – como o Zettlr ou o Obsidian esperam. O que alterares, renomeares, moveres ou criares lá é recolhido pela app enquanto estiver aberta; se ambos os lados mudaram, é criada uma cópia de conflito. Se apagares um ficheiro, a nota vai para o lixo. A pasta fica sem cifra no teu computador; «Desligar pasta» deixa os ficheiros onde estão. As imagens das notas ficam ao lado da nota, com o nome usado no texto; uma imagem nova aí que uma nota referencie passa para a app (Multimédia, álbum «Notizen: …»).',
         },
       },
     },
@@ -99,9 +98,13 @@ export default {
       title: 'Disco',
       subs: {
         aufbau: {
-          title: 'Mediateca, ficheiros, documentos',
-          p1: 'O Disco divide-se em três separadores no topo da página: a Mediateca para fotografias e vídeos, Ficheiros para tudo o resto e Documentos para papéis em dossiês. Ao mudares de separador, a outra área fica como a deixaste – pastas abertas e listas carregadas não se perdem.',
+          title: 'Multimédia, ficheiros, documentos',
+          p1: 'O Disco divide-se em três separadores no topo da página: a secção Multimédia para fotografias e vídeos, Ficheiros para tudo o resto e Documentos para papéis em dossiês. Ao mudares de separador, a outra área fica como a deixaste – pastas abertas e listas carregadas não se perdem.',
           p2: 'Qual o separador que abre primeiro quando entras no Disco defines nas definições, em «Início do disco»; enquanto não escolheres, são os Documentos.',
+        },
+        wechsel: {
+          title: 'Pastas que ficam melhor noutro lado',
+          p1: 'Se uma pasta no topo de Ficheiros só contiver fotografias, vídeos e áudio, um aviso nela pergunta uma vez se deve passar para Multimédia como álbum; se só tiver PDF e ficheiros Office, se deve passar para Documentos como processo. Nada é movido em silêncio. «Deixar aqui» fica guardado neste dispositivo, e as pastas partilhadas em hubs não perguntam.',
         },
         dokumente: {
           title: 'Arquivo de documentos',
@@ -111,7 +114,7 @@ export default {
         texterkennung: {
           title: 'Documentos pesquisáveis',
           p1: 'Se fotografares um documento em papel e o guardares num dossiê – com o botão de câmara ou como fotografia da tua coleção de imagens –, transforma-se automaticamente num PDF com uma camada de texto invisível. O documento parece a tua fotografia, mas pode ser pesquisado, marcado, copiado e lido em voz alta. O reconhecimento corre no teu próprio dispositivo – a imagem não é enviada para lado nenhum.',
-          p2: 'Se guardares várias fotografias de uma vez, é-te perguntado se devem formar um documento com várias páginas – como as páginas de uma carta – ou documentos separados. A fotografia em si não é guardada à parte; quem quiser manter a imagem guarda-a na Mediateca. Da primeira vez a conversão demora mais, porque o reconhecimento de texto é carregado uma única vez e depois fica guardado.',
+          p2: 'Se guardares várias fotografias de uma vez, é-te perguntado se devem formar um documento com várias páginas – como as páginas de uma carta – ou documentos separados. A fotografia em si não é guardada à parte; quem quiser manter a imagem guarda-a na secção Multimédia. Da primeira vez a conversão demora mais, porque o reconhecimento de texto é carregado uma única vez e depois fica guardado.',
           p3: 'Se já houver um PDF digitalizado num dossiê, podes aplicar-lhe o reconhecimento depois: «Reconhecer texto» lê o documento página a página. Se o papel for branco e limpo, as páginas ficam inalteradas e só se acrescenta o texto. Se estiverem cinzentas ou com iluminação irregular – como uma folha fotografada –, são também clareadas; a mensagem final diz-te o que aconteceu. Se o PDF já era pesquisável, não é tocado.',
         },
         dateien: {
@@ -121,7 +124,7 @@ export default {
         },
         suche: {
           title: 'Pesquisar',
-          p1: 'A lupa em Ficheiros e Documentos abre um campo de pesquisa que percorre todas as pastas ou dossiês de uma vez, não só o que está aberto. Um clique num resultado abre o ficheiro; ao lado vês onde está, e um clique nessa indicação leva-te à pasta.',
+          p1: 'A lupa à direita dos separadores Ficheiros, Multimédia e Documentos abre um campo de pesquisa que procura nas três áreas ao mesmo tempo – em todas as pastas, álbuns e dossiês, não só no que está aberto. Um clique num resultado abre o ficheiro, a pasta ou o álbum; uma imagem abre o seu álbum. Ao lado vês onde está, e um clique nisso leva-te lá. A multimédia é encontrada pelo nome.',
           p2: 'A pesquisa não encontra só pelo nome, mas também no texto: em PDF, textos Word e OpenDocument e ficheiros de texto, CSV e Markdown até 50 MB. O Openany lê esse texto aos poucos em segundo plano enquanto o Disco está aberto; até ter lido tudo, a pesquisa diz-te quantos ficheiros por enquanto só se encontram pelo nome. Num resultado no texto, a lista mostra a passagem com a palavra pesquisada realçada. PDF digitalizados sem camada de texto só aparecem depois de lhes aplicares «Reconhecer texto».',
         },
         pdf: {
@@ -131,24 +134,24 @@ export default {
           p3: 'Aos realces e traços podes juntar comentários: escolhe «Comentários» e toca no sítio; a mesma vista lista todos os comentários do documento. Tudo é guardado como anotações PDF normais, que outros programas também mostram. Ao guardar pela primeira vez, o Openany põe a versão anterior na reciclagem, para poderes voltar ao original; se saíres do PDF com alterações por guardar, pergunta antes.',
         },
         galerie: {
-          title: 'Mediateca e álbuns',
-          p1: 'No separador «Mediateca» estão as tuas fotografias e vídeos – em álbuns com miniaturas ou, sem álbum, por baixo, em «Multimédia». Os álbuns podem aninhar-se – por exemplo um álbum por viagem com um subálbum por dia – e mover-se a qualquer momento. O visualizador percorre todas as imagens de um álbum. Moves uma fotografia na vista grande; mantendo-a premida na grelha, selecionas várias e moves ou eliminas em conjunto. O que podes fazer com o álbum aberto está em «…», à direita da barra de caminho.',
+          title: 'Multimédia e álbuns',
+          p1: 'No separador «Multimédia» estão as tuas fotografias e vídeos – em álbuns com miniaturas ou, sem álbum, por baixo, em «Multimédia». Os álbuns podem aninhar-se – por exemplo um álbum por viagem com um subálbum por dia – e mover-se a qualquer momento. O visualizador percorre todas as imagens de um álbum. Moves uma fotografia na vista grande; mantendo-a premida na grelha, selecionas várias e moves ou eliminas em conjunto. O que podes fazer com o álbum aberto está em «…», à direita da barra de caminho.',
           p2: 'A captura mais recente fica em cima, agrupada por meses com um título para cada mês. Conta a data de captura dos dados da fotografia; se faltar – por exemplo em capturas de ecrã ou imagens editadas –, conta o dia do carregamento.',
-          p3: 'Na vista grande transferes uma fotografia ou um vídeo como ficheiro original: no telemóvel para a pasta Download, no computador para onde escolheres. Os álbuns podem ser partilhados com um hub em «Partilhas». Os originais ficam contigo. Em «Ações» no álbum carregas a tua própria imagem de capa; não conta como item.',
+          p3: 'Na vista grande transferes uma fotografia ou um vídeo como ficheiro original: no telemóvel para a pasta Download, no computador para onde escolheres. Os álbuns podem ser partilhados com um hub em «Partilhas». Os originais ficam contigo.',
         },
         fotosVomGeraet: {
           title: "Fotos do dispositivo",
-          p1: "No Android, na mediateca, «Adicionar» → «Adicionar fotos do dispositivo» traz fotos e vídeos que já estão no dispositivo: todos, só certos álbuns do dispositivo ou a partir de uma data. Os álbuns do dispositivo passam a álbuns com o mesmo nome no openany; antes vês se há espaço suficiente, e o que já foi adicionado é saltado. Se o dispositivo estiver ligado ao openany.de, escolhes uma vez como as fotos entram: no openany.de, e no dispositivo fica só a pré-visualização, sem espaço a dobrar – ou como cópia neste dispositivo.",
-          p2: "Com «Adicionar fotos novas automaticamente» – na mediateca, em «Adicionar», ou em Definições → Armazenamento e cópia de segurança – o que a câmara captar a partir de agora vai sozinho para a mediateca, mesmo com o openany fechado: dos álbuns do dispositivo que escolheres, a partir de quando ativas. Se quiseres, só em Wi-Fi ou só a carregar. O Android limita o trabalho em segundo plano, por isso as fotos chegam com algum atraso. No openany.de contam para o teu armazenamento. Se usas o Google Fotos, desativa lá a cópia de segurança – senão ambos enviam.",
+          p1: "No Android, na secção Multimédia, «Adicionar» → «Adicionar fotos do dispositivo» traz fotos e vídeos que já estão no dispositivo: todos, só certos álbuns do dispositivo ou a partir de uma data. Os álbuns do dispositivo passam a álbuns com o mesmo nome no openany; antes vês se há espaço suficiente, e o que já foi adicionado é saltado. Se o dispositivo estiver ligado ao openany.de, escolhes uma vez como as fotos entram: no openany.de, e no dispositivo fica só a pré-visualização, sem espaço a dobrar – ou como cópia neste dispositivo.",
+          p2: "Com «Adicionar fotos novas automaticamente» – na secção Multimédia, em «Adicionar», ou em Definições → Armazenamento e cópia de segurança – o que a câmara captar a partir de agora vai sozinho para a secção Multimédia, mesmo com o openany fechado: dos álbuns do dispositivo que escolheres, a partir de quando ativas. Se quiseres, só em Wi-Fi ou só a carregar. O Android limita o trabalho em segundo plano, por isso as fotos chegam com algum atraso. No openany.de contam para o teu armazenamento. Se usas o Google Fotos, desativa lá a cópia de segurança – senão ambos enviam.",
         },
         videos: {
           title: 'Vídeos e câmara',
-          p1: 'Além de fotografias, a Mediateca também aceita vídeos. Aparecem como mosaico com uma imagem fixa; tocar neles abre-os com a aplicação de vídeo do teu dispositivo.',
-          p2: 'No telemóvel e no tablet, a Mediateca e cada álbum têm dois botões de câmara: um para fotografia, outro para vídeo. A gravação vai diretamente para o sítio que está aberto. No computador não há estes botões; carregas como de costume.',
+          p1: 'Além de fotografias, a secção Multimédia também aceita vídeos. Aparecem como mosaico com uma imagem fixa; tocar neles abre-os com a aplicação de vídeo do teu dispositivo.',
+          p2: 'No telemóvel e no tablet, a secção Multimédia e cada álbum têm dois botões de câmara: um para fotografia, outro para vídeo. A gravação vai diretamente para o sítio que está aberto. No computador não há estes botões; carregas como de costume.',
         },
         ton: {
           title: 'Gravações de áudio e música',
-          p1: 'A mediateca também guarda ficheiros de áudio, como MP3 ou M4A. Aparecem como um mosaico com nome e duração; um toque reprodu-los na app. Os áudios vindos de fora também ficam aqui.',
+          p1: 'A secção Multimédia também guarda ficheiros de áudio, como MP3 ou M4A. Aparecem como um mosaico com nome e duração; um toque reprodu-los na app. Os áudios vindos de fora também ficam aqui.',
           p2: 'O botão do microfone grava diretamente, com pausa, descartar e guardar. A gravação vai para o álbum aberto ou, caso contrário, para o álbum «Gravações». No Android continua com o ecrã desligado, como indica a notificação. No Linux este botão não existe.',
           p3: 'No Android (versão 10 ou superior) e no Windows podes escolher o áudio do sistema em vez do microfone. O sistema pede o teu consentimento de cada vez. Algumas apps bloqueiam isto e as chamadas nunca são gravadas. Grava conversas apenas com o acordo de todas as pessoas.',
         },
@@ -171,7 +174,7 @@ export default {
       subs: {
         verwalten: {
           title: 'Vários calendários',
-          p1: 'Podes ter quantos calendários quiseres lado a lado – por exemplo pessoal, família, clube –, cada um com a sua cor. Um clique mostra ou oculta um calendário. Em cima alternas entre mês, semana e dia; semana e dia mostram os compromissos por hora, e os passados aparecem discretamente a cinzento. No telemóvel e no tablet mudas de página deslizando: para cima e para baixo no mês, para o lado na semana e no dia. No computador há setas para isso.',
+          p1: 'Podes ter quantos calendários quiseres lado a lado – por exemplo pessoal, família, clube –, cada um com a sua cor. Um clique mostra ou oculta um calendário. Em cima alternas entre mês, semana e dia; semana e dia mostram os compromissos por hora, e os passados aparecem discretamente a cinzento. No telemóvel e no tablet mudas de página deslizando para o lado; no computador, com as setas. No mês, deslizar para cima encolhe o mês e mostra por baixo os compromissos do dia escolhido; essa lista também se folheia para o lado, e deslizar para baixo traz de volta o mês inteiro. Se nem todos os compromissos de um dia couberem na sua célula, «+N» mostra quantos faltam; um toque mostra o dia inteiro.',
         },
         termine: {
           title: 'Criar compromissos',
@@ -272,7 +275,7 @@ export default {
         pgp: {
           title: 'E-mail cifrado com OpenPGP',
           p1: 'Podes cifrar e-mails ponta a ponta com OpenPGP. Para isso, cada caixa precisa de uma chave própria: nas definições, junto à caixa, crias com «Criar chave» – ou, se já usas a caixa com PGP, por exemplo no Thunderbird, importas a existente com «Importar chave», para que os dois programas leiam os mesmos e-mails. A chave secreta está só neste dispositivo. «Guardar cópia de segurança» guarda-a, fechada com uma frase-passe, na pasta de transferências; «Guardar chave pública» dá-te o ficheiro que envias aos outros.',
-          p2: 'As chaves públicas dos teus contactos, a app reúne-as sozinha em «Chaves dos contactos», a partir dos e-mails que as trazem. Se faltar alguma, procuras pelo endereço – se quiseres, também em keys.openpgp.org, que fica então a saber por quem perguntas – ou importas de um ficheiro. O melhor é comparar uma vez a impressão digital com o interlocutor; se uma chave mudar, a app avisa.',
+          p2: 'As chaves públicas das pessoas a quem escreves estão no respetivo contacto, no endereço de e-mail a que pertencem – cifradas ponto a ponto em todos os teus dispositivos. Chegam sozinhas com os e-mails que as trazem e do fornecedor de e-mail da outra pessoa; se faltar uma, procuras no contacto (se quiseres também em keys.openpgp.org, que fica a saber por quem perguntas) ou importas de um ficheiro. Se escreveres cifrado para um endereço que não está em nenhum contacto, a app cria um contacto com o nome do endereço. Se uma chave mudar, a app não substitui a antiga em silêncio, mas assinala-o no contacto.',
           p3: 'Ao escrever ativas «Enviar cifrado»; por baixo vês se a chave do destinatário é conhecida. Se responderes a um e-mail cifrado, o interruptor já está ligado. No histórico, os e-mails têm a marca «cifrado» e, se estiverem assinados, «assinado» – ou um aviso se a assinatura não bater certo.',
         },
         vorOrt: {
@@ -300,7 +303,7 @@ export default {
         },
         vcard: {
           title: 'Guardar e importar vCard',
-          p1: 'Em Definições → Contactos guardas todos os contactos como ficheiro vCard ou importas um de outro programa. Importar só acrescenta: quem já existe é reconhecido pelo identificador ou pelo nome e mantém o que tem. O ficheiro em si não está cifrado – guarda-o em conformidade.',
+          p1: 'Em Definições → Contactos guardas todos os contactos como ficheiro vCard ou importas um de outro programa. Importar só acrescenta: quem já existe é reconhecido pelo identificador ou pelo nome e mantém o que tem. O ficheiro em si não está cifrado – guarda-o em conformidade. As chaves PGP viajam com eles; ao importar, só acrescentam e nunca substituem outra.',
         },
         imTelefon: {
           title: "Nos contactos do telefone",
@@ -314,15 +317,15 @@ export default {
           title: 'Número de segurança',
           p1: 'Com o número de segurança verificas que ninguém lê pelo meio – nem o openany.de. Abre-o no contacto, em «Segurança», ou nas mensagens depois de abrires uma conversa a partir de «Por contacto». Comparem os doze grupos de algarismos nos vossos dois dispositivos; se coincidirem, toca em «Coincide». As mensagens dessa pessoa passam a ter um visto junto ao cadeado. Se a chave dela mudar mais tarde, por exemplo após perder um dispositivo, o visto desaparece e um aviso pede-vos para comparar de novo.',
         },
+        schluessel: {
+          title: 'Chaves PGP',
+          p1: 'Cada endereço de e-mail de um contacto pode ter a sua chave PGP pública; com ela cifras os e-mails que lhe envias. Se alguém dos teus contactos enviar a sua chave num e-mail, ela chega sozinha ao contacto. Em «Chaves PGP» vês a impressão digital; comparem-na uma vez, por exemplo ao telefone, e toca em «Coincide». Num e-mail de alguém sem contacto, «Adicionar como contacto» cria um – com a chave, se o e-mail trouxe uma.',
+        },
       },
     },
     settings: {
       title: 'Definições e conta',
       subs: {
-        module: {
-          title: 'Módulos na página inicial',
-          p1: 'Aqui escolhes que módulos aparecem como mosaico na página inicial – Notas, Calendário, Disco, Hubs e Contactos. A escolha não esconde nada; todos os módulos continuam acessíveis. Sem escolha, a página inicial mostra a apresentação de boas-vindas.',
-        },
         spracheDesign: {
           title: 'Aspeto e idioma',
           p1: 'Em «Aspeto» escolhes entre dois designs: «Nítido», em petróleo com cantos mais marcados e superfície calma, ou «Lilás», com cantos arredondados e fundo com padrão. Ambos existem em claro e escuro – isso mudas à parte com o interruptor no cabeçalho ou no menu do telemóvel. Em «Idioma» escolhes em que idioma o Openany fala contigo: alemão, inglês, espanhol, francês, português, polaco ou ucraniano. Enquanto não escolheres, segue o idioma do teu dispositivo ou navegador; se não estiver disponível, o Openany fala inglês.',
@@ -352,7 +355,7 @@ export default {
           title: 'Armazenamento neste dispositivo',
           p1: 'Em «Armazenamento neste dispositivo» decides o que fica aqui. «Manter tudo» traz tudo dos teus álbuns, dossiês e pastas enquanto houver espaço; é pensado para computadores e tablets. Com «Álbuns, dossiês e pastas selecionados» só fica aqui o que escolhes em Armazenamento com «Manter neste dispositivo»; de tudo o resto só vês o nome. As novas fotos da câmara vão para o álbum «Câmara». O que não está num álbum, dossiê ou pasta fica no seu dispositivo e nunca é sincronizado.',
           p2: 'Para o servidor vão as notas, os calendários, os contactos, as mensagens e os nomes de álbuns, dossiês e pastas. Fotos e ficheiros só vão se estiverem partilhados num hub, anexados a uma nota, ou se escolheres «Colocar no servidor», um a um ou para todo um álbum, dossiê ou pasta. Tudo o resto é sincronizado diretamente entre os teus dispositivos. «Retirar do servidor» não apaga nada: os teus dispositivos ficam com as suas cópias e a última cópia fica sempre.',
-          p3: 'Em «Armazenamento neste dispositivo» vês também quanto está no servidor, dividido por mensagens, notas, mediateca, ficheiros e documentos.',
+          p3: 'Em «Armazenamento neste dispositivo» vês também quanto está no servidor, dividido por mensagens, notas, Multimédia, ficheiros e documentos.',
         },
         sofort: {
           title: 'Notificar de imediato',
@@ -365,7 +368,7 @@ export default {
         },
         sicherung: {
           title: 'Cópia de segurança num ficheiro',
-          p1: 'Em «Cópia de segurança», «Criar cópia» gera um ficheiro cifrado com tudo o que o Openany tem neste dispositivo: notas, calendário, contactos, ficheiros, mediateca, hubs, mensagens e as tuas caixas de correio com palavra-passe e a tua própria chave OpenPGP. A app sugere uma frase-passe de seis palavras; aponta-a e guarda-a separada do ficheiro. Sem ela o ficheiro não pode ser aberto – nem por nós.',
+          p1: 'Em «Cópia de segurança», «Criar cópia» gera um ficheiro cifrado com tudo o que o Openany tem neste dispositivo: notas, calendário, contactos, ficheiros, Multimédia, hubs, mensagens e as tuas caixas de correio com palavra-passe e a tua própria chave OpenPGP. A app sugere uma frase-passe de seis palavras; aponta-a e guarda-a separada do ficheiro. Sem ela o ficheiro não pode ser aberto – nem por nós.',
           p2: 'Com «Repor cópia» abres um ficheiro assim noutro dispositivo. Substitui tudo o que lá estava; depois a ligação ao openany.de fica removida e voltas a emparelhar os dispositivos próximos. O que identifica um dispositivo não é incluído.',
         },
         tresor: {

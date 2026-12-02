@@ -22,7 +22,7 @@ const props = defineProps({
 // Das Projekt gehört dem Eltern-View; Änderungen (Mitglieder, Owner,
 // KI-Status) gehen als komplettes Payload zurück.
 // `verlassen`: Man ist selbst ausgetreten -- wohin es dann geht, weiss
-// der Rahmen (die Webapp hat einen Router, die App nicht).
+// der Rahmen.
 const emit = defineEmits(['update:project', 'verlassen']);
 
 const reloadProject = async () => {

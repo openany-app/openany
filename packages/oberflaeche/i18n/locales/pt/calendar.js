@@ -112,6 +112,10 @@ export default {
     weekdays: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'],
     addEventTitle: 'Adicionar compromisso neste dia',
     openDayTitle: 'Rever este dia',
+    moreTitle: 'Mostrar todos os compromissos deste dia',
+  },
+  dayList: {
+    empty: 'Sem compromissos neste dia',
   },
   sidebar: {
     ausProjekten: 'De hubs',

@@ -4,7 +4,7 @@ export default {
   emptyHint: 'Deleted content from all areas ends up here and can be restored for 30 days.',
   deletedOn: 'deleted on {date}',
   unnamed: 'Unnamed',
-  contextGallery: 'Media library',
+  contextGallery: 'Media',
   types: {
     note: 'Note',
     file: 'File',

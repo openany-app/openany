@@ -8,17 +8,9 @@
 // Blatt hat Daumengröße (py-3), das Dropdown ist kompakt (py-2.5). Der
 // Unterschied steckt in `variante` und sonst nirgends.
 //
-// OHNE ROUTER-ZWANG (gemeinsames Paket): Einträge mit `to`
-// werden mit der Link-Komponente gezeichnet, die die Anwendung unter
-// `oberflaeche:link` bereitstellt (die Webapp gibt dort ihren Router-Link).
-// Das Programm hat keinen Router und stellt nichts bereit – dann ist jeder
-// Eintrag ein Knopf, und die Anwendung reagiert auf `click`.
-import { inject } from 'vue';
-
-const Link = inject('oberflaeche:link', null);
-
+// Jeder Eintrag ist ein Knopf; die Anwendung reagiert auf `click`.
 defineProps({
-  eintrag: { type: Object, required: true }, // { id, label, icon, to?, ton?, zaehler?, dreht? }
+  eintrag: { type: Object, required: true }, // { id, label, icon, ton?, zaehler?, dreht? }
   variante: { type: String, default: 'blatt' }, // 'blatt' (mobil) | 'menue' (Desktop)
 });
 
@@ -36,11 +28,10 @@ const TON = {
 </script>
 
 <template>
-  <component
-    :is="eintrag.to && Link ? Link : 'button'"
-    :to="eintrag.to && Link ? eintrag.to : undefined"
-    class="w-full flex items-center text-sm font-bold transition-colors"
-    :class="[GROESSE[variante], TON[eintrag.ton || 'normal'], eintrag.to && Link ? '' : 'cursor-pointer']"
+  <button
+    type="button"
+    class="w-full flex items-center text-sm font-bold transition-colors cursor-pointer"
+    :class="[GROESSE[variante], TON[eintrag.ton || 'normal']]"
   >
     <component :is="eintrag.icon" :class="[ICON[variante], eintrag.ton === 'warnung' ? '' : 'text-slate-400', eintrag.dreht ? 'animate-spin' : '']" />
     <span>{{ eintrag.label }}</span>
@@ -49,5 +40,5 @@ const TON = {
       v-if="eintrag.zaehler"
       class="ml-auto min-w-[1.25rem] h-5 px-1.5 flex items-center justify-center text-[11px] font-extrabold bg-rose-500 text-white rounded-full"
     >{{ eintrag.zaehler }}</span>
-  </component>
+  </button>
 </template>

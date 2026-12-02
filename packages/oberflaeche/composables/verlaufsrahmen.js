@@ -62,6 +62,34 @@ export function abmelden(eintrag) {
 export function austragen(eintrag) {
   abmelden(eintrag);
   queueMicrotask(() => {
-    if (history.state?.dialog === eintrag) history.back();
+    if (history.state?.dialog !== eintrag) return;
+    unterwegs += 1;
+    history.back();
   });
+}
+
+/*
+ * ZURÜCK UNTERWEGS: Das `history.back()` aus `austragen` kommt erst später als
+ * `popstate` an. Wer gleich nach dem Schließen eines Dialogs eine Ordnerebene
+ * öffnet („+ Neu“ im Speicher), wartet mit `nachDemSchliessen()` darauf --
+ * sonst hielte die neue Ebene dieses Zurück für die Zurück-Taste
+ * (useZurueckEineEbene) und ginge gleich wieder hoch.
+ */
+let unterwegs = 0;
+let wartende = [];
+
+/** Ein Zurück ist angekommen (im Browser: `popstate`). */
+export function zurueckAngekommen() {
+  if (unterwegs === 0) return;
+  unterwegs -= 1;
+  if (unterwegs > 0) return;
+  wartende.forEach((weiter) => weiter());
+  wartende = [];
+}
+if (typeof window !== 'undefined') window.addEventListener('popstate', zurueckAngekommen);
+
+/** Erfüllt, sobald kein Zurück eines geschlossenen Dialogs mehr aussteht. */
+export function nachDemSchliessen() {
+  // Nach den Microtasks von `austragen`, die eben angestoßen wurden.
+  return new Promise((weiter) => queueMicrotask(() => (unterwegs ? wartende.push(weiter) : weiter())));
 }

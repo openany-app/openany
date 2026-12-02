@@ -8,8 +8,7 @@
 // Kachel. Ohne Innenabstand in der Kachel: Die volle Breite reicht in
 // allen Sprachen – mit `px-1` wurden „Calendario" und „Календар" abgeschnitten.
 //
-// Ohne Router: Punkte mit `to` zeichnet die Link-Komponente aus
-// `oberflaeche:link`, sonst ein Knopf mit `waehlen`.
+// Die Punkte sind Knöpfe; wohin `waehlen` führt, weiß die Anwendung.
 //
 // GROSSE PUNKTE: Jede Kachel nimmt die Breite ihres Platzes, mit großem
 // Symbol und großer Schrift.
@@ -19,11 +18,10 @@
 //
 // UNTEN DER RAND DES GERÄTS (`--rand-unten`, siehe stil.css): Die Leiste
 // wächst um ihn, statt ihn von ihren 4rem abzuziehen.
-import { inject } from 'vue';
 import { Menu, X } from 'lucide-vue-next';
 
 defineProps({
-  // [{ id, label, icon, to? }] – label schon übersetzt
+  // [{ id, label, icon }] – label schon übersetzt
   orte: { type: Array, required: true },
   aktiv: { type: String, default: null },
   menueOffen: { type: Boolean, default: false },
@@ -32,7 +30,6 @@ defineProps({
 });
 defineEmits(['menue', 'waehlen']);
 
-const Link = inject('oberflaeche:link', null);
 const AKTIV = 'bg-marke text-white shadow-sm shadow-marke/30';
 </script>
 
@@ -51,11 +48,10 @@ const AKTIV = 'bg-marke text-white shadow-sm shadow-marke/30';
           {{ zaehler }}
         </span>
       </button>
-      <component
+      <button
         v-for="ort in orte"
         :key="ort.id"
-        :is="ort.to && Link ? Link : 'button'"
-        :to="ort.to && Link ? ort.to : undefined"
+        type="button"
         class="flex items-center justify-center min-w-0 flex-1 px-0.5 text-xs font-bold cursor-pointer"
         @click="$emit('waehlen', ort.id)"
       >
@@ -64,7 +60,7 @@ const AKTIV = 'bg-marke text-white shadow-sm shadow-marke/30';
           <component :is="ort.icon" class="w-7 h-7 shrink-0" />
           <span class="truncate max-w-full">{{ ort.label }}</span>
         </span>
-      </component>
+      </button>
     </div>
   </nav>
 </template>

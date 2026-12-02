@@ -46,6 +46,7 @@ async fn notiz_termin_und_kontakt_kommen_an_und_der_zweite_lauf_meldet_nichts() 
                     art: "phone".into(),
                     beschriftung: Some("mobil".into()),
                     wert: "0171".into(),
+                    ..Default::default()
                 }],
                 ..Default::default()
             },

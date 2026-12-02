@@ -67,7 +67,7 @@ export default {
   plattformen: 'Na Androida, Windows, macOS i Linuksa. iPhone i iPad są w przygotowaniu.',
   kopfAlt: [
     'Ekran startowy aplikacji z dzisiejszym dniem, książką adresową, notatkami, pamięcią i hubami',
-    'Album w mediatece z krajobrazami',
+    'Album w sekcji Multimedia z krajobrazami',
   ],
   rundgangKnopf: 'Zobacz przewodnik',
   rundgangLabel: 'Przewodnik',
@@ -76,7 +76,7 @@ export default {
     kalender: 'Kalendarz',
     hubs: 'Huby',
     nachrichten: 'Wiadomości',
-    mediathek: 'Mediateka',
+    mediathek: 'Multimedia',
     dokumente: 'Dokumenty',
     downloads: 'Pobieranie',
   },
@@ -239,13 +239,13 @@ export default {
           ],
           alt: [
             'Ustawienia: połączenie skrzynki e-mail',
-            'Ustawienia: klucze kontaktów',
+            'Książka adresowa: klucz PGP przy kontakcie',
           ],
         },
       ],
     },
     mediathek: {
-      augenbraue: 'Mediateka',
+      augenbraue: 'Multimedia',
       titel: 'Twoje zdjęcia, filmy i nagrania',
       abschnitte: [
         {
@@ -259,7 +259,7 @@ export default {
             'Zapisane w postaci zaszyfrowanej',
           ],
           alt: [
-            'Album w mediatece z krajobrazami',
+            'Album w sekcji Multimedia z krajobrazami',
           ],
         },
         {

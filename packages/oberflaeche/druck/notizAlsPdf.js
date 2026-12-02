@@ -3,8 +3,7 @@
 // Kommt nur über einen dynamischen Import herein (notesSources.js): Wer nie
 // ein PDF macht, lädt weder diesen Code noch den Satz-Kern.
 //
-// Im gemeinsamen Paket: Webapp und App setzen dasselbe PDF. Die App bringt
-// dafür die Typst-Pakete selbst mit (fremde-pakete.js).
+// Die App bringt dafür die Typst-Pakete selbst mit (fremde-pakete.js).
 import { markdownZuTypst, bildpfade, ohneTitelzeile } from './markdownZuTypst';
 import { bilderHolen } from './bilder';
 import { vorlage } from './notizVorlage';

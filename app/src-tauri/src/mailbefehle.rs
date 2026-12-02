@@ -355,9 +355,11 @@ pub(crate) async fn abholen_still(
         if speicher.mail_ablegen(&zeile).unwrap_or(false) {
             neu.push(zeile.clone());
         }
-        // Der Schlüssel des Absenders aus seiner Autocrypt-Kopfzeile.
+        // Der Schlüssel des Absenders aus seiner Autocrypt-Kopfzeile: an
+        // seinen Kontakt, wenn es einen gibt (pgpkontakt.rs, F1).
         if let Some(k) = autocrypt {
-            let _ = speicher.pgp_ablegen(
+            let _ = crate::pgpkontakt::gesehen(
+                &speicher,
                 &zeile.gegenueber,
                 &k.fingerabdruck,
                 &k.oeffentlich,
@@ -475,14 +477,8 @@ async fn aus_roh(
                     .as_ref()
                     .map(|v| v.adresse.clone())
                     .unwrap_or_default();
-                zustand
-                    .speicher
-                    .lock()
-                    .await
-                    .pgp_schluessel(&von)
-                    .ok()
-                    .flatten()
-                    .map(|k| k.oeffentlich)
+                crate::pgpkontakt::schluessel(&*zustand.speicher.lock().await, &von)
+                    .map(|k| k.schluessel)
             };
             match p.pgp.as_ref().and_then(|k| {
                 post::pgpmime::entschluesseln(&zu.nachricht, &k.geheim, absender.as_deref()).ok()
@@ -527,6 +523,9 @@ async fn aus_roh(
         anhaenge: anhaenge_ablegen(zustand, &anhaenge),
         pgp: pgp.map(str::to_string),
         signatur: signatur.map(str::to_string),
+        autocrypt: autocrypt
+            .as_ref()
+            .map(|k| (k.fingerabdruck.clone(), k.oeffentlich.clone())),
     };
     Some((zeile, autocrypt))
 }
@@ -574,14 +573,8 @@ async fn unlesbare_nachholen(zustand: &Zustand, adresse: &str) {
         let absender = if m.von_mir {
             Some(k.oeffentlich.clone())
         } else {
-            zustand
-                .speicher
-                .lock()
-                .await
-                .pgp_schluessel(&m.gegenueber)
-                .ok()
-                .flatten()
-                .map(|k| k.oeffentlich)
+            crate::pgpkontakt::schluessel(&*zustand.speicher.lock().await, &m.gegenueber)
+                .map(|k| k.schluessel)
         };
         let Ok((klar, sig)) =
             post::pgpmime::entschluesseln(m.text.as_bytes(), &k.geheim, absender.as_deref())
@@ -628,7 +621,7 @@ pub async fn mail_senden(
     antwort_auf: Option<String>,
     von: Option<String>,
     verschluesseln: Option<bool>,
-) -> Result<(), String> {
+) -> Result<Gesendet, String> {
     use base64::Engine;
     let an: Vec<String> = an
         .split([',', ';'])
@@ -689,6 +682,7 @@ pub async fn mail_senden(
     // VERSCHLÜSSELT NUR AUF WUNSCH -- und dann ganz oder
     // gar nicht: Fehlt ein Schlüssel, geht die Mail nicht still im Klartext.
     let mut entwurf = entwurf;
+    let mut neue_kontakte = Vec::new();
     if verschluesseln.unwrap_or(false) {
         let eigen = p
             .pgp
@@ -696,10 +690,27 @@ pub async fn mail_senden(
             .ok_or("This mailbox has no key of its own yet (Settings).")?;
         let mut empfaenger = Vec::new();
         for a in &an {
-            let (_, k) = empfaenger_schluessel(&zustand, a)
+            if let Some((_, k)) = empfaenger_schluessel(&zustand, a).await {
+                empfaenger.push(k);
+                continue;
+            }
+            // Noch keiner am Kontakt: beim Mailanbieter suchen. Wer
+            // verschlüsselt schreibt, will den Schlüssel behalten -- er kommt
+            // an den Kontakt, und fehlt der, entsteht er (F3).
+            let k = post::schluessel::wkd_suchen(a)
                 .await
                 .ok_or_else(|| format!("No key is known for {a}."))?;
-            empfaenger.push(k);
+            let (_, neu) = crate::pgpkontakt::setzen(
+                &*zustand.speicher.lock().await,
+                a,
+                &k.fingerabdruck,
+                &k.oeffentlich,
+                "wkd",
+            )?;
+            if neu {
+                neue_kontakte.push(a.clone());
+            }
+            empfaenger.push(k.oeffentlich);
         }
         entwurf.verschluesselung = Some(post::Verschluesselung {
             empfaenger,
@@ -742,7 +753,14 @@ pub async fn mail_senden(
         .mail_ablegen(&zeile)
         .map_err(fehler)?;
     crate::nachrichtenbefehle::melden(&app);
-    Ok(())
+    Ok(Gesendet { neue_kontakte })
+}
+
+/// Was die Oberfläche nach dem Senden erfährt: an welche Adressen ein
+/// Kontakt neu angelegt wurde, weil ihr Schlüssel gebraucht wurde (F3).
+#[derive(Serialize)]
+pub struct Gesendet {
+    neue_kontakte: Vec<String>,
 }
 
 /* ── Gelesen, löschen, Anhang ─────────────────────────────────────────── */
@@ -1030,148 +1048,19 @@ pub async fn mail_pgp_entfernen(
     mail_lage(zustand).await
 }
 
-/// Ein bekannter Schlüssel eines Gegenübers, für die Oberfläche.
-#[derive(Serialize)]
-pub struct PgpZeile {
-    adresse: String,
-    fingerabdruck: String,
-    quelle: String,
-    aktualisiert_at: String,
-    /// Der Fingerabdruck davor, wenn er sich geändert hat.
-    vorher: Option<String>,
-}
-
-fn pgp_zeile(k: openany_store::PgpSchluessel) -> PgpZeile {
-    PgpZeile {
-        adresse: k.adresse,
-        fingerabdruck: k.fingerabdruck,
-        quelle: k.quelle,
-        aktualisiert_at: k.aktualisiert_at,
-        vorher: k.vorher,
-    }
-}
-
-#[tauri::command]
-pub async fn mail_pgp_liste(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-) -> Result<Vec<PgpZeile>, String> {
-    Ok(zustand
-        .speicher
-        .lock()
-        .await
-        .pgp_liste()
-        .map_err(fehler)?
-        .into_iter()
-        .map(pgp_zeile)
-        .collect())
-}
-
-/// Den Schlüssel zu einer Adresse suchen: erst hier, dann beim Mailanbieter
-/// des Gegenübers (WKD), und nur mit `schluesselserver` auch bei
-/// keys.openpgp.org. `None`, wenn nirgends einer ist.
-#[tauri::command]
-pub async fn mail_pgp_suchen(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    adresse: String,
-    schluesselserver: Option<bool>,
-) -> Result<Option<PgpZeile>, String> {
-    let adresse = adresse.trim().to_lowercase();
-    if !adresse.contains('@') {
-        return Err("Please enter an email address.".into());
-    }
-    if let Some(k) = zustand
-        .speicher
-        .lock()
-        .await
-        .pgp_schluessel(&adresse)
-        .map_err(fehler)?
-    {
-        if !schluesselserver.unwrap_or(false) {
-            return Ok(Some(pgp_zeile(k)));
-        }
-    }
-    let (gefunden, quelle) = match post::schluessel::wkd_suchen(&adresse).await {
-        Some(k) => (Some(k), "wkd"),
-        None if schluesselserver.unwrap_or(false) => (
-            post::schluessel::schluesselserver_suchen(&adresse).await,
-            "keys.openpgp.org",
-        ),
-        None => (None, ""),
-    };
-    let speicher = zustand.speicher.lock().await;
-    if let Some(k) = gefunden {
-        speicher
-            .pgp_ablegen(&adresse, &k.fingerabdruck, &k.oeffentlich, quelle)
-            .map_err(fehler)?;
-    }
-    Ok(speicher
-        .pgp_schluessel(&adresse)
-        .map_err(fehler)?
-        .map(pgp_zeile))
-}
-
-/// Einen öffentlichen Schlüssel von Hand einlesen (Text, armored). Er wird
-/// unter jeder Adresse abgelegt, die er trägt.
-#[tauri::command]
-pub async fn mail_pgp_hand(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    daten: String,
-) -> Result<Vec<PgpZeile>, String> {
-    let k = post::schluessel::oeffentlich_lesen(daten.as_bytes()).map_err(fehler)?;
-    if k.adressen.is_empty() {
-        return Err("This key carries no email address.".into());
-    }
-    let speicher = zustand.speicher.lock().await;
-    let mut zeilen = Vec::new();
-    for a in &k.adressen {
-        speicher
-            .pgp_ablegen(a, &k.fingerabdruck, &k.oeffentlich, "hand")
-            .map_err(fehler)?;
-        if let Some(z) = speicher.pgp_schluessel(a).map_err(fehler)? {
-            zeilen.push(pgp_zeile(z));
-        }
-    }
-    Ok(zeilen)
-}
-
-#[tauri::command]
-pub async fn mail_pgp_vergessen(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    adresse: String,
-) -> Result<(), String> {
-    zustand
-        .speicher
-        .lock()
-        .await
-        .pgp_loeschen(&adresse)
-        .map_err(fehler)?;
-    Ok(())
-}
-
-/// Der Hinweis auf einen geänderten Schlüssel ist gesehen.
-#[tauri::command]
-pub async fn mail_pgp_wechsel_gesehen(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    adresse: String,
-) -> Result<(), String> {
-    zustand
-        .speicher
-        .lock()
-        .await
-        .pgp_wechsel_gesehen(&adresse)
-        .map_err(fehler)?;
-    Ok(())
-}
-
 /// Was das Schreibfeld über eine verschlüsselte Mail wissen muss: Hat das
 /// Postfach einen eigenen Schlüssel, und ist der des Empfängers bekannt?
 /// Ist er es nicht, wird beim Mailanbieter gesucht (WKD) -- das ist die
-/// erlaubte automatische Suche; keys.openpgp.org nicht.
+/// erlaubte automatische Suche; keys.openpgp.org nicht. Gefunden kommt er an
+/// den Kontakt, wenn es einen gibt (F1); sonst entsteht der Kontakt erst
+/// beim verschlüsselten Senden (F3), und `neuer_kontakt` sagt das vorher.
 #[derive(Serialize)]
 pub struct PgpStatus {
     eigener: bool,
     /// Der Fingerabdruck des Empfängers, wenn bekannt.
     empfaenger: Option<String>,
+    /// Gefunden, aber noch ohne Kontakt.
+    neuer_kontakt: bool,
 }
 
 #[tauri::command]
@@ -1190,26 +1079,30 @@ pub async fn mail_pgp_status(
         return Ok(PgpStatus {
             eigener,
             empfaenger: None,
+            neuer_kontakt: false,
         });
     }
-    let empfaenger = match empfaenger_schluessel(&zustand, &an).await {
-        Some((f, _)) => Some(f),
-        None => match post::schluessel::wkd_suchen(&an).await {
-            Some(k) => {
-                zustand
-                    .speicher
-                    .lock()
-                    .await
-                    .pgp_ablegen(&an, &k.fingerabdruck, &k.oeffentlich, "wkd")
-                    .map_err(fehler)?;
-                Some(k.fingerabdruck)
-            }
-            None => None,
-        },
+    if let Some((f, _)) = empfaenger_schluessel(&zustand, &an).await {
+        return Ok(PgpStatus {
+            eigener,
+            empfaenger: Some(f),
+            neuer_kontakt: false,
+        });
+    }
+    let Some(k) = post::schluessel::wkd_suchen(&an).await else {
+        return Ok(PgpStatus {
+            eigener,
+            empfaenger: None,
+            neuer_kontakt: false,
+        });
     };
+    let speicher = zustand.speicher.lock().await;
+    let am_kontakt =
+        crate::pgpkontakt::gesehen(&speicher, &an, &k.fingerabdruck, &k.oeffentlich, "wkd")?;
     Ok(PgpStatus {
         eigener,
-        empfaenger,
+        empfaenger: Some(k.fingerabdruck),
+        neuer_kontakt: !am_kontakt && speicher.kontakt_mit_adresse(&an).map_err(fehler)?.is_none(),
     })
 }
 
@@ -1221,14 +1114,8 @@ async fn empfaenger_schluessel(zustand: &Zustand, adresse: &str) -> Option<(Stri
     if let Some(k) = postfach(zustand, &adresse).and_then(|p| p.pgp) {
         return Some((k.fingerabdruck, k.oeffentlich));
     }
-    zustand
-        .speicher
-        .lock()
-        .await
-        .pgp_schluessel(&adresse)
-        .ok()
-        .flatten()
-        .map(|k| (k.fingerabdruck, k.oeffentlich))
+    crate::pgpkontakt::schluessel(&*zustand.speicher.lock().await, &adresse)
+        .map(|k| (k.fingerabdruck, k.schluessel))
 }
 
 /// Den eigenen geheimen Schlüssel als Datei ausführen, gesperrt mit einer

@@ -5,10 +5,12 @@
  * Ordnern. Er zeigt nur diesen einen Kalender; „Zurück" (auch die
  * Android-Taste) schließt ihn, und man steht wieder in den Freigaben.
  */
+import { provide } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ArrowLeft } from 'lucide-vue-next';
 import KalenderArbeitsflaeche from '@oberflaeche/kalender/KalenderArbeitsflaeche.vue';
 import { useZurueckSchliesst } from '@oberflaeche/composables/useZurueckSchliesst';
+import { KOPFLEISTE_VOR_ORT } from '@oberflaeche/base/kopfleiste';
 import { lokaleKalenderQuelle } from '../../quellen/kalender';
 
 // kalender: { name, kalender (eigene uuid), uuid (Freigabe), eigen }
@@ -28,6 +30,8 @@ const quelle = {
 };
 
 useZurueckSchliesst(() => emit('close'));
+// Die Kopfleiste des Kalenders bleibt in diesem Rahmen.
+provide(KOPFLEISTE_VOR_ORT, true);
 </script>
 
 <template>
@@ -37,9 +41,7 @@ useZurueckSchliesst(() => emit('close'));
       <button type="button" class="p-2 rounded-xl hover:bg-auflage" :title="t('common.back')" @click="emit('close')"><ArrowLeft class="w-5 h-5" /></button>
       <span class="font-bold text-schrift truncate">{{ kalender.name }}</span>
     </div>
-    <!-- Die Arbeitsfläche klebt sonst unter dem Rand oben fest -- hier ist
-         die Leiste darüber der Rand. -->
-    <div class="flex-1 min-h-0 overflow-y-auto" style="--rand-oben: 0px">
+    <div class="flex-1 min-h-0 overflow-y-auto">
       <KalenderArbeitsflaeche :data-source="quelle" :fokus-kalender="id" />
     </div>
   </div>

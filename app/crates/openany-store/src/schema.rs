@@ -16,7 +16,7 @@ use rusqlite::Connection;
 
 /// Der Stand, den dieses Programm kennt. Jede Aenderung am Aufbau erhoeht ihn
 /// und bekommt einen Schritt in [`SCHRITTE`].
-pub const STAND: i64 = 37;
+pub const STAND: i64 = 39;
 
 /// Ein Schritt je Stand. Der Index ist der Stand davor: `SCHRITTE[0]` fuehrt
 /// von 0 nach 1.
@@ -25,7 +25,7 @@ const SCHRITTE: [&str; STAND as usize] = [
     SCHRITT_9, SCHRITT_10, SCHRITT_11, SCHRITT_12, SCHRITT_13, SCHRITT_14, SCHRITT_15, SCHRITT_16,
     SCHRITT_17, SCHRITT_18, SCHRITT_19, SCHRITT_20, SCHRITT_21, SCHRITT_22, SCHRITT_23, SCHRITT_24,
     SCHRITT_25, SCHRITT_26, SCHRITT_27, SCHRITT_28, SCHRITT_29, SCHRITT_30, SCHRITT_31, SCHRITT_32,
-    SCHRITT_33, SCHRITT_34, SCHRITT_35, SCHRITT_36, SCHRITT_37,
+    SCHRITT_33, SCHRITT_34, SCHRITT_35, SCHRITT_36, SCHRITT_37, SCHRITT_38, SCHRITT_39,
 ];
 
 pub fn stand(db: &Connection) -> Ergebnis<i64> {
@@ -835,6 +835,56 @@ ALTER TABLE termine ADD COLUMN serie TEXT NOT NULL DEFAULT '';
 ALTER TABLE termine ADD COLUMN vorkommen TEXT NOT NULL DEFAULT '';
 ";
 
+/// Stand 38 -- Medien als Dateien (openany docs/plan-medien-als-dateien.md, U1):
+/// Bilder, Videos, Ton und Alben sind Dateien und Ordner in der Zone
+/// `galerie`; Dateien tragen dafür Vorschau-Abdruck und EXIF.
+///
+/// **Der Bestand geht** (Tiffy, 30.11.2026): alle Medien und Alben, auch die
+/// Bilder in Notizen (deren Anhänge zeigen danach einen Platzhalter), samt
+/// allem, was auf sie zeigt -- Protokoll, Herkunft, Server-Wünsche,
+/// Projekt-Abschriften, „ohne Kopie“, Übernahmen. Auch das Gedächtnis der
+/// Übernahme in die Galerie geht, damit dieselben Gerätefotos wieder
+/// übernommen werden können. Die Bytes in der Ablage gibt die App frei,
+/// sobald nichts sie mehr nennt.
+const SCHRITT_38: &str = "
+DELETE FROM sache_dort WHERE uuid IN (
+    SELECT uuid FROM alben UNION SELECT uuid FROM medien
+    UNION SELECT uuid FROM dateien WHERE zone = 'galerie');
+DELETE FROM auf_server WHERE uuid IN (
+    SELECT uuid FROM alben UNION SELECT uuid FROM medien
+    UNION SELECT uuid FROM dateien WHERE zone = 'galerie');
+DELETE FROM dateitexte WHERE uuid IN (SELECT uuid FROM dateien WHERE zone = 'galerie');
+DELETE FROM aussen WHERE abdruck IN (SELECT abdruck FROM medien WHERE abdruck IS NOT NULL)
+    AND abdruck NOT IN (
+        SELECT abdruck FROM dateien WHERE zone <> 'galerie' AND abdruck IS NOT NULL);
+DELETE FROM aenderungen WHERE art IN ('album', 'media');
+DELETE FROM ursprung WHERE art IN ('album', 'media');
+DELETE FROM projektsachen WHERE art IN ('album', 'media', 'geteiltes_bild');
+UPDATE projekte SET freigaben = (
+    SELECT json_group_array(json(value)) FROM json_each(projekte.freigaben)
+    WHERE json_extract(value, '$.art') <> 'album')
+WHERE freigaben IS NOT NULL AND json_valid(freigaben);
+DELETE FROM anhaenge WHERE ziel_art = 'media';
+DELETE FROM notizordner_bilder;
+DELETE FROM uebernahmen WHERE zone = 'galerie';
+DELETE FROM uebernommen WHERE zone = 'galerie';
+DELETE FROM dateien WHERE zone = 'galerie';
+DROP TABLE medien;
+DROP TABLE alben;
+ALTER TABLE dateien ADD COLUMN vorschau TEXT;
+ALTER TABLE dateien ADD COLUMN exif TEXT NOT NULL DEFAULT '';
+CREATE INDEX dateien_nach_vorschau ON dateien (vorschau);
+";
+
+/// Stand 39: der Autocrypt-Schluessel an der Mail, die ihn mitbrachte -- fuer
+/// „Als Kontakt anlegen“ bei einem Absender ohne Kontakt
+/// (docs/plan-pgp-am-kontakt.md im openany-Repo, F2). Er gehoert zur
+/// Nachricht und geht mit ihr; eine Sammlung je Adresse ist das nicht.
+const SCHRITT_39: &str = "
+ALTER TABLE mails ADD COLUMN autocrypt_fingerabdruck TEXT;
+ALTER TABLE mails ADD COLUMN autocrypt_schluessel TEXT;
+";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -906,6 +956,71 @@ mod tests {
         assert_eq!(wege("c"), "[]");
     }
 
+    /// Stand 38: Medien und Alben gehen samt allem, was auf sie zeigt;
+    /// gewöhnliche Dateien, ihre Anhänge und fremde Freigaben bleiben.
+    #[test]
+    fn stand_38_verwirft_medien_und_alben() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(&SCHRITTE[..37].join("\n")).unwrap();
+        db.execute_batch(
+            r#"
+            INSERT INTO alben (uuid, name, geaendert_at) VALUES ('al', 'Urlaub', 'x');
+            INSERT INTO medien (uuid, album, name, abdruck, vorschau, geaendert_at)
+                VALUES ('m1', 'al', 'a.jpg', 'bild', 'klein', 'x');
+            INSERT INTO dateien (uuid, zone, name, abdruck, geaendert_at)
+                VALUES ('d1', 'files', 'brief.pdf', 'pdf', 'x'),
+                       ('g1', 'galerie', 'alt.jpg', 'alt', 'x');
+            INSERT INTO aenderungen (art, schluessel, was, at)
+                VALUES ('media', 'm1', 'da', 'x'), ('file_node', 'd1', 'da', 'x');
+            INSERT INTO auf_server (uuid) VALUES ('al'), ('d1');
+            INSERT INTO anhaenge (mappe, pfad, ziel_art, ziel_uuid)
+                VALUES ('Uni', 'bild.png', 'media', 'm1'), ('Uni', 'brief.pdf', 'file_node', 'd1');
+            INSERT INTO aussen (abdruck, quelle, groesse) VALUES ('bild', 'content://1', 1);
+            INSERT INTO uebernommen (quelle_schluessel, zone, uebernommen_at)
+                VALUES ('foto-1', 'galerie', 'x'), ('datei-1', 'files', 'x');
+            INSERT INTO projekte (uuid, name, rolle, geaendert_at, freigaben)
+                VALUES ('p', 'Hub', 'owner', 'x',
+                        '[{"art":"album","schluessel":"al"},{"art":"file_folder","schluessel":"o1"}]');
+            INSERT INTO projektsachen (projekt, art, uuid) VALUES ('p', 'geteiltes_bild', 'x:1'),
+                                                                   ('p', 'geteilte_datei', 'x:2');
+            "#,
+        )
+        .unwrap();
+
+        db.execute_batch(SCHRITT_38).unwrap();
+
+        let zahl = |sql: &str| -> i64 { db.query_row(sql, [], |z| z.get(0)).unwrap() };
+        assert_eq!(
+            zahl("SELECT count(*) FROM sqlite_master WHERE name IN ('alben', 'medien')"),
+            0
+        );
+        assert_eq!(
+            zahl("SELECT count(*) FROM dateien"),
+            1,
+            "nur brief.pdf bleibt"
+        );
+        assert_eq!(
+            zahl("SELECT count(*) FROM aenderungen WHERE art = 'media'"),
+            0
+        );
+        assert_eq!(zahl("SELECT count(*) FROM aenderungen"), 1);
+        assert_eq!(zahl("SELECT count(*) FROM auf_server"), 1);
+        assert_eq!(zahl("SELECT count(*) FROM anhaenge"), 1);
+        assert_eq!(zahl("SELECT count(*) FROM aussen"), 0);
+        assert_eq!(zahl("SELECT count(*) FROM uebernommen"), 1);
+        assert_eq!(zahl("SELECT count(*) FROM projektsachen"), 1);
+        let freigaben: String = db
+            .query_row("SELECT freigaben FROM projekte", [], |z| z.get(0))
+            .unwrap();
+        assert_eq!(freigaben, r#"[{"art":"file_folder","schluessel":"o1"}]"#);
+        // Die neuen Spalten stehen.
+        db.execute_batch(
+            "INSERT INTO dateien (uuid, zone, name, vorschau, exif, geaendert_at)
+             VALUES ('n', 'galerie', 'neu.jpg', 'v', '{}', 'x')",
+        )
+        .unwrap();
+    }
+
     #[test]
     fn nachziehen_ist_wiederholbar() {
         let db = Connection::open_in_memory().unwrap();
@@ -935,7 +1050,6 @@ mod tests {
             namen,
             vec![
                 "aenderungen",
-                "alben",
                 "anhaenge",
                 "auf_server",
                 "aussen",
@@ -954,7 +1068,6 @@ mod tests {
                 "mappen",
                 "mappen_angaben",
                 "marken",
-                "medien",
                 "nachrichten",
                 "notizen",
                 "notizordner",

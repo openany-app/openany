@@ -78,11 +78,12 @@ onBeforeUnmount(() => window.removeEventListener(GETEILT, kalenderLaden));
 const GRUPPEN = ['mappe', 'kalender', 'album', 'ordner', 'akte'];
 // Das Symbol steht an der Überschrift, nicht an jedem Eintrag.
 const GRUPPEN_ICON = { mappe: NotebookText, kalender: CalendarDays, album: ImageIcon, ordner: Folder, akte: FolderArchive };
+// Alben und Akten sind Ordner; welche, sagt die Zone
+// (docs/plan-medien-als-dateien.md).
 const gruppeVon = (f) => {
   if (f.art === 'kalender') return 'kalender';
   if (f.art === 'note_folder') return 'mappe';
-  if (f.art === 'album') return 'album';
-  return f.zone === 'documents' ? 'akte' : 'ordner';
+  return { galerie: 'album', documents: 'akte' }[f.zone] ?? 'ordner';
 };
 const sortiert = computed(() => [...(lokaleFreigaben.value?.freigaben ?? []), ...kalender.value]
   .map((f) => ({ f, g: gruppeVon(f) }))
@@ -105,7 +106,7 @@ async function kalenderZurueck(k) {
 // Vorschaubilder der Alben -- die fremden kamen beim Abgleich mit.
 async function vorschauenLaden() {
   for (const f of lokaleFreigaben.value?.freigaben ?? []) {
-    if (f.art !== 'album') continue;
+    if (gruppeVon(f) !== 'album') continue;
     for (const e of f.eintraege) {
       if (e.id in vorschauen.value || !e.vorschau_da) continue;
       try {
@@ -322,7 +323,7 @@ function bildSchliessen() {
         <p v-if="!f.eintraege.length" class="py-3 pl-[1.875rem] sm:pl-[2.125rem] pr-2 sm:pr-3 text-xs text-leise">{{ f.eigen ? t('app.projekte.leer') : t('app.projekte.nochNichts') }}</p>
 
         <!-- Alben: Vorschaubilder im Raster -->
-        <div v-else-if="f.art === 'album'" class="py-2 pl-[1.875rem] sm:pl-[2.125rem] pr-2 sm:pr-3 grid grid-cols-3 sm:grid-cols-4 gap-2">
+        <div v-else-if="g === 'album'" class="py-2 pl-[1.875rem] sm:pl-[2.125rem] pr-2 sm:pr-3 grid grid-cols-3 sm:grid-cols-4 gap-2">
           <button v-for="e in f.eintraege" :key="e.id" type="button" :title="e.pfad ? `${e.pfad}/${e.name}` : e.name"
                   class="aspect-square rounded-lg overflow-hidden bg-auflage flex items-center justify-center cursor-pointer"
                   @click="oeffnen(f, e)">

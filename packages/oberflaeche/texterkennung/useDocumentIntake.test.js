@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Die vier Nachbarn werden ersetzt: Canvas, WASM und HTTP haben in der
 // node-Umgebung nichts verloren. Geprüft wird der Ablauf – wer wann
 // hochgeladen wird, und was beim Abbruch passiert.
-// Die Datenquelle wird übergeben (Webapp-API oder lokale Ablage im Programm).
+// Die Datenquelle wird übergeben (die lokale Ablage der App).
 const uploadFile = vi.fn().mockResolvedValue({ data: {} });
 const quelle = { uploadFile: (...a) => uploadFile(...a) };
 
@@ -55,7 +55,7 @@ describe('verarbeite', () => {
     const { verarbeite } = useDocumentIntake(quelle);
     const ergebnis = await verarbeite([foto('rechnung.jpg')], 7, {});
 
-    expect(ergebnis).toEqual({ abgelegt: 1, ohneText: 0 });
+    expect(ergebnis).toEqual({ abgelegt: 1, ohneText: 0, leer: 0 });
     expect(uploadFile).toHaveBeenCalledTimes(1);
     const [parentId, datei, zone] = uploadFile.mock.calls[0];
     expect(parentId).toBe(7);
@@ -88,8 +88,28 @@ describe('verarbeite', () => {
     const { verarbeite } = useDocumentIntake(quelle);
     const ergebnis = await verarbeite([foto('rechnung.jpg')], null, {});
 
-    expect(ergebnis).toEqual({ abgelegt: 1, ohneText: 1 });
+    expect(ergebnis).toEqual({ abgelegt: 1, ohneText: 1, leer: 0 });
     expect(uploadFile).toHaveBeenCalledTimes(1);
+  });
+
+  // Ein Foto ohne Schrift ist kein Ausfall: Die Erkennung lief, fand nur
+  // nichts. Das darf nicht wie „ging auf diesem Gerät nicht“ klingen.
+  it('unterscheidet ein Foto ohne Text von einer ausgefallenen Erkennung', async () => {
+    recognizeWords.mockResolvedValue({ words: [], text: '' });
+    const { verarbeite } = useDocumentIntake(quelle);
+    const ergebnis = await verarbeite([foto('landschaft.jpg')], null, {});
+
+    expect(ergebnis).toEqual({ abgelegt: 1, ohneText: 0, leer: 1 });
+  });
+
+  it('zählt ein mehrseitiges Dokument mit Text auf einer Seite als durchsuchbar', async () => {
+    recognizeWords
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ words: [{ text: 'Brief', x0: 1, y0: 1, x1: 9, y1: 9 }], text: 'Brief' });
+    const { verarbeite } = useDocumentIntake(quelle);
+    const ergebnis = await verarbeite([foto('a.jpg'), foto('b.jpg')], null, { zusammen: true, name: 'Brief' });
+
+    expect(ergebnis).toEqual({ abgelegt: 1, ohneText: 0, leer: 0 });
   });
 
   it('meldet auch beim mehrseitigen Dokument, wenn kein Text drin ist', async () => {
@@ -97,7 +117,7 @@ describe('verarbeite', () => {
     const { verarbeite } = useDocumentIntake(quelle);
     const ergebnis = await verarbeite([foto('a.jpg'), foto('b.jpg')], null, { zusammen: true, name: 'Brief' });
 
-    expect(ergebnis).toEqual({ abgelegt: 1, ohneText: 1 });
+    expect(ergebnis).toEqual({ abgelegt: 1, ohneText: 1, leer: 0 });
   });
 
   // Die Wortkaesten zaehlen in Pixeln des Arbeitsbildes, das absichtlich

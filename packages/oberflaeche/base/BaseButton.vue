@@ -35,7 +35,7 @@ const GROESSEN = {
   // feste Höhe, damit er neben den anderen Bedienelementen auf einer Linie
   // steht, und auf dem Telefon schmaler, wo die Beschriftung ohnehin
   // ausgeblendet wird. Kam 13 Mal vor, in 5 leicht verschiedenen Fassungen.
-  kopf:   'h-9 px-2.5 sm:px-4 py-2 text-sm gap-1.5',
+  kopf:   'h-8 px-2.5 sm:px-3.5 py-1.5 text-sm gap-1.5',
 };
 
 const classes = computed(() => [

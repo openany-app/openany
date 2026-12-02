@@ -4,10 +4,6 @@ export default {
     subtitle: 'Verwalte dein Konto und deine Einstellungen',
     loadFailed: 'Fehler beim Laden der Einstellungen',
   },
-  speicherStart: {
-    title: 'Start unter Speicher',
-    description: 'Welcher Bereich zuerst aufgeht, wenn du Speicher öffnest.',
-  },
   design: {
     title: 'Aussehen',
     description: 'Wie openany aussieht. Hell und dunkel stellst du im Kopf der Seite oder im Menü um – das gilt für beide Designs.',
@@ -42,6 +38,10 @@ export default {
     encryptOwnMissing: 'Dieses Postfach hat noch keinen eigenen Schlüssel – in den Einstellungen erzeugen oder einlesen.',
     encryptRecipientMissing: 'Für {adresse} ist kein Schlüssel bekannt. Verschlüsselt geht es so nicht.',
     encryptReady: 'Schlüssel des Empfängers bekannt (… {fingerabdruck}).',
+    alsKontakt: 'Als Kontakt anlegen',
+    alsKontaktAngelegt: 'Kontakt angelegt.',
+    encryptNewContact: 'Beim Senden entsteht dafür ein Kontakt mit dieser Adresse.',
+    kontakteAngelegt: 'Kontakt angelegt für {adressen}.',
     channel_email: 'E-Mail',
     recipientEmail: 'E-Mail-Adresse',
     recipientEmailPlaceholder: "name{'@'}beispiel.de",
@@ -62,7 +62,7 @@ export default {
     anhangAufsGeraet: 'Aufs Gerät (Download)',
     anhangAufsGeraetOk: 'Liegt auf dem Gerät: {ort}',
     anhangVerschluesseltTitel: 'Unverschlüsselt ablegen?',
-    anhangVerschluesseltText: 'Dieser Anhang kam verschlüsselt. In Mediathek, Dokumenten und Dateien wird er mit openany.de abgeglichen und liegt dort unverschlüsselt. Nur auf diesem Gerät bleibt er mit „Aufs Gerät“.',
+    anhangVerschluesseltText: 'Dieser Anhang kam verschlüsselt. In Medien, Dokumenten und Dateien wird er mit openany.de abgeglichen und liegt dort unverschlüsselt. Nur auf diesem Gerät bleibt er mit „Aufs Gerät“.',
     anhangTrotzdem: 'Trotzdem speichern',
     anhangNichtGeladen: 'nicht geladen',
     channel: 'Weg',
@@ -107,7 +107,6 @@ export default {
     send: 'Senden',
     history: 'Verlauf',
     nurHinweise: 'Direktnachrichten gibt es nur in der openany-App: Ende-zu-Ende verschlüsselt, lesen können sie nur deine Geräte. Hier stehen Hinweise – aus deinen Hubs, vom Kontaktformular und zu deinen Geräten.',
-    noMessages: 'Noch keine Nachrichten vorhanden.',
     sent: 'Gesendet',
     received: 'Empfangen',
     toLabel: 'An: {name}',
@@ -135,12 +134,6 @@ export default {
     channelHintOpenany: 'Intern an ein openany-Konto. Die Nachricht liegt auf dem Server.',
     channelHintMatrixGeraet: 'Ende-zu-Ende von diesem Gerät aus. openany.de liest nicht mit.',
     deleteFailed: 'Fehler beim Löschen der Nachricht.',
-  },
-  modules: {
-    title: 'Module auf der Startseite',
-    description: 'Alle Module bleiben immer erreichbar. Hier wählst du nur aus, welche auf der Startseite als Kachel erscheinen. Ohne Auswahl zeigt die Startseite die Willkommens-Übersicht.',
-    noneSelected: 'Keine Module ausgewählt – die Startseite zeigt jetzt die Willkommens-Übersicht.',
-    saveFailed: 'Fehler beim Speichern der Module',
   },
   // Das Matrix-Konto: der zweite Weg, auf dem eine Nachricht hinausgehen kann.
   matrix: {

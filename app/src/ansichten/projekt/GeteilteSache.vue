@@ -34,7 +34,8 @@ const bild = ref(null); // { name, url, uuid, mime }
 const pdf = ref(null); // { name, uuid }
 const arbeitet = ref(null);
 
-const istAlbum = computed(() => props.sache.art === 'album');
+// Ein Album ist ein Ordner der Zone `galerie` (docs/plan-medien-als-dateien.md).
+const istAlbum = computed(() => props.sache.zone === 'galerie');
 const mime = (d) => d.mime || mimeAus(d.name);
 const groesse = (n) => (n == null ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 

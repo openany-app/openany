@@ -1,12 +1,12 @@
 export default {
   modules: {
-    calendar: { label: 'Calendario', description: 'Citas, eventos periódicos, importación y exportación ICS.' },
-    notes: { label: 'Notas', description: 'Notas en carpetas con editor Markdown y descarga en PDF.' },
-    albums: { label: 'Mediateca', description: 'Álbumes con fotos, vídeos y audio – parte del área Disco.' },
-    files: { label: 'Disco', description: 'Gestionar archivos y carpetas – incluida la mediateca.' },
-    messages: { label: 'Mensajes', description: 'Avisos de hubs y sobre tus dispositivos; mensajes directos en la app. Con contador de no leídos.' },
-    contacts: { label: 'Agenda', description: 'Quién y cómo contactarle – identificadores de Matrix y Meshtastic.' },
-    projects: { label: 'Hubs', description: 'Espacios de trabajo compartidos con chat y comparticiones.' },
+    calendar: { label: 'Calendario' },
+    notes: { label: 'Notas' },
+    albums: { label: 'Medios' },
+    files: { label: 'Disco' },
+    messages: { label: 'Mensajes' },
+    contacts: { label: 'Agenda' },
+    projects: { label: 'Hubs' },
   },
   header: {
     greeting: 'Hola, {name}',

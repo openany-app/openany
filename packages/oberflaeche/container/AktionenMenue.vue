@@ -21,9 +21,8 @@ const props = defineProps({
   // bei „Aktionen".
   label: { type: String, default: '' },
   // Ein Knopf, der etwas anlegt („Hinzufügen ▾“): sein Symbol statt der
-  // Punkte, und in der Themenfarbe.
+  // Punkte.
   icon: { type: [Object, Function], default: null },
-  hervorgehoben: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -58,7 +57,7 @@ function waehlen(a) {
          nur, wo die Beschriftung fehlt (schmale Bildschirme). -->
     <BaseButton
       groesse="kopf"
-      :variant="offen || hervorgehoben ? 'primary' : 'secondary'"
+      :variant="offen ? 'primary' : 'secondary'"
       :title="beschriftung"
       :aria-expanded="offen"
       aria-haspopup="menu"

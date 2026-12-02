@@ -8,8 +8,6 @@
 // dunkel.
 import { useI18n } from 'vue-i18n';
 import { Palette, Check } from 'lucide-vue-next';
-// Aus dem Paket: Wo die Wahl zusätzlich gespeichert wird (Webapp: im Konto),
-// hängt die Anwendung selbst an (designSpeichernMit).
 import { useDesign } from '@oberflaeche/composables/useDesign';
 import { useToast } from '@oberflaeche/composables/useToast';
 import HilfeLink from '@oberflaeche/base/HilfeLink.vue';

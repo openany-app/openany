@@ -207,7 +207,7 @@ pub(crate) async fn vorbereiten(
             // Original nur in der Quelle.
             if ohne_kopie {
                 speicher
-                    .auf_server_setzen(&openany_client::Art::Album, &uuid, true, Protokoll::Merken)
+                    .auf_server_setzen(&openany_client::Art::Datei, &uuid, true, Protokoll::Merken)
                     .map_err(fehler)?;
             }
             album_von.insert(&e.album, uuid);

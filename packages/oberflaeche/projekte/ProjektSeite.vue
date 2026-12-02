@@ -3,8 +3,7 @@
 // Bearbeiten/Löschen. Die Tab-Inhalte sind eigene Komponenten daneben –
 // diese Seite hält nur das Projekt selbst.
 //
-// IM PAKET: Webapp UND App zeigen dieselbe Seite. Was nur einer von beiden
-// hat, kommt von außen:
+// Was nur der Rahmen weiß, kommt von außen:
 //   - Router und eigene Kennung: Die Seite meldet `zurueck`, und wer sie
 //     einbindet, sagt mit `meinIdLaden`, wer hier schaut.
 //   - api: aus ./umgebung.
@@ -23,18 +22,16 @@ import {
 } from 'lucide-vue-next';
 import { useToast } from '@oberflaeche/composables/useToast';
 import ModulePage from '@oberflaeche/base/ModulePage.vue';
+import KopfLeiste from '@oberflaeche/base/KopfLeiste.vue';
 
 const toast = useToast();
 const { t } = useI18n();
 const props = defineProps({
   projectId: { type: [Number, String], required: true },
-  // Wer hier schaut. Die Webapp holt die Id aus dem geteilten
-  // Session-Singleton (der Header lädt sie beim Start) – das spart den
-  // zweiten /user/settings-Aufruf. Die App kennt keine Konto-Id: null.
+  // Wer hier schaut; die App kennt keine Konto-Id: null.
   meinIdLaden: { type: Function, default: async () => null },
   // Was dieser Rahmen hier nicht anbietet (local-first):
-  // Reiter (`chat`, `members`) und Knöpfe (`umbenennen`, `loeschen`). Die
-  // Webapp nennt nichts.
+  // Reiter (`chat`, `members`) und Knöpfe (`umbenennen`, `loeschen`).
   ohne: { type: Array, default: () => [] },
 });
 const emit = defineEmits(['zurueck']);
@@ -216,15 +213,11 @@ onUnmounted(() => {
     </div>
 
     <template v-else-if="project">
-      <!-- Projekt-Kopf: Titelzeile + Reiter. Mobil eine randlose, klebende
-           Leiste im Stil der Modul-Header (Zeilen durch Linien getrennt);
-           ab md EINE Karte (Titel + Reiter, nur durch eine Linie getrennt).
-           Kein Icon, keine Beschreibung mehr. -->
-      <div
-        class="sticky top-[var(--rand-oben)] z-20 md:static sm:-mt-4 md:mx-0 md:mt-0 bg-flaeche border-b border-linie md:border md:rounded-xl md:shadow-sm md:overflow-hidden transition-colors"
-      >
+      <!-- Hub-Kopf in der festen Leiste unter dem Menü: Titelzeile, darunter
+           die Reiter. Kein Icon, keine Beschreibung. -->
+      <KopfLeiste>
         <!-- Titelzeile -->
-        <div class="flex items-center justify-between gap-2 sm:gap-4 min-w-0 px-3 sm:px-6 py-1.5 sm:py-2.5 bg-slate-50 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800/70">
+        <div class="flex items-center justify-between gap-2 sm:gap-4 min-w-0 pt-2">
           <div class="flex items-center gap-2 sm:gap-3 min-w-0">
             <button @click="emit('zurueck')" :title="t('common.back')" class="p-1.5 text-leise hover:bg-auflage rounded-xl transition-colors shrink-0">
               <ArrowLeft class="w-5 h-5" />
@@ -249,7 +242,7 @@ onUnmounted(() => {
         </div>
 
         <!-- Reiter (Projekt-Menü) -->
-        <div class="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-2">
+        <div class="flex items-center gap-1 sm:gap-2 py-2">
           <button v-for="tab in [
               { id: 'contents', label: t('projects.detail.tabs.contents'), icon: Share2 },
               { id: 'board', label: t('projects.detail.tabs.board'), icon: Presentation },
@@ -276,7 +269,7 @@ onUnmounted(() => {
                 : 'bg-slate-200 dark:bg-slate-700 text-fliess'">{{ tabBadge(tab.id) }}</span>
           </button>
         </div>
-      </div>
+      </KopfLeiste>
 
       <slot name="hinweis" :project="project" :is-owner="isOwner" />
 

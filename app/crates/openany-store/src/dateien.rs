@@ -6,8 +6,10 @@
 //! Ordner, Groessen), von dem, was ein Geraet mit wenig Platz nur bei Bedarf
 //! holt (siehe Plan, Phase 3).
 //!
-//! **Zwei Zonen wie in der Webapp:** `files` (Ordner) und `documents`
-//! (Akten). Verschoben wird nur innerhalb einer Zone.
+//! **Drei Zonen wie die Reiter:** `files` (Ordner), `galerie` (Alben mit
+//! Bildern, Videos und Ton) und `documents` (Akten). Verschoben wird nur
+//! innerhalb einer Zone. Medien tragen dazu Vorschau-Abdruck und EXIF
+//! (Umbau „Medien als Dateien“, Stand 38).
 //!
 //! **Papierkorb mit Teilbaum.** Ein Ordner geht mit allem darin in den
 //! Papierkorb, und alles kommt zusammen zurueck -- erkannt an demselben
@@ -21,7 +23,7 @@ use rusqlite::{params, OptionalExtension, Row};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Datei {
     pub uuid: String,
-    /// `files` oder `documents`.
+    /// `files`, `galerie` oder `documents`.
     pub zone: String,
     pub ist_ordner: bool,
     /// uuid des Ordners; `None` = oberste Ebene der Zone.
@@ -31,6 +33,12 @@ pub struct Datei {
     pub mime: String,
     /// sha256 des Inhalts; bei Ordnern `None`.
     pub abdruck: Option<String>,
+    /// Abdruck des Vorschaubilds (JPEG, lange Seite 480 px) -- nur bei
+    /// Bildern und Videos. Es entsteht auf jedem Gerät selbst.
+    pub vorschau: Option<String>,
+    /// EXIF als JSON-Text (`{date, gps: {lat, lng}, dauer}`), leer wenn nichts
+    /// gelesen wurde -- nur bei Medien.
+    pub exif: String,
     pub papierkorb_at: Option<String>,
     pub geaendert_at: String,
 }
@@ -57,8 +65,8 @@ impl Datei {
     }
 }
 
-const SPALTEN: &str =
-    "uuid, zone, ist_ordner, eltern, name, groesse, mime, abdruck, papierkorb_at, geaendert_at";
+const SPALTEN: &str = "uuid, zone, ist_ordner, eltern, name, groesse, mime, abdruck, \
+     papierkorb_at, geaendert_at, vorschau, exif";
 
 fn datei_aus(z: &Row<'_>) -> rusqlite::Result<Datei> {
     Ok(Datei {
@@ -72,6 +80,8 @@ fn datei_aus(z: &Row<'_>) -> rusqlite::Result<Datei> {
         abdruck: z.get(7)?,
         papierkorb_at: z.get(8)?,
         geaendert_at: z.get(9)?,
+        vorschau: z.get(10)?,
+        exif: z.get(11)?,
     })
 }
 
@@ -93,13 +103,15 @@ impl Speicher {
         };
         self.db().execute(
             &format!(
-                "INSERT INTO dateien ({SPALTEN}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                "INSERT INTO dateien ({SPALTEN})
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
                  ON CONFLICT (uuid) DO UPDATE SET
                     zone = excluded.zone, ist_ordner = excluded.ist_ordner,
                     eltern = excluded.eltern, name = excluded.name,
                     groesse = excluded.groesse, mime = excluded.mime,
                     abdruck = excluded.abdruck, papierkorb_at = excluded.papierkorb_at,
-                    geaendert_at = excluded.geaendert_at"
+                    geaendert_at = excluded.geaendert_at,
+                    vorschau = excluded.vorschau, exif = excluded.exif"
             ),
             params![
                 d.uuid,
@@ -112,6 +124,8 @@ impl Speicher {
                 d.abdruck,
                 d.papierkorb_at,
                 geaendert,
+                d.vorschau,
+                d.exif,
             ],
         )?;
 
@@ -171,19 +185,13 @@ impl Speicher {
     }
 
     /// Das zuletzt Geaenderte im ganzen Speicher -- fuer die Kachel auf der
-    /// Startseite: Dokumente, Dateien und Mediathek (Zone `galerie`), ohne
-    /// Ordner und ohne die eigenen Titelbilder der Alben. `julianday`, weil die
-    /// Zeitstempel nicht alle dieselbe Schreibweise haben.
+    /// Startseite: Dateien, Medien und Dokumente, ohne Ordner. `julianday`,
+    /// weil die Zeitstempel nicht alle dieselbe Schreibweise haben.
     pub fn zuletzt_geaendert(&self, wie_viele: usize) -> Ergebnis<Vec<ZuletztGeaendert>> {
         let db = self.db();
         let mut abfrage = db.prepare(
-            "SELECT uuid, name, zone, groesse FROM (
-                 SELECT uuid, name, zone, groesse, geaendert_at FROM dateien
-                 WHERE ist_ordner = 0 AND papierkorb_at IS NULL
-                 UNION ALL
-                 SELECT uuid, name, 'galerie', groesse, geaendert_at FROM medien
-                 WHERE papierkorb_at IS NULL AND exif NOT LIKE '%\"titelbild\":true%'
-             )
+            "SELECT uuid, name, zone, groesse FROM dateien
+             WHERE ist_ordner = 0 AND papierkorb_at IS NULL
              ORDER BY julianday(geaendert_at) DESC LIMIT ?1",
         )?;
         let liste = abfrage
@@ -468,8 +476,7 @@ impl Speicher {
         Ok(self.db().query_row(
             // Auch Nachrichten nennen Inhalte: einen selbst gesendeten Anhang
             // (Stand 13). Ohne diese Zeile räumte das Aufräumen ihn weg.
-            "SELECT EXISTS (SELECT 1 FROM dateien WHERE abdruck = ?1)
-                 OR EXISTS (SELECT 1 FROM medien WHERE abdruck = ?1 OR vorschau = ?1)
+            "SELECT EXISTS (SELECT 1 FROM dateien WHERE abdruck = ?1 OR vorschau = ?1)
                  OR EXISTS (SELECT 1 FROM nachrichten WHERE json_extract(anhang, '$.abdruck') = ?1)
                  OR EXISTS (SELECT 1 FROM mails, json_each(mails.anhaenge) a
                             WHERE json_extract(a.value, '$.abdruck') = ?1)",
@@ -492,8 +499,8 @@ impl Speicher {
     /// Antwort: Die Bytes sind dieselben. Genommen wird die erste, die nicht
     /// im Papierkorb liegt -- Geloeschtes gibt der Server nicht mehr her.
     ///
-    /// Das Vorschaubild eines Mediums bleibt aussen vor: Es entsteht auf
-    /// jeder Seite selbst und reist nie ueber diesen Weg.
+    /// Das Vorschaubild bleibt aussen vor: Es entsteht auf jeder Seite selbst
+    /// und reist nie ueber diesen Weg.
     pub fn sache_zu_abdruck(&self, abdruck: &str) -> Ergebnis<Option<(Art, String)>> {
         let db = self.db();
 
@@ -507,21 +514,7 @@ impl Speicher {
             )
             .optional()?;
 
-        if let Some(uuid) = datei {
-            return Ok(Some((Art::Datei, uuid)));
-        }
-
-        let bild: Option<String> = db
-            .query_row(
-                "SELECT uuid FROM medien
-                  WHERE abdruck = ?1 AND papierkorb_at IS NULL
-                  LIMIT 1",
-                params![abdruck],
-                |z| z.get(0),
-            )
-            .optional()?;
-
-        Ok(bild.map(|uuid| (Art::Medium, uuid)))
+        Ok(datei.map(|uuid| (Art::Datei, uuid)))
     }
 
     /// Alle Abdruecke, die eine Zeile nennt.
@@ -529,17 +522,15 @@ impl Speicher {
         let db = self.db();
         let mut abfrage = db.prepare(
             "SELECT abdruck FROM dateien WHERE abdruck IS NOT NULL
-                 UNION SELECT abdruck FROM medien WHERE abdruck IS NOT NULL
-                 UNION SELECT vorschau FROM medien WHERE vorschau IS NOT NULL
+                 UNION SELECT vorschau FROM dateien WHERE vorschau IS NOT NULL
                  UNION SELECT json_extract(anhang, '$.abdruck') FROM nachrichten
                        WHERE json_extract(anhang, '$.abdruck') IS NOT NULL
                  UNION SELECT json_extract(a.value, '$.abdruck') FROM mails, json_each(mails.anhaenge) a
                        WHERE json_extract(a.value, '$.abdruck') IS NOT NULL
                  UNION SELECT json_extract(felder, '$.abdruck') FROM projektsachen
-                       WHERE art IN ('geteilte_datei', 'geteiltes_bild')
-                         AND json_extract(felder, '$.abdruck') IS NOT NULL
+                       WHERE art = 'geteilte_datei' AND json_extract(felder, '$.abdruck') IS NOT NULL
                  UNION SELECT json_extract(felder, '$.vorschau') FROM projektsachen
-                       WHERE art = 'geteiltes_bild' AND json_extract(felder, '$.vorschau') IS NOT NULL"
+                       WHERE art = 'geteilte_datei' AND json_extract(felder, '$.vorschau') IS NOT NULL"
         )?;
         let menge = abfrage
             .query_map([], |z| z.get::<_, String>(0))?
@@ -589,45 +580,55 @@ mod tests {
     }
 
     #[test]
-    fn zuletzt_geaendert_mischt_dateien_und_mediathek() {
+    fn zuletzt_geaendert_mischt_dateien_und_medien() {
         let speicher = Speicher::im_arbeitsspeicher().unwrap();
-        speicher
-            .datei_schreiben(
-                &Datei {
-                    uuid: "akte".into(),
-                    zone: "documents".into(),
-                    name: "akte.pdf".into(),
-                    geaendert_at: "2026-01-01T00:00:00Z".into(),
-                    ..Default::default()
-                },
-                Protokoll::Still,
-            )
-            .unwrap();
-        let bild = |uuid: &str, wann: &str, exif: &str| crate::Bild {
-            uuid: uuid.into(),
-            name: uuid.into(),
-            geaendert_at: wann.into(),
-            exif: exif.into(),
-            ..Default::default()
+        let schreiben = |uuid: &str, zone: &str, wann: &str, ordner: bool| {
+            speicher
+                .datei_schreiben(
+                    &Datei {
+                        uuid: uuid.into(),
+                        zone: zone.into(),
+                        ist_ordner: ordner,
+                        name: uuid.into(),
+                        geaendert_at: wann.into(),
+                        ..Default::default()
+                    },
+                    Protokoll::Still,
+                )
+                .unwrap();
         };
-        speicher
-            .bild_schreiben(
-                &bild("ton", "2026-02-01T00:00:00+00:00", ""),
-                Protokoll::Still,
-            )
-            .unwrap();
-        speicher
-            .bild_schreiben(
-                &bild("titel", "2026-03-01T00:00:00Z", r#"{"titelbild":true}"#),
-                Protokoll::Still,
-            )
-            .unwrap();
+        schreiben("akte.pdf", "documents", "2026-01-01T00:00:00Z", false);
+        schreiben("ton.m4a", "galerie", "2026-02-01T00:00:00+00:00", false);
+        // Ein Album zählt nicht: Ordner stehen nicht auf der Kachel.
+        schreiben("Urlaub", "galerie", "2026-03-01T00:00:00Z", true);
         let liste = speicher.zuletzt_geaendert(3).unwrap();
         let namen: Vec<_> = liste
             .iter()
             .map(|e| (e.name.as_str(), e.zone.as_str()))
             .collect();
-        assert_eq!(namen, [("ton", "galerie"), ("akte.pdf", "documents")]);
+        assert_eq!(namen, [("ton.m4a", "galerie"), ("akte.pdf", "documents")]);
+    }
+
+    #[test]
+    fn vorschau_und_exif_reisen_mit_der_datei() {
+        let speicher = Speicher::im_arbeitsspeicher().unwrap();
+        let bild = Datei {
+            uuid: "b1".into(),
+            zone: "galerie".into(),
+            name: "garten.jpg".into(),
+            mime: "image/jpeg".into(),
+            abdruck: Some("original".into()),
+            vorschau: Some("klein".into()),
+            exif: r#"{"date":"2026-05-01"}"#.into(),
+            ..Default::default()
+        };
+        speicher.datei_schreiben(&bild, Protokoll::Still).unwrap();
+        let da = speicher.datei("b1").unwrap().unwrap();
+        assert_eq!(da.vorschau.as_deref(), Some("klein"));
+        assert_eq!(da.exif, r#"{"date":"2026-05-01"}"#);
+        // Auch die Vorschau ist ein benutzter Inhalt.
+        assert!(speicher.abdruck_benutzt("klein").unwrap());
+        assert!(speicher.benutzte_abdruecke().unwrap().contains("klein"));
     }
 
     #[test]

@@ -1,6 +1,5 @@
 /*
- * Die Texterkennung in der Dateifläche -- für Webapp UND Programm, im Paket
- * wie die Dateifläche selbst.
+ * Die Texterkennung in der Dateifläche, im Paket wie die Dateifläche selbst.
  *
  * Zwei Wege, beide nur in Akten (zone `documents`):
  *
@@ -56,10 +55,11 @@ export function useTexterkennungImSpeicher(quelle, zone) {
     wartendeBilder.value = [];
     const kontext = kontextJetzt;
     try {
-      const { abgelegt, ohneText } = await intake.verarbeite(bilder, kontext.ordnerId, { zusammen, name });
+      const { abgelegt, ohneText, leer } = await intake.verarbeite(bilder, kontext.ordnerId, { zusammen, name });
       if (!abgelegt) return; // abgebrochen
       kontext.neuLaden();
       if (ohneText) toast.error(L('convertDoneNoText'));
+      else if (leer) toast.success(L('convertDoneEmpty'));
       else toast.success(L('convertDone'));
     } catch (err) {
       console.error('Foto-Umwandlung fehlgeschlagen:', err);

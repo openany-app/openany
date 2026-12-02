@@ -11,6 +11,7 @@ import Anwesende from '@oberflaeche/editor/Anwesende.vue';
 import ActionButtons from '@oberflaeche/container/ActionButtons.vue';
 import AktionenMenue from '@oberflaeche/container/AktionenMenue.vue';
 import ZeilenAktionen from '../container/ZeilenAktionen.vue';
+import Willkommen from '@oberflaeche/base/Willkommen.vue';
 import ContainerBreadcrumbs from '@oberflaeche/container/ContainerBreadcrumbs.vue';
 import ExplorerTable from '@oberflaeche/container/ExplorerTable.vue';
 import MoveTargetModal from '@oberflaeche/container/MoveTargetModal.vue';
@@ -60,10 +61,9 @@ const props = defineProps({
   // Notiz, die beim Aufbau gleich geöffnet werden soll (Klick auf einen
   // [[Verweis]] im Projekt-Chat). Wie initialFolderId nur beim Aufbau wirksam.
   initialNoteId: { type: [Number, String], default: null },
-  // WAS NUR MIT SERVER GEHT, REICHT DIE ANWENDUNG HEREIN: { teilen, einfuegen, ki, graph } – je eine Komponente
-  // oder nichts. Die Webapp gibt alle vier (notizErweiterungen.js), das
-  // Programm keine. Fehlt eine, fehlt auch ihr Knopf: kein Knopf, der ins
-  // Leere führt.
+  // ZUSÄTZE, DIE DIE ANWENDUNG HEREINREICHT: { teilen, einfuegen, ki, graph } – je
+  // eine Komponente oder nichts. Fehlt eine, fehlt auch ihr Knopf: kein
+  // Knopf, der ins Leere führt.
   erweiterungen: { type: Object, default: () => ({}) },
 });
 // Lokal als `api` gebunden, damit alle bestehenden Aufrufstellen
@@ -651,7 +651,7 @@ const folderActions = (item) => {
     : [];
   if (owns) {
     // Die Druckfassung hebt ihre Angaben an der Mappe auf -- deshalb nur
-    // an eigenen Mappen, und nur wo die Quelle setzen kann (Webapp).
+    // an eigenen Mappen, und nur wo die Quelle setzen kann.
     if (api.druckfassungAlsPdf) {
       actions.push({ key: 'druckfassung', icon: FileText, title: t('notes.druckfassung.aktion'), onClick: () => { druckfassungMappe.value = item; } });
     }
@@ -725,7 +725,7 @@ onMounted(async () => {
     <!-- Titel + Aktionen: Mobil ohne Icon-Kachel/Titel, die Buttons
          rücken in die Titelzeile. Der Papierkorb wohnt zentral unter
          /papierkorb (Profil-/Burgermenü). -->
-    <ModuleHeader :icon="FileText" :sticky="!embedded">
+    <ModuleHeader :icon="FileText" :fest="!embedded">
       <div class="flex items-center gap-2 sm:gap-3">
         <!-- Alle Kopf-Knöpfe aus BaseButton: gleiche Schrift, gleiche Höhe.
              Ausgewählt (Suche/Graph offen) in der Themenfarbe. -->
@@ -773,236 +773,238 @@ onMounted(async () => {
       </div>
     </ModuleHeader>
 
-    <!-- Breadcrumbs: bleiben auch bei geöffneter Notiz stehen – der
-         Notiztitel hängt dann als letztes Glied am Pfad, ein Klick auf
-         eine Mappe schließt den Editor und wechselt dorthin. -->
-    <!-- Suche: Titel und Inhalt aller Notizen; die Treffer zeigt die Liste darunter. -->
-    <div v-if="sucheOffen && !showGraph && !openNote" class="karte p-3 sm:p-4 space-y-2">
-      <div class="relative">
-        <Search class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-leise pointer-events-none" />
-        <input
-          ref="suchFeld"
-          v-model="searchQuery"
-          type="text"
-          inputmode="search"
-          enterkeyhint="search"
-          autocomplete="off"
-          :placeholder="t('notes.searchPlaceholder')"
-          :aria-label="t('notes.suche')"
-          class="w-full pl-9 pr-10 py-2.5 bg-vertieft border border-linie rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-marke text-schrift"
-          @keydown.esc="sucheSchliessen"
-        />
-        <button type="button" :title="t('common.close')" :aria-label="t('common.close')" class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-leise hover:bg-auflage rounded-lg cursor-pointer" @click="sucheSchliessen">
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-      <!-- Nur, wenn die Suche in einer Mappe geöffnet wurde. -->
-      <label v-if="currentFolderId" class="flex items-center gap-1.5 px-1 text-xs font-bold text-leise cursor-pointer select-none">
-        <input v-model="searchInFolder" type="checkbox" class="w-3.5 h-3.5 rounded border-linie text-marke focus:ring-marke" />
-        {{ t('notes.searchInFolder') }}
-      </label>
-    </div>
-
-    <ContainerBreadcrumbs
-      v-else-if="!showGraph"
-      :crumbs="displayBreadcrumbs"
-      :tail="openNote ? (openNote.title || t('notes.untitled')) : null"
-      :schliessbar="!!openNote"
-      :attached="true"
-      @schliessen="closeNoteEditor"
-      @navigate="navigateTo"
-    >
-      <template #right>
-        <AktionenMenue v-if="kopfAktionen.length" :actions="kopfAktionen" :label="t('notes.newFolder')" class="ml-3 shrink-0" />
-      </template>
-    </ContainerBreadcrumbs>
-
-    <!-- Graph-Ansicht der Wikilinks (ersetzt den Explorer) -->
+    <!-- Graph-Ansicht der Wikilinks (ersetzt Pfad und Explorer) -->
     <component :is="erweiterungen.graph" v-if="showGraph && erweiterungen.graph" :load-graph="api.getGraph" @open="openFromGraph" @tag="filterByTagFromGraph" />
 
-
-    <!-- Editor-Ansicht (ersetzt den Explorer, solange eine Notiz offen ist) -->
-    <div v-else-if="openNote" ref="editorKasten" class="karte rounded-t-none -mt-1 sm:-mt-6 shadow-sm flex flex-col overflow-hidden h-[calc(100vh-10rem)] min-h-[24rem]"
-      :style="editorHoehe ? { height: editorHoehe + 'px', minHeight: 0 } : null">
-      <div class="h-14 border-b border-linie px-4 sm:px-6 flex items-center justify-between bg-slate-50/50 dark:bg-slate-950/50 gap-3 shrink-0">
-        <input v-model="openNote.title" type="text" :readonly="noteReadOnly" :placeholder="t('notes.noteInput')"
-          class="bg-transparent border-none text-lg font-bold text-schrift placeholder:text-slate-400 focus:outline-none focus:ring-0 w-full" />
-        <!-- Gespeichert? AUF DEM TELEFON HIER, am Schreibtisch in der Leiste des
-             Editors. Die Leiste steht unterhalb von `md` nur bei offener
-             Tastatur da; ist sie zu, sähe man sonst nirgends, ob der Text
-             angekommen ist. Nur das Zeichen – der
-             Platz neben dem Titel ist knapp, der Text steht im Tooltip. -->
-        <span class="md:hidden shrink-0 flex items-center" aria-live="polite">
-          <Loader2 v-if="saveStatus === 'saving'" class="w-4 h-4 animate-spin text-marke" :title="t('editor.saving')" />
-          <Check v-else-if="saveStatus === 'saved'" class="w-4 h-4 text-emerald-500" :title="t('editor.saved')" />
-          <button v-else-if="saveStatus === 'error'" type="button" @click="retrySave" :title="saveError || t('editor.saveError')"
-            class="p-1 text-rose-500"><AlertCircle class="w-4 h-4" /></button>
-        </span>
-        <div class="flex items-center gap-2 shrink-0">
-            <button @click="editorRef?.undo()" :title="t('notes.undo')"
-              class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors"><Undo class="w-4 h-4" /></button>
-            <button @click="editorRef?.redo()" :title="t('notes.redo')"
-              class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors"><Redo class="w-4 h-4" /></button>
-            <button @click="exportNoteMd(openNote)" :title="t('notes.downloadMd')"
-              class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors"><IconMd class="w-4 h-4" /></button>
-            <button v-if="api.exportNotePdf" @click="pdfKnopf(openNote)" :disabled="exportingPdfId === openNote.id" :title="t('notes.downloadPdf')"
-              class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors disabled:opacity-50">
-              <Loader2 v-if="exportingPdfId === openNote.id" class="w-4 h-4 animate-spin" />
-              <IconPdf v-else class="w-4 h-4" />
-            </button>
-        </div>
-      </div>
-
-      <!-- Von außen geändert (Zettlr, Sync-Client): Der Server hat das
-           Überschreiben verweigert. Erst neu laden, dann weiterschreiben. -->
-      <div v-if="externalChange" class="mx-4 mb-3 p-3 rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/20 flex items-start gap-3">
-        <AlertTriangle class="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
-        <div class="min-w-0 flex-1">
-          <p class="text-sm font-bold text-amber-800 dark:text-amber-300">{{ t('notes.externalChangeTitle') }}</p>
-          <p class="text-xs text-amber-700 dark:text-amber-400 mt-0.5">{{ saveError || t('notes.externalChangeHint') }}</p>
-        </div>
-        <button @click="reloadAfterExternalChange"
-          class="shrink-0 px-3 py-1.5 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-colors">
-          {{ t('notes.reloadNote') }}
-        </button>
-      </div>
-
-      <!-- Wer mitschreibt (nur in einer Sitzung, nur wenn andere da sind). -->
-      <Anwesende v-if="sitzung" class="mx-4 mb-2"
-        :teilnehmer="sitzung.anwesende.value" :ich="sitzung.kennung" :aus="sitzung.aus.value" />
-
-      <!-- WYSIWYG-Markdown-Editor (Quelle = Markdown) -->
-      <MarkdownEditor
-        ref="editorRef"
-        :key="openNote.id + (sitzung ? ':gemeinsam' : '')"
-        :sitzung="sitzung?.editor ?? null"
-        v-model="openNote.content"
-        :read-only="noteReadOnly"
-        :save-status="saveStatus"
-        :save-error="saveError"
-        :wikilinks="true"
-        :wikilink-suggestions="noteTitles"
-        :tag-suggestions="allTags"
-        :asset-resolver="assetResolver"
-        :citations="noteCitations"
-        @wikilink="onWikilink"
-        :einfuegbar="Boolean(erweiterungen.einfuegen)"
-        @insert="insertDialogOpen = true"
-        @paste-image="onPasteImage"
-        @asset-open="onAssetOpen"
-        @retry="retrySave"
-        class="flex-1 min-h-0"
-      />
-
-      <!-- KI des Projekts: nur, wenn die Datenquelle eine anbietet. -->
-
-      <!-- Beziehungen UNTER der Notiz: „Verlinkt von" (wer verlinkt per
-           [[Wikilink]] hierher?) und die #Tags der Notiz. Beide eingeklappt,
-           damit die Chip-Listen wenig Platz brauchen. -->
-      <div v-if="(backlinks.length || noteTags.length) && !tastaturOffen" class="px-4 sm:px-6 py-2 border-t border-linie flex items-start gap-x-5 gap-y-2 flex-wrap shrink-0">
-        <div v-if="backlinks.length" class="flex items-center gap-2 flex-wrap">
-          <button @click="backlinksOpen = !backlinksOpen"
-            class="flex items-center gap-1 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer">
-            <ChevronRight class="w-3.5 h-3.5 transition-transform" :class="backlinksOpen ? 'rotate-90' : ''" />
-            <Link2 class="w-3.5 h-3.5" /> {{ t('notes.backlinksLabel') }}
-            <span class="text-slate-400 dark:text-slate-500 normal-case">({{ backlinks.length }})</span>
-          </button>
-          <template v-if="backlinksOpen">
-            <button v-for="link in backlinks" :key="link.id" @click="openBacklink(link)"
-              class="px-2.5 py-1 text-xs font-bold text-fliess bg-auflage hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors">
-              {{ link.title || t('notes.untitled') }}
-            </button>
-          </template>
-        </div>
-        <div v-if="noteTags.length" class="flex items-center gap-2 flex-wrap">
-          <button @click="tagsOpen = !tagsOpen"
-            class="flex items-center gap-1 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer">
-            <ChevronRight class="w-3.5 h-3.5 transition-transform" :class="tagsOpen ? 'rotate-90' : ''" />
-            <Tag class="w-3.5 h-3.5" /> {{ t('notes.noteTagsLabel') }}
-            <span class="text-slate-400 dark:text-slate-500 normal-case">({{ noteTags.length }})</span>
-          </button>
-          <template v-if="tagsOpen">
-            <button v-for="tg in noteTags" :key="tg" @click="filterByTagFromNote(tg)"
-              class="px-2.5 py-1 text-xs font-bold text-fliess bg-auflage hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors">
-              #{{ tg }}
-            </button>
-          </template>
-        </div>
-      </div>
-
-      <!-- Stand: Erstell- und Änderungsdatum unter der Notiz. Beim Schreiben
-           mit offener Tastatur weg, wie die Beziehungen darüber: Dann zählt
-           jede Zeile für den Text. -->
-      <div v-if="!tastaturOffen" class="px-4 sm:px-6 py-2 border-t border-linie flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-slate-400 dark:text-slate-500 shrink-0">
-        <span>{{ t('notes.createdAt') }}: {{ formatDateTimeShort(openNote.created_at) }}</span>
-        <span>{{ t('notes.updatedAt') }}: {{ formatDateTimeShort(noteUpdatedAt) }}</span>
-      </div>
-    </div>
-
-    <!-- Explorer (Tabelle wie im Dokumente-Modul, ohne Größen-Spalte) -->
-    <template v-else>
-      <div v-if="isLoading" class="flex justify-center py-20">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-marke"></div>
-      </div>
-      <div v-else-if="errorMsg" class="karte shadow-sm py-16 text-center text-sm font-bold text-rose-500">{{ errorMsg }}</div>
-      <ExplorerTable
-        v-else
-        class="-mt-1 sm:-mt-6"
-        :columns="{ name: t('notes.columnName'), meta: t('notes.columnChanged'), metaMobil: t('notes.columnChanged'), actions: t('notes.columnActions') }"
-        :items="currentItems"
-        :mobile-actions="true"
-        :attached-top="true"
-        @open="openItem"
-      >
-        <template #icon="{ item }">
-          <component
-            :is="item.owner_group ? Users : (item.type === 'folder' ? Folder : FileText)"
-            class="w-6 h-6 shrink-0"
-            :class="item.owner_group ? 'text-slate-400 dark:text-slate-500' : (item.type === 'folder' ? 'text-marke' : 'text-amber-600 dark:text-amber-400')"
+    <!-- EIN Block aus Kopf (Suche oder Pfad) und Inhalt (Editor oder
+         Liste): So hängen beide ohne den Abstand des Seitenrahmens
+         aneinander, statt ihn mit einem negativen Rand zurückzunehmen. -->
+    <div v-else class="randlos-stapel">
+      <!-- Breadcrumbs: bleiben auch bei geöffneter Notiz stehen – der
+           Notiztitel hängt dann als letztes Glied am Pfad, ein Klick auf
+           eine Mappe schließt den Editor und wechselt dorthin. -->
+      <!-- Suche: Titel und Inhalt aller Notizen; die Treffer zeigt die Liste darunter. -->
+      <div v-if="sucheOffen && !showGraph && !openNote" class="karte rounded-b-none p-3 sm:p-4 space-y-2">
+        <div class="relative">
+          <Search class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-leise pointer-events-none" />
+          <input
+            ref="suchFeld"
+            v-model="searchQuery"
+            type="text"
+            inputmode="search"
+            enterkeyhint="search"
+            autocomplete="off"
+            :placeholder="t('notes.searchPlaceholder')"
+            :aria-label="t('notes.suche')"
+            class="w-full pl-9 pr-10 py-2.5 bg-vertieft border border-linie rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-marke text-schrift"
+            @keydown.esc="sucheSchliessen"
           />
-        </template>
+          <button type="button" :title="t('common.close')" :aria-label="t('common.close')" class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-leise hover:bg-auflage rounded-lg cursor-pointer" @click="sucheSchliessen">
+            <X class="w-4 h-4" />
+          </button>
+        </div>
+        <!-- Nur, wenn die Suche in einer Mappe geöffnet wurde. -->
+        <label v-if="currentFolderId" class="flex items-center gap-1.5 px-1 text-xs font-bold text-leise cursor-pointer select-none">
+          <input v-model="searchInFolder" type="checkbox" class="w-3.5 h-3.5 rounded border-linie text-marke focus:ring-marke" />
+          {{ t('notes.searchInFolder') }}
+        </label>
+      </div>
 
-        <template #meta="{ item }">
-          {{ formatDateShort(item.updated_at) }}
+      <ContainerBreadcrumbs
+        v-else-if="!showGraph"
+        :crumbs="displayBreadcrumbs"
+        :tail="openNote ? (openNote.title || t('notes.untitled')) : null"
+        :schliessbar="!!openNote"
+        :attached="true"
+        @schliessen="closeNoteEditor"
+        @navigate="navigateTo"
+      >
+        <template #right>
+          <AktionenMenue v-if="kopfAktionen.length" :actions="kopfAktionen" :label="t('notes.newFolder')" class="ml-3 shrink-0" />
         </template>
+      </ContainerBreadcrumbs>
 
-        <template #actions="{ item }">
-          <span v-if="item.type !== 'folder'" class="hidden sm:contents"><ActionButtons :actions="noteActions(item)" /></span>
-          <!-- Schmal steht hier das Datum, die Aktionen einer Notiz hinter einem Knopf. -->
-          <span v-if="item.type === 'folder'" class="sm:hidden text-xs font-medium text-leise whitespace-nowrap">{{ formatDateTime(item.updated_at) }}</span>
-          <span v-else class="sm:hidden flex items-center gap-1 text-xs font-medium text-leise whitespace-nowrap">
-            {{ formatDateShort(item.updated_at) }}
-            <ZeilenAktionen v-if="noteActions(item).length" :actions="noteActions(item)" :titel="item.name" />
+      <!-- Editor-Ansicht (ersetzt den Explorer, solange eine Notiz offen ist) -->
+      <div v-if="openNote" ref="editorKasten" class="karte rounded-t-none shadow-sm flex flex-col overflow-hidden h-[calc(100vh-10rem)] min-h-[24rem]"
+        :style="editorHoehe ? { height: editorHoehe + 'px', minHeight: 0 } : null">
+        <div class="h-14 border-b border-linie px-4 sm:px-6 flex items-center justify-between bg-slate-50/50 dark:bg-slate-950/50 gap-3 shrink-0">
+          <input v-model="openNote.title" type="text" :readonly="noteReadOnly" :placeholder="t('notes.noteInput')"
+            class="bg-transparent border-none text-lg font-bold text-schrift placeholder:text-slate-400 focus:outline-none focus:ring-0 w-full" />
+          <!-- Gespeichert? AUF DEM TELEFON HIER, am Schreibtisch in der Leiste des
+               Editors. Die Leiste steht unterhalb von `md` nur bei offener
+               Tastatur da; ist sie zu, sähe man sonst nirgends, ob der Text
+               angekommen ist. Nur das Zeichen – der
+               Platz neben dem Titel ist knapp, der Text steht im Tooltip. -->
+          <span class="md:hidden shrink-0 flex items-center" aria-live="polite">
+            <Loader2 v-if="saveStatus === 'saving'" class="w-4 h-4 animate-spin text-marke" :title="t('editor.saving')" />
+            <Check v-else-if="saveStatus === 'saved'" class="w-4 h-4 text-emerald-500" :title="t('editor.saved')" />
+            <button v-else-if="saveStatus === 'error'" type="button" @click="retrySave" :title="saveError || t('editor.saveError')"
+              class="p-1 text-rose-500"><AlertCircle class="w-4 h-4" /></button>
           </span>
-        </template>
-
-        <template #footer>
-          <div v-if="notesNextPage" class="p-4 text-center">
-            <button @click="loadMoreNotes" :disabled="loadingMore" class="px-5 py-2 text-sm font-bold text-marke hover:bg-marke-leise rounded-xl disabled:opacity-50">{{ t('notes.loadMoreNotes') }}</button>
+          <div class="flex items-center gap-2 shrink-0">
+              <button @click="editorRef?.undo()" :title="t('notes.undo')"
+                class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors"><Undo class="w-4 h-4" /></button>
+              <button @click="editorRef?.redo()" :title="t('notes.redo')"
+                class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors"><Redo class="w-4 h-4" /></button>
+              <button @click="exportNoteMd(openNote)" :title="t('notes.downloadMd')"
+                class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors"><IconMd class="w-4 h-4" /></button>
+              <button v-if="api.exportNotePdf" @click="pdfKnopf(openNote)" :disabled="exportingPdfId === openNote.id" :title="t('notes.downloadPdf')"
+                class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors disabled:opacity-50">
+                <Loader2 v-if="exportingPdfId === openNote.id" class="w-4 h-4 animate-spin" />
+                <IconPdf v-else class="w-4 h-4" />
+              </button>
           </div>
-        </template>
+        </div>
 
-        <!-- Leerzustand (Suche ohne Treffer bekommt eigenen Text) -->
-        <template #empty>
-          <div class="w-16 h-16 rounded-full bg-slate-50 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
-            <component :is="searchQuery.trim() ? Search : FileText" class="w-8 h-8" />
+        <!-- Von außen geändert (Zettlr, Sync-Client): Der Server hat das
+             Überschreiben verweigert. Erst neu laden, dann weiterschreiben. -->
+        <div v-if="externalChange" class="mx-4 mb-3 p-3 rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/20 flex items-start gap-3">
+          <AlertTriangle class="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-bold text-amber-800 dark:text-amber-300">{{ t('notes.externalChangeTitle') }}</p>
+            <p class="text-xs text-amber-700 dark:text-amber-400 mt-0.5">{{ saveError || t('notes.externalChangeHint') }}</p>
           </div>
-          <template v-if="searchQuery.trim()">
-            <h4 class="text-lg font-extrabold text-schrift">{{ t('notes.searchEmptyTitle') }}</h4>
-            <p class="text-sm text-leise">{{ t('notes.searchEmptyHint') }}</p>
+          <button @click="reloadAfterExternalChange"
+            class="shrink-0 px-3 py-1.5 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-colors">
+            {{ t('notes.reloadNote') }}
+          </button>
+        </div>
+
+        <!-- Wer mitschreibt (nur in einer Sitzung, nur wenn andere da sind). -->
+        <Anwesende v-if="sitzung" class="mx-4 mb-2"
+          :teilnehmer="sitzung.anwesende.value" :ich="sitzung.kennung" :aus="sitzung.aus.value" />
+
+        <!-- WYSIWYG-Markdown-Editor (Quelle = Markdown) -->
+        <MarkdownEditor
+          ref="editorRef"
+          :key="openNote.id + (sitzung ? ':gemeinsam' : '')"
+          :sitzung="sitzung?.editor ?? null"
+          v-model="openNote.content"
+          :read-only="noteReadOnly"
+          :save-status="saveStatus"
+          :save-error="saveError"
+          :wikilinks="true"
+          :wikilink-suggestions="noteTitles"
+          :tag-suggestions="allTags"
+          :asset-resolver="assetResolver"
+          :citations="noteCitations"
+          @wikilink="onWikilink"
+          :einfuegbar="Boolean(erweiterungen.einfuegen)"
+          @insert="insertDialogOpen = true"
+          @paste-image="onPasteImage"
+          @asset-open="onAssetOpen"
+          @retry="retrySave"
+          class="flex-1 min-h-0"
+        />
+
+        <!-- KI des Projekts: nur, wenn die Datenquelle eine anbietet. -->
+
+        <!-- Beziehungen UNTER der Notiz: „Verlinkt von" (wer verlinkt per
+             [[Wikilink]] hierher?) und die #Tags der Notiz. Beide eingeklappt,
+             damit die Chip-Listen wenig Platz brauchen. -->
+        <div v-if="(backlinks.length || noteTags.length) && !tastaturOffen" class="px-4 sm:px-6 py-2 border-t border-linie flex items-start gap-x-5 gap-y-2 flex-wrap shrink-0">
+          <div v-if="backlinks.length" class="flex items-center gap-2 flex-wrap">
+            <button @click="backlinksOpen = !backlinksOpen"
+              class="flex items-center gap-1 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer">
+              <ChevronRight class="w-3.5 h-3.5 transition-transform" :class="backlinksOpen ? 'rotate-90' : ''" />
+              <Link2 class="w-3.5 h-3.5" /> {{ t('notes.backlinksLabel') }}
+              <span class="text-slate-400 dark:text-slate-500 normal-case">({{ backlinks.length }})</span>
+            </button>
+            <template v-if="backlinksOpen">
+              <button v-for="link in backlinks" :key="link.id" @click="openBacklink(link)"
+                class="px-2.5 py-1 text-xs font-bold text-fliess bg-auflage hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors">
+                {{ link.title || t('notes.untitled') }}
+              </button>
+            </template>
+          </div>
+          <div v-if="noteTags.length" class="flex items-center gap-2 flex-wrap">
+            <button @click="tagsOpen = !tagsOpen"
+              class="flex items-center gap-1 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer">
+              <ChevronRight class="w-3.5 h-3.5 transition-transform" :class="tagsOpen ? 'rotate-90' : ''" />
+              <Tag class="w-3.5 h-3.5" /> {{ t('notes.noteTagsLabel') }}
+              <span class="text-slate-400 dark:text-slate-500 normal-case">({{ noteTags.length }})</span>
+            </button>
+            <template v-if="tagsOpen">
+              <button v-for="tg in noteTags" :key="tg" @click="filterByTagFromNote(tg)"
+                class="px-2.5 py-1 text-xs font-bold text-fliess bg-auflage hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors">
+                #{{ tg }}
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <!-- Stand: Erstell- und Änderungsdatum unter der Notiz. Beim Schreiben
+             mit offener Tastatur weg, wie die Beziehungen darüber: Dann zählt
+             jede Zeile für den Text. -->
+        <div v-if="!tastaturOffen" class="px-4 sm:px-6 py-2 border-t border-linie flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-slate-400 dark:text-slate-500 shrink-0">
+          <span>{{ t('notes.createdAt') }}: {{ formatDateTimeShort(openNote.created_at) }}</span>
+          <span>{{ t('notes.updatedAt') }}: {{ formatDateTimeShort(noteUpdatedAt) }}</span>
+        </div>
+      </div>
+
+      <!-- Explorer (Tabelle wie im Dokumente-Modul, ohne Größen-Spalte) -->
+      <template v-else>
+        <div v-if="isLoading" class="flex justify-center py-20">
+          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-marke"></div>
+        </div>
+        <div v-else-if="errorMsg" class="karte shadow-sm py-16 text-center text-sm font-bold text-rose-500">{{ errorMsg }}</div>
+        <ExplorerTable
+          v-else
+          :columns="{ name: t('notes.columnName'), meta: t('notes.columnChanged'), metaMobil: t('notes.columnChanged'), actions: t('notes.columnActions') }"
+          :items="currentItems"
+          :mobile-actions="true"
+          :attached-top="true"
+          @open="openItem"
+        >
+          <template #icon="{ item }">
+            <component
+              :is="item.owner_group ? Users : (item.type === 'folder' ? Folder : FileText)"
+              class="w-6 h-6 shrink-0"
+              :class="item.owner_group ? 'text-slate-400 dark:text-slate-500' : (item.type === 'folder' ? 'text-marke' : 'text-amber-600 dark:text-amber-400')"
+            />
           </template>
-          <template v-else>
-            <h4 class="text-lg font-extrabold text-schrift">{{ currentFolderId === null ? t('notes.emptyTitleRoot') : t('notes.emptyTitleFolder') }}</h4>
-            <p class="text-sm text-leise">
-              {{ t('notes.emptyHint') }}
-            </p>
-            <router-link to="/hilfe#notes" class="inline-block text-sm font-bold text-leise underline underline-offset-2 hover:text-slate-700 dark:hover:text-slate-200 transition-colors">
-              {{ t('common.howItWorks') }}
-            </router-link>
+
+          <template #meta="{ item }">
+            {{ formatDateShort(item.updated_at) }}
           </template>
-        </template>
-      </ExplorerTable>
-    </template>
+
+          <template #actions="{ item }">
+            <span v-if="item.type !== 'folder'" class="hidden sm:contents"><ActionButtons :actions="noteActions(item)" /></span>
+            <!-- Schmal steht hier das Datum, die Aktionen einer Notiz hinter einem Knopf. -->
+            <span v-if="item.type === 'folder'" class="sm:hidden text-xs font-medium text-leise whitespace-nowrap">{{ formatDateTime(item.updated_at) }}</span>
+            <span v-else class="sm:hidden flex items-center gap-1 text-xs font-medium text-leise whitespace-nowrap">
+              {{ formatDateShort(item.updated_at) }}
+              <ZeilenAktionen v-if="noteActions(item).length" :actions="noteActions(item)" :titel="item.name" />
+            </span>
+          </template>
+
+          <template #footer>
+            <div v-if="notesNextPage" class="p-4 text-center">
+              <button @click="loadMoreNotes" :disabled="loadingMore" class="px-5 py-2 text-sm font-bold text-marke hover:bg-marke-leise rounded-xl disabled:opacity-50">{{ t('notes.loadMoreNotes') }}</button>
+            </div>
+          </template>
+
+          <!-- Leerzustand: Suche ohne Treffer, leere Mappe – und ganz oben
+               ohne jede Notiz das Willkommen. -->
+          <template #empty>
+            <Willkommen v-if="!searchQuery.trim() && currentFolderId === null" :icon="FileText" text="notizen" ziel="notes-editor" />
+            <template v-else>
+              <div class="w-16 h-16 rounded-full bg-slate-50 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+                <component :is="searchQuery.trim() ? Search : FileText" class="w-8 h-8" />
+              </div>
+              <template v-if="searchQuery.trim()">
+                <h4 class="text-lg font-extrabold text-schrift">{{ t('notes.searchEmptyTitle') }}</h4>
+                <p class="text-sm text-leise">{{ t('notes.searchEmptyHint') }}</p>
+              </template>
+              <template v-else>
+                <h4 class="text-lg font-extrabold text-schrift">{{ t('notes.emptyTitleFolder') }}</h4>
+                <p class="text-sm text-leise">{{ t('notes.emptyHint') }}</p>
+              </template>
+            </template>
+          </template>
+        </ExplorerTable>
+      </template>
+    </div>
 
     <!-- MODAL: Mappe anlegen / umbenennen -->
     <NameModal

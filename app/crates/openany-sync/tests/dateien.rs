@@ -247,6 +247,18 @@ async fn ueber_ein_drittes_geraet() {
     assert!(tablet.inhalte.hat(&abdruck));
 }
 
+/// Ein Album ist ein Ordner in der Zone `galerie`, ein Bild eine Datei darin
+/// (Stand 38) -- Vorschau-Abdruck und EXIF reisen mit.
+fn album(uuid: &str, name: &str) -> openany_store::Datei {
+    openany_store::Datei {
+        uuid: uuid.into(),
+        zone: "galerie".into(),
+        ist_ordner: true,
+        name: name.into(),
+        ..Default::default()
+    }
+}
+
 #[tokio::test]
 async fn alben_und_bilder_reisen_mit_vorschau() {
     let telefon = Geraet::neu("Telefon");
@@ -255,21 +267,15 @@ async fn alben_und_bilder_reisen_mit_vorschau() {
     let (vorschau, _) = ablegen(&telefon, b"JPEG-klein");
     telefon
         .speicher
-        .album_schreiben(
-            &openany_store::Album {
-                uuid: "a-1".into(),
-                name: "Urlaub".into(),
-                ..Default::default()
-            },
-            Protokoll::Merken,
-        )
+        .datei_schreiben(&album("a-1", "Urlaub"), Protokoll::Merken)
         .unwrap();
     telefon
         .speicher
-        .bild_schreiben(
-            &openany_store::Bild {
+        .datei_schreiben(
+            &openany_store::Datei {
                 uuid: "b-1".into(),
-                album: Some("a-1".into()),
+                zone: "galerie".into(),
+                eltern: Some("a-1".into()),
                 name: "strand.jpg".into(),
                 mime: "image/jpeg".into(),
                 groesse,
@@ -283,8 +289,10 @@ async fn alben_und_bilder_reisen_mit_vorschau() {
         .unwrap();
 
     assert_eq!(abgleichen(&tablet, &telefon).await.gezogen, 2);
-    let b = tablet.speicher.bild("b-1").unwrap().unwrap();
-    assert_eq!(b.album.as_deref(), Some("a-1"));
+    let b = tablet.speicher.datei("b-1").unwrap().unwrap();
+    assert_eq!(b.zone, "galerie");
+    assert_eq!(b.eltern.as_deref(), Some("a-1"));
+    assert_eq!(b.vorschau.as_deref(), Some(vorschau.as_str()));
     assert!(b.exif.contains("54.1"), "EXIF reist mit: {}", b.exif);
 
     // Die Vorschau holt jedes Geraet -- hier stellvertretend direkt.
@@ -303,12 +311,12 @@ async fn alben_und_bilder_reisen_mit_vorschau() {
 
     telefon
         .speicher
-        .album_papierkorb("a-1", Protokoll::Merken)
+        .datei_papierkorb("a-1", Protokoll::Merken)
         .unwrap();
     abgleichen(&tablet, &telefon).await;
     assert!(tablet
         .speicher
-        .bild("b-1")
+        .datei("b-1")
         .unwrap()
         .unwrap()
         .papierkorb_at
@@ -323,9 +331,14 @@ async fn ein_papierkorb_der_noch_hinaus_muss_bleibt() {
     let telefon = Geraet::neu("Telefon");
     let tablet = Geraet::neu("Tablet");
     let (original, groesse) = ablegen(&telefon, b"JPEG-Original");
-    let bild = openany_store::Bild {
+    telefon
+        .speicher
+        .datei_schreiben(&album("a-1", "Urlaub"), Protokoll::Merken)
+        .unwrap();
+    let bild = openany_store::Datei {
         uuid: "b-1".into(),
-        album: Some("a-1".into()),
+        zone: "galerie".into(),
+        eltern: Some("a-1".into()),
         name: "strand.jpg".into(),
         mime: "image/jpeg".into(),
         groesse,
@@ -334,15 +347,15 @@ async fn ein_papierkorb_der_noch_hinaus_muss_bleibt() {
     };
     telefon
         .speicher
-        .bild_schreiben(&bild, Protokoll::Merken)
+        .datei_schreiben(&bild, Protokoll::Merken)
         .unwrap();
     abgleichen(&tablet, &telefon).await;
 
     // Drueben aendert sich das Bild, hier geht es in den Papierkorb.
     telefon
         .speicher
-        .bild_schreiben(
-            &openany_store::Bild {
+        .datei_schreiben(
+            &openany_store::Datei {
                 name: "meer.jpg".into(),
                 ..bild
             },
@@ -351,13 +364,13 @@ async fn ein_papierkorb_der_noch_hinaus_muss_bleibt() {
         .unwrap();
     tablet
         .speicher
-        .bild_papierkorb("b-1", Protokoll::Merken)
+        .datei_papierkorb("b-1", Protokoll::Merken)
         .unwrap();
 
     abgleichen(&tablet, &telefon).await;
-    let hier = tablet.speicher.bild("b-1").unwrap().unwrap();
+    let hier = tablet.speicher.datei("b-1").unwrap().unwrap();
     assert!(hier.papierkorb_at.is_some(), "der Papierkorb bleibt hier");
-    let drueben = telefon.speicher.bild("b-1").unwrap().unwrap();
+    let drueben = telefon.speicher.datei("b-1").unwrap().unwrap();
     assert!(drueben.papierkorb_at.is_some(), "und geht hinaus");
 }
 
@@ -368,8 +381,9 @@ async fn nur_was_in_einem_behaelter_liegt_reist() {
     let telefon = Geraet::neu("Telefon");
     let tablet = Geraet::neu("Tablet");
     let (original, groesse) = ablegen(&telefon, b"JPEG-Original");
-    let bild = openany_store::Bild {
+    let bild = openany_store::Datei {
         uuid: "lose".into(),
+        zone: "galerie".into(),
         name: "lose.jpg".into(),
         mime: "image/jpeg".into(),
         groesse,
@@ -378,17 +392,21 @@ async fn nur_was_in_einem_behaelter_liegt_reist() {
     };
     telefon
         .speicher
-        .bild_schreiben(&bild, Protokoll::Merken)
+        .datei_schreiben(&bild, Protokoll::Merken)
         .unwrap();
 
     abgleichen(&tablet, &telefon).await;
-    assert!(tablet.speicher.bild("lose").unwrap().is_none());
+    assert!(tablet.speicher.datei("lose").unwrap().is_none());
 
     telefon
         .speicher
-        .bild_schreiben(
-            &openany_store::Bild {
-                album: Some("a-1".into()),
+        .datei_schreiben(&album("a-1", "Urlaub"), Protokoll::Merken)
+        .unwrap();
+    telefon
+        .speicher
+        .datei_schreiben(
+            &openany_store::Datei {
+                eltern: Some("a-1".into()),
                 ..bild
             },
             Protokoll::Merken,
@@ -396,22 +414,17 @@ async fn nur_was_in_einem_behaelter_liegt_reist() {
         .unwrap();
     telefon
         .speicher
-        .auf_server_setzen(
-            &openany_client::Art::Medium,
-            "lose",
-            true,
-            Protokoll::Merken,
-        )
+        .auf_server_setzen(&openany_client::Art::Datei, "lose", true, Protokoll::Merken)
         .unwrap();
 
     abgleichen(&tablet, &telefon).await;
-    assert!(tablet.speicher.bild("lose").unwrap().is_some());
+    assert!(tablet.speicher.datei("lose").unwrap().is_some());
     assert!(tablet.speicher.auf_server("lose").unwrap());
 
     tablet
         .speicher
         .auf_server_setzen(
-            &openany_client::Art::Medium,
+            &openany_client::Art::Datei,
             "lose",
             false,
             Protokoll::Merken,

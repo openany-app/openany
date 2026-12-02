@@ -122,6 +122,31 @@ function wegZeile(weg) {
 }
 
 /**
+ * Die Bytes eines PGP-Schlüssels als Base64, aus seiner Textform (armored):
+ * ohne Kopf- und Fußzeile, Angaben wie `Comment:` und die Prüfsumme (`=…`).
+ * Das ist, was vCard 3.0 als `KEY;ENCODING=b` erwartet.
+ */
+export function schluesselBase64(armored) {
+  const zeilen = String(armored ?? '').split(/\r?\n/).map((z) => z.trim());
+  const anfang = zeilen.findIndex((z) => z.startsWith('-----BEGIN PGP PUBLIC KEY BLOCK'));
+  if (anfang < 0) return '';
+  const rumpf = [];
+  let kopf = true;
+  for (const z of zeilen.slice(anfang + 1)) {
+    if (z.startsWith('-----END')) break;
+    if (kopf) {
+      // Bis zur Leerzeile stehen Angaben wie `Comment: …`.
+      if (z === '') kopf = false;
+      else if (!z.includes(':')) { kopf = false; rumpf.push(z); }
+      continue;
+    }
+    if (z === '' || z.startsWith('=')) continue;
+    rumpf.push(z);
+  }
+  return rumpf.join('');
+}
+
+/**
  * Kontakte als vCard 3.0.
  *
  * @param {Array<{id: string, display_name: string, channels: Array, foto?: string|null}>} kontakte
@@ -137,6 +162,12 @@ export function vcardSchreiben(kontakte) {
     zeilen.push(`UID:urn:uuid:${k.id}`);
     if (k.foto) zeilen.push(`PHOTO;ENCODING=b;TYPE=JPEG:${k.foto}`);
     for (const weg of k.channels ?? []) zeilen.push(wegZeile(weg));
+    // PGP-Schlüssel der E-Mail-Adressen (docs/plan-pgp-am-kontakt.md, P5).
+    // vCard bindet sie an keine Adresse; welche gemeint ist, steht im Schlüssel.
+    for (const weg of k.channels ?? []) {
+      const b64 = weg.kind === 'email' && weg.pgp?.key ? schluesselBase64(weg.pgp.key) : '';
+      if (b64) zeilen.push(`KEY;TYPE=PGP;ENCODING=b:${b64}`);
+    }
     zeilen.push('END:VCARD');
     return zeilen.map(falten).join('\r\n') + '\r\n';
   }).join('');
@@ -242,6 +273,9 @@ function zeileLesen(laufend, zeile) {
   if (String(p.ENCODING ?? '').toUpperCase() === 'QUOTED-PRINTABLE') wert = qpDekodieren(wert);
 
   if (name === 'PHOTO') { laufend.foto = bildAus(wert, p); return; }
+  // Ein Schlüssel kommt roh mit (Base64, `data:` oder Text); welche Adresse
+  // er meint, liest die App aus ihm selbst.
+  if (name === 'KEY') { if (wert.trim()) laufend.schluessel.push(wert.trim()); return; }
   if (name === 'UID') {
     const roh = wert.trim().replace(/^urn:uuid:/i, '');
     laufend.uuid = UUID.test(roh) ? roh.toLowerCase() : null;
@@ -276,7 +310,7 @@ function zeileLesen(laufend, zeile) {
 /**
  * Eine vCard-Datei in Kontakte zerlegen.
  *
- * @returns {Array<{uuid: string|null, display_name: string, foto: string|null, channels: Array}>}
+ * @returns {Array<{uuid: string|null, display_name: string, foto: string|null, channels: Array, schluessel: string[]}>}
  */
 export function vcardLesen(inhalt) {
   const kontakte = [];
@@ -284,7 +318,7 @@ export function vcardLesen(inhalt) {
   for (const zeile of entfalten(inhalt)) {
     const oben = zeile.trim().toUpperCase();
     if (oben === 'BEGIN:VCARD') {
-      laufend = { uuid: null, display_name: '', nachname: '', foto: null, channels: [] };
+      laufend = { uuid: null, display_name: '', nachname: '', foto: null, channels: [], schluessel: [] };
       continue;
     }
     if (oben === 'END:VCARD') {

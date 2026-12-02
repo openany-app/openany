@@ -1,12 +1,12 @@
 <script setup>
 /*
  * Die Galerie — Alben-Kacheln und Bilder ohne Album, darin eingebettet die
- * Albumansicht. Dieselbe Arbeitsfläche für Webapp und Programm.
+ * Albumansicht.
  *
- * dataSource (Namen wie der api-Service der Webapp):
+ * dataSource:
  *   getAlbums(seite)                  → { data: { items, next_page } }
- *   getAlbum(id)                      → { data: { id, name, description, media, children, breadcrumb, depth } }
- *   createAlbum({ name, description, parent_id })
+ *   getAlbum(id)                      → { data: { id, name, media, children, breadcrumb, depth } }
+ *   createAlbum({ name, parent_id })
  *   updateAlbum(id, { parent_id })
  *   getAlbumTree()                    → { data: { albums } }
  *   deleteAlbum(id)
@@ -17,7 +17,6 @@
  *   deleteGalleryMedia(bildId)
  *   bildUrl(bild, albumId|null)       Adresse des Originals
  *   vorschauUrl(bild, albumId|null)   Adresse der Vorschau
- *   albumTitelbildUrl(album)          Adresse des Titelbilds oder null
  *   bildHerunterladen(bild, albumId)  optional
  *   albumHerunterladen(album)         optional — ZIP
  *   bildVorbereiten(bild)             optional — vor dem Zeigen des Originals
@@ -28,7 +27,7 @@
  * `teilen`: Kachel-Aktion „In Projekt freigeben" zeigen; die Arbeitsfläche
  * meldet dann `teilen` mit dem Album, den Dialog stellt die Anwendung.
  */
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, nextTick, onMounted, watch } from 'vue';
 import { istVideo } from './videoStandbild';
 import { istTon } from './ton';
 import { useI18n } from 'vue-i18n';
@@ -36,6 +35,7 @@ import BaseModal from '../base/BaseModal.vue';
 import KameraKnopf from '../base/KameraKnopf.vue';
 import TonAufnahme from './TonAufnahme.vue';
 import BaseButton from '../base/BaseButton.vue';
+import Willkommen from '@oberflaeche/base/Willkommen.vue';
 import ModuleHeader from '../base/ModuleHeader.vue';
 import UebernahmeZeile from '../base/UebernahmeZeile.vue';
 import AblageRahmen from '../base/AblageRahmen.vue';
@@ -43,43 +43,50 @@ import AktionenMenue from '../container/AktionenMenue.vue';
 import FotosVomGeraet from './FotosVomGeraet.vue';
 import NeueFotosAutomatisch from './NeueFotosAutomatisch.vue';
 import { useUebernahme } from '../composables/useUebernahme';
-import AlbumCard from './AlbumCard.vue';
+import BehaelterZeile from '../container/BehaelterZeile.vue';
+import { albumZeile } from './albumZeile';
 import MediaGrid from './MediaGrid.vue';
 import AlbumAnsicht from './AlbumAnsicht.vue';
 import BilderVerschieben from './BilderVerschieben.vue';
-import { Image as ImageIcon, Camera, Loader2, Plus, UploadCloud, Smartphone, RefreshCw } from 'lucide-vue-next';
+import { Image as ImageIcon, Camera, Loader2, Plus, Upload, Smartphone, RefreshCw } from 'lucide-vue-next';
 import { useToast } from '../composables/useToast';
 import { useConfirm } from '../composables/useConfirm';
 
 const props = defineProps({
   dataSource: { type: Object, required: true },
-  // Ein Album, das beim Öffnen gleich aufgeschlagen ist (Webapp: ?album=).
-  startAlbum: { type: [Number, String], default: null },
+  // Gleich hierhin: { album } -- das Album aufschlagen, ohne Album die
+  // oberste Ebene. Etwa ein Treffer der Suche.
+  oeffnen: { type: Object, default: null },
   teilen: { type: Boolean, default: false },
   // (album, neuLaden) => weitere Kachel-Aktionen (Programm: „behalten").
   albumAktionen: { type: Function, default: null },
   // (bild, neuLaden) => eine Aktion für die große Ansicht (Programm: „auf den Server").
   bildAktion: { type: Function, default: null },
-  // Im Programm: „Hinzufügen" statt „Hochladen" — das Bild geht auf dieses Gerät.
-  lokal: { type: Boolean, default: false },
 });
-const emit = defineEmits(['album', 'teilen']);
+const emit = defineEmits(['album', 'teilen', 'geoeffnet']);
 
 const { t } = useI18n();
 const toast = useToast();
 const { confirmDelete } = useConfirm();
 const quelle = props.dataSource;
-const hinzufuegenText = computed(() => (props.lokal ? t('albums.detail.lokal.upload') : t('albums.detail.upload')));
+// Hinzufügen legt auf diesem Gerät ab.
+const hinzufuegenText = computed(() => t('albums.detail.lokal.upload'));
 
 const albums = ref([]);
 const isLoading = ref(true);
 const errorMessage = ref('');
 
 const zuVerschieben = ref(null);
-const currentAlbumId = ref(props.startAlbum);
+const currentAlbumId = ref(null);
 const openAlbum = (id) => { currentAlbumId.value = id; };
 const closeAlbum = () => { currentAlbumId.value = null; fetchRoot(); };
 watch(currentAlbumId, (id) => emit('album', id));
+watch(() => props.oeffnen, (ziel) => {
+  if (!ziel) return;
+  if (ziel.album) openAlbum(ziel.album);
+  else closeAlbum();
+  emit('geoeffnet');
+});
 
 const albumsNextPage = ref(null);
 const galleryNextPage = ref(null);
@@ -87,7 +94,7 @@ const loadingMore = ref(false);
 
 const isCreateModalOpen = ref(false);
 const isSubmitting = ref(false);
-const newAlbumForm = ref({ name: '', description: '' });
+const newAlbumForm = ref({ name: '' });
 
 const fehlertext = (err, sonst) => err?.response?.data?.message || (typeof err === 'string' ? err : '') || sonst;
 
@@ -169,21 +176,48 @@ const { uebernehmen } = useUebernahme(quelle.uebernahme);
 const vomGeraetOffen = ref(false);
 const automatischOffen = ref(false);
 const hinzufuegenMenue = computed(() => [
-  { key: 'dateien', icon: UploadCloud, title: t('albums.vomGeraet.dateien'), onClick: () => triggerUpload() },
+  { key: 'dateien', icon: Upload, title: t('albums.vomGeraet.dateien'), onClick: () => triggerUpload() },
   { key: 'geraet', icon: Smartphone, title: t('albums.vomGeraet.titel'), onClick: () => { vomGeraetOffen.value = true; } },
   { key: 'automatisch', icon: RefreshCw, title: t('albums.automatisch.titel'), onClick: () => { automatischOffen.value = true; } },
 ]);
 const triggerUpload = async () => {
   if (!(await uebernehmen('galerie'))) fileInput.value.click();
 };
+
+/*
+ * Für die Übersicht des Speichers: dasselbe Hinzufügen wie hier, immer auf
+ * der obersten Ebene. Ist ein Album offen, erst zurück -- Auswahlfeld und
+ * Dialoge stehen nur dort.
+ */
+async function obenAus(aktion) {
+  if (currentAlbumId.value) {
+    closeAlbum();
+    await nextTick();
+  }
+  aktion();
+}
+defineExpose({
+  neuLaden: fetchRoot,
+  hinzufuegen: () => obenAus(triggerUpload),
+  // Unter Android ein Menü (Fotos vom Gerät …), sonst `null`.
+  hinzufuegenMenue: computed(() => (quelle.fotosVomGeraet
+    ? hinzufuegenMenue.value.map((a) => ({ ...a, onClick: () => obenAus(a.onClick) }))
+    : null)),
+  // `album`: hinein und es danach aufschlagen (nach „+ Neu“).
+  ablegen: (dateien, { kamera = false, album = null } = {}) => obenAus(async () => {
+    if (dateien.length) await handleFileChange({ target: { files: dateien }, kamera, album });
+    if (album) openAlbum(album);
+  }),
+});
 const handleFileChange = async (event) => {
   const files = event.target.files;
   if (!files.length) return;
   isUploading.value = true;
   try {
-    // Kamerafotos landen im Album „Kamera": Was in keinem Album liegt, kommt
-    // in keinen Abgleich.
-    const kameraAlbum = event.kamera && quelle.kameraAlbum ? await quelle.kameraAlbum(t('albums.kameraAlbum')) : null;
+    // Ein genanntes Album (nach „+ Neu“), sonst landen Kamerafotos im Album
+    // „Kamera": Was in keinem Album liegt, kommt in keinen Abgleich.
+    const zielAlbum = event.album
+      ?? (event.kamera && quelle.kameraAlbum ? await quelle.kameraAlbum(t('albums.kameraAlbum')) : null);
     for (let i = 0; i < files.length; i++) {
       if (!files[i].type.startsWith('image/') && !istVideo(files[i]) && !istTon(files[i])) {
         toast.error(t('albums.detail.skippedNonImage', { name: files[i].name }));
@@ -191,14 +225,14 @@ const handleFileChange = async (event) => {
       }
       fortschritt.value = null;
       const optionen = { fortschritt: (anteil) => { fortschritt.value = anteil; } };
-      if (kameraAlbum) {
-        await quelle.uploadMedia(kameraAlbum, files[i], optionen);
+      if (zielAlbum) {
+        await quelle.uploadMedia(zielAlbum, files[i], optionen);
       } else {
         const res = await quelle.uploadGalleryMedia(files[i], optionen);
         rootImages.value.unshift(res.data);
       }
     }
-    if (kameraAlbum) await fetchAlbums();
+    if (zielAlbum) await fetchAlbums();
   } catch (err) {
     toast.error(fehlertext(err, t('albums.detail.uploadFailed')));
   } finally {
@@ -215,7 +249,7 @@ const submitNewAlbum = async () => {
     const res = await quelle.createAlbum(newAlbumForm.value);
     albums.value.unshift(res.data);
     isCreateModalOpen.value = false;
-    newAlbumForm.value = { name: '', description: '' };
+    newAlbumForm.value = { name: '' };
   } catch (err) {
     console.error('Failed to create:', err);
     toast.error(t('albums.albums.createFailed'));
@@ -242,8 +276,8 @@ const submitNewAlbum = async () => {
     @teilen="(a) => emit('teilen', a)"
   />
 
-  <AblageRahmen v-else :uebernahme="quelle.uebernahme ?? null" zone="galerie" class="space-y-1 sm:space-y-6">
-    <ModuleHeader :icon="ImageIcon" :sticky="false">
+  <AblageRahmen v-else :uebernahme="quelle.uebernahme ?? null" zone="galerie" class="randlos-stapel space-y-1 sm:space-y-6 md:space-y-2">
+    <ModuleHeader :icon="ImageIcon" :fest="false">
       <div class="flex items-center gap-2 sm:gap-3">
         <BaseButton groesse="kopf" variant="secondary" @click="isCreateModalOpen = true">
           <Plus class="w-4 h-4" />
@@ -252,10 +286,10 @@ const submitNewAlbum = async () => {
         <input type="file" ref="fileInput" class="hidden" multiple @change="handleFileChange" />
           <KameraKnopf arten="foto-video" :disabled="isUploading" @aufgenommen="(dateien) => handleFileChange({ target: { files: dateien }, kamera: true })" />
           <TonAufnahme :aufnehmer="quelle.tonAufnehmer ?? null" :aufnahme-album="quelle.kameraAlbum" :disabled="isUploading" @gespeichert="fetchAlbums()" />
-        <AktionenMenue v-if="quelle.fotosVomGeraet && !isUploading" :actions="hinzufuegenMenue" :label="hinzufuegenText" :icon="UploadCloud" hervorgehoben />
-        <BaseButton v-else @click="triggerUpload" :disabled="isUploading" groesse="kopf">
+        <AktionenMenue v-if="quelle.fotosVomGeraet && !isUploading" :actions="hinzufuegenMenue" :label="hinzufuegenText" :icon="Upload" />
+        <BaseButton v-else variant="secondary" @click="triggerUpload" :disabled="isUploading" groesse="kopf">
           <Loader2 v-if="isUploading" class="w-4 h-4 animate-spin" />
-          <UploadCloud v-else class="w-4 h-4" />
+          <Upload v-else class="w-4 h-4" />
           <span>{{ hinzufuegenText }}<template v-if="isUploading && fortschritt !== null"> {{ Math.round(fortschritt * 100) }} %</template></span>
         </BaseButton>
       </div>
@@ -273,26 +307,17 @@ const submitNewAlbum = async () => {
       <Loader2 class="w-10 h-10 text-marke animate-spin" />
     </div>
 
-    <div v-else-if="albums.length === 0 && rootImages.length === 0 && !errorMessage" class="flex flex-col items-center justify-center py-20 text-center karte shadow-sm">
-      <div class="w-20 h-20 rounded-full bg-auflage flex items-center justify-center text-slate-400 mb-6">
-        <Camera class="w-10 h-10" />
-      </div>
-      <h3 class="text-xl font-extrabold text-schrift mb-2">{{ t('albums.albums.emptyTitle') }}</h3>
-      <p class="text-leise max-w-sm mb-6">{{ t('albums.albums.emptyHint') }}</p>
-      <BaseButton @click="isCreateModalOpen = true" groesse="gross">
-        <Plus class="w-5 h-5" /> {{ t('albums.albums.createAlbum') }}
+    <Willkommen v-else-if="albums.length === 0 && rootImages.length === 0 && !errorMessage" kasten :icon="Camera" text="medien" ziel="files-galerie">
+      <BaseButton @click="isCreateModalOpen = true">
+        <Plus class="w-4 h-4" /> {{ t('albums.albums.createAlbum') }}
       </BaseButton>
-    </div>
+    </Willkommen>
 
     <template v-else>
-      <div v-if="albums.length > 0" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
-        <AlbumCard
-          v-for="album in albums" :key="album.id"
-          :album="album"
-          :cover-url="quelle.albumTitelbildUrl"
-          @open="openAlbum(album.id)"
-        />
-        <div v-if="albumsNextPage" class="col-span-full text-center pt-2">
+      <!-- Alben als Zeilen, ohne Vorschaubilder. -->
+      <div v-if="albums.length > 0" class="karte divide-y divide-linie overflow-hidden">
+        <BehaelterZeile v-for="album in albums" :key="album.id" v-bind="albumZeile(album, t)" @open="openAlbum(album.id)" />
+        <div v-if="albumsNextPage" class="text-center py-2">
           <button @click="loadMoreAlbums" :disabled="loadingMore" class="px-5 py-2 text-sm font-bold text-marke hover:bg-marke-leise rounded-xl disabled:opacity-50">{{ t('albums.albums.loadMoreAlbums') }}</button>
         </div>
       </div>
@@ -324,11 +349,6 @@ const submitNewAlbum = async () => {
           <label class="block text-sm font-bold text-fliess mb-1.5">{{ t('albums.albums.name') }}</label>
           <input v-model="newAlbumForm.name" type="text" required autofocus :placeholder="t('albums.albums.namePlaceholder')"
                  class="w-full bg-vertieft border border-linie rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-marke focus:border-marke outline-none transition-all dark:text-white">
-        </div>
-        <div>
-          <label class="block text-sm font-bold text-fliess mb-1.5">{{ t('albums.albums.description') }} <span class="text-slate-400 font-normal">{{ t('albums.albums.optional') }}</span></label>
-          <textarea v-model="newAlbumForm.description" :placeholder="t('albums.albums.descriptionPlaceholder')" rows="3"
-                    class="w-full bg-vertieft border border-linie rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-marke focus:border-marke outline-none transition-all resize-none dark:text-white"></textarea>
         </div>
         <div class="pt-2 flex justify-end gap-3">
           <BaseButton variant="ghost" @click="isCreateModalOpen = false">{{ t('albums.albums.cancel') }}</BaseButton>

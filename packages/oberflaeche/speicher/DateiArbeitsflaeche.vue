@@ -1,7 +1,7 @@
 <script setup>
 /*
  * Die Arbeitsfläche für Dateien (zone="files") und Dokumente
- * (zone="documents") — dieselbe für Webapp und Programm.
+ * (zone="documents").
  *
  * Sie bekommt eine `dataSource` (siehe unten), so wie die
  * Notizen-Arbeitsfläche -- im Programm eine Quelle, die `invoke()` ruft.
@@ -19,7 +19,7 @@
  *
  * dataSource:
  *   getFiles(ordnerId, seite, zone)       → { data: { files, next_page, breadcrumbs } }
- *   createFolder(ordnerId, name, zone)
+ *   createFolder(ordnerId, name, zone)   → { data: id des neuen Ordners }
  *   renameFileNode(id, name)
  *   uploadFile(ordnerId, datei, zone, { fortschritt })
  *   deleteFileOrFolder(id)
@@ -37,20 +37,16 @@
  *                                 wurzel), trennen(id), zeigen(id); nur in Akten
  *   uebernahme                    optional — viele Dateien übernehmen
  *                                 (useUebernahme.js), nur in `files`
- *   sucheDateien(q, zone)         optional — Suche nach Namen über alle
- *                                 Ordner → { data: { results } }, je Treffer
- *                                 wie in `files` plus `parent_id` und `pfad`
- *                                 (Namen von oben), bei Inhaltstreffern
- *                                 `ausschnitt`; ohne sie keine Lupe
- *   textOffen(zone, version), textSetzen(id, abdruck, stand, text, version)
- *                                 optional — der Inhaltsleser (inhaltsleser.js)
  *
+ * Gesucht wird über den ganzen Speicher (SpeicherSuche.vue), nicht hier.
  * PDFs zeigt die Arbeitsfläche selbst (PdfBetrachter), vor `oeffnen`.
  */
-import { ref, computed, watch, nextTick, onMounted, onUnmounted, inject } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ActionButtons from '../container/ActionButtons.vue';
 import ModuleHeader from '../base/ModuleHeader.vue';
+import Willkommen from '@oberflaeche/base/Willkommen.vue';
+import HilfeLink from '@oberflaeche/base/HilfeLink.vue';
 import ContainerBreadcrumbs from '../container/ContainerBreadcrumbs.vue';
 import AktionenMenue from '../container/AktionenMenue.vue';
 import ZeilenAktionen from '../container/ZeilenAktionen.vue';
@@ -59,19 +55,18 @@ import MoveTargetModal from '../container/MoveTargetModal.vue';
 import NameModal from '../container/NameModal.vue';
 import KameraKnopf from '../base/KameraKnopf.vue';
 import PdfBetrachter from './PdfBetrachter.vue';
-import { inhaltsleser } from './inhaltsleser';
-import { trefferTeile } from '../nachrichten/treffer';
 import BaseButton from '../base/BaseButton.vue';
 import UebernahmeZeile from '../base/UebernahmeZeile.vue';
 import AblageRahmen from '../base/AblageRahmen.vue';
 import { useUebernahme } from '../composables/useUebernahme';
 import { useZurueckEineEbene } from '../composables/useZurueckEineEbene';
 import {
-  Folder, Upload, Plus, Trash2, X, Loader2, Download, Archive,
-  CheckCircle, AlertCircle, FolderInput, Pencil, Cloud, CloudOff, Pin, ExternalLink, Search,
-  FolderSync, FolderOpen, Unlink,
+  Folder, Upload, Plus, Trash2, Loader2, Download, Archive,
+  CheckCircle, AlertCircle, FolderInput, Pencil, Cloud, CloudOff, Pin, ExternalLink,
+  FolderSync, FolderOpen, Unlink, Images,
 } from 'lucide-vue-next';
 import { useToast } from '../composables/useToast';
+import { hierGelassen, hierLassen } from './hierLassen';
 import { useConfirm } from '../composables/useConfirm';
 import { folderTreeOptions } from '../shared/folderTree';
 import { fileIcon, fileIconColor } from '../shared/fileIcons';
@@ -81,17 +76,13 @@ const props = defineProps({
   zone: { type: String, default: 'files' }, // 'files' | 'documents'
   dataSource: { type: Object, required: true },
   erweiterungen: { type: Object, default: () => ({}) },
-  hilfeZiel: { type: String, default: '' },
-  // Im Programm: „Speichern" statt „Hochladen" — die Datei geht auf dieses
-  // Gerät, nicht auf einen Server.
-  lokal: { type: Boolean, default: false },
-  // Gleich eine Datei öffnen: { ordner, datei } -- etwa nach dem Ablegen
-  // eines PDFs aus den Notizen („Öffnen" in der Meldung, shared/ablage.js).
+  // Gleich hierhin: { ordner, datei? } -- in den Ordner und, wenn genannt,
+  // die Datei öffnen. Etwa ein Treffer der Suche oder ein PDF, das eben aus
+  // den Notizen abgelegt wurde („Öffnen" in der Meldung, shared/ablage.js).
   oeffnen: { type: Object, default: null },
 });
-const emit = defineEmits(['hilfe', 'geoeffnet']);
+const emit = defineEmits(['geoeffnet', 'gewechselt']);
 
-const Link = inject('oberflaeche:link', null);
 const { t } = useI18n();
 const toast = useToast();
 const { confirmDialog } = useConfirm();
@@ -100,8 +91,9 @@ const quelle = props.dataSource;
 const isDocuments = props.zone === 'documents';
 // Texte je Zone: documents.* spiegelt die files.*-Schlüssel mit Akten-Wortlaut.
 const L = (key, params) => t(`${isDocuments ? 'documents' : 'files'}.${key}`, params ?? {});
+// Hinzufügen legt auf diesem Gerät ab; diese Texte stehen unter `lokal.*`.
 const LOKAL = ['upload', 'uploadSuccess', 'uploadFailed', 'emptyHint'];
-const LA = (key) => L(props.lokal && LOKAL.includes(key) ? `lokal.${key}` : key);
+const LA = (key) => L(LOKAL.includes(key) ? `lokal.${key}` : key);
 
 const currentFolderId = ref(null);
 const filesList = ref([]);
@@ -121,22 +113,63 @@ const pdfDatei = ref(null);
 const fileInput = ref(null);
 
 // `still`: ohne Ladekreis -- die Übernahme meldet sich alle paar Sekunden.
+// Nur die jüngste Antwort zählt: Wechselt man den Ordner, während eine
+// ältere Liste noch unterwegs ist (etwa die erste nach dem Start), darf sie
+// die neue nicht überschreiben.
+let ladeNr = 0;
 const loadFiles = async ({ reset = true, still = false } = {}) => {
   const page = reset ? 1 : filesNextPage.value;
   if (page == null) return;
+  const nr = ++ladeNr;
   if (reset && !still) isLoading.value = true;
   try {
     const res = await quelle.getFiles(currentFolderId.value, page, props.zone);
+    if (nr !== ladeNr) return;
     filesList.value = reset ? res.data.files : [...filesList.value, ...res.data.files];
     filesNextPage.value = res.data.next_page;
     if (reset) breadcrumbs.value = res.data.breadcrumbs;
     nurName.value = Boolean(res.data.nur_name);
+    if (reset) wechselPruefen();
   } catch (e) {
     console.error(L('loadFilesFailed'), e);
   } finally {
-    isLoading.value = false;
+    if (nr === ladeNr) isLoading.value = false;
   }
 };
+
+/*
+ * EIN ORDNER, DER WOANDERS BESSER PASST (S5): Liegt oben in „Dateien“ ein
+ * Ordner mit nur Medien bzw. nur Dokumenten, fragt ein Hinweis einmal, ob er
+ * dorthin wechseln soll. Still verschoben wird nie; „Hier lassen“ merkt sich
+ * dieses Gerät (hierLassen.js). Welche Ordner in Frage kommen, sagt die
+ * Quelle (geteilte nicht, nur oberste).
+ */
+const wechsel = ref(null); // { id, name, nach }
+async function wechselPruefen() {
+  const id = currentFolderId.value;
+  wechsel.value = null;
+  if (props.zone !== 'files' || id == null || typeof quelle.wechselVorschlaege !== 'function' || hierGelassen(id)) return;
+  try {
+    const v = (await quelle.wechselVorschlaege()).find((x) => x.id === id);
+    if (v && currentFolderId.value === id) wechsel.value = v;
+  } catch { /* dann ohne Hinweis */ }
+}
+async function wechseln() {
+  const v = wechsel.value;
+  try {
+    const nach = await quelle.bereichWechseln(v.id);
+    wechsel.value = null;
+    // Der Ordner ist hier fort; die Fläche steht wieder oben.
+    navigateTo(null);
+    emit('gewechselt', { id: v.id, nach });
+  } catch (e) {
+    toast.error(t('files.wechsel.fehler', { grund: String(e) }));
+  }
+}
+function lassen() {
+  hierLassen(wechsel.value.id);
+  wechsel.value = null;
+}
 const loadMoreFiles = async () => {
   loadingMore.value = true;
   try { await loadFiles({ reset: false }); } finally { loadingMore.value = false; }
@@ -450,113 +483,45 @@ const openFileViewer = (file) => {
   }
 };
 
-/*
- * SUCHE NACH NAMEN: über ALLE Ordner des
- * Bereichs, nicht nur im offenen -- wer sucht, weiß meist nicht mehr, wo es
- * liegt. Darum steht bei jedem Treffer sein Pfad, und der führt in den
- * Ordner. Gesucht wird in der Quelle: in der Webapp auf dem Server, im
- * Programm im eigenen Speicher (auch ohne Netz).
- */
-const kannSuchen = typeof quelle.sucheDateien === 'function';
-const sucheOffen = ref(false);
-const suchText = ref('');
-const treffer = ref([]);
-const sucht = ref(false);
-const suchFeld = ref(null);
-let suchUhr = null;
-let suchNr = 0;
-
-const sucheOeffnen = async () => {
-  sucheOffen.value = true;
-  await nextTick();
-  suchFeld.value?.focus();
+// Für die Übersicht des Speichers: hinzufügen auf der obersten Ebene oder,
+// nach „+ Neu“, in den eben angelegten Ordner.
+const dortAus = (ordner, aktion) => {
+  if (currentFolderId.value !== ordner) navigateTo(ordner);
+  aktion();
 };
-const sucheSchliessen = () => {
-  sucheOffen.value = false;
-  suchText.value = '';
-  treffer.value = [];
-};
-watch(suchText, (q) => {
-  clearTimeout(suchUhr);
-  if (q.trim().length < 2) { treffer.value = []; return; }
-  suchUhr = setTimeout(async () => {
-    const nr = ++suchNr;
-    sucht.value = true;
-    try {
-      const res = await quelle.sucheDateien(q.trim(), props.zone);
-      if (nr === suchNr) treffer.value = res.data.results ?? [];
-    } catch (e) {
-      if (nr === suchNr) toast.error(fehlertext(e, L('loadFilesFailed')));
-    } finally {
-      if (nr === suchNr) sucht.value = false;
-    }
-  }, 250);
+defineExpose({
+  neuLaden: loadFiles,
+  ordnerId: currentFolderId,
+  hinzufuegen: () => dortAus(null, hochladenWaehlen),
+  ablegen: (dateien, { ordner = null } = {}) => dortAus(ordner, () => dateien.length && handleFileUpload({ target: { files: dateien } })),
 });
-const pfadText = (item) => [L('home'), ...(item.pfad ?? [])].join(' › ');
-const markiert = (text) => trefferTeile(text, suchText.value);
-
-// Stufe 2: den Inhalt der Dateien im Hintergrund lesen, solange die Fläche
-// offen ist (inhaltsleser.js). Die Suche sagt, solange noch etwas offen ist.
-const leser = inhaltsleser(quelle, props.zone);
-onUnmounted(() => leser.anhalten());
-const trefferOeffnen = (item) => {
-  if (item.type === 'folder') {
-    sucheSchliessen();
-    navigateTo(item.id);
-  } else {
-    openFileViewer(item);
-  }
-};
-const zumOrdner = (item) => {
-  sucheSchliessen();
-  navigateTo(item.parent_id ?? null);
-};
-
-defineExpose({ neuLaden: loadFiles, ordnerId: currentFolderId });
 
 // In den Ordner, dann die Datei im Betrachter. Liegt sie nicht auf der
 // ersten Seite, bleibt es beim Ordner.
 watch(() => props.oeffnen, async (ziel) => {
-  if (!ziel?.datei) return;
+  if (!ziel) return;
   currentFolderId.value = ziel.ordner ?? null;
   await loadFiles();
-  const datei = filesList.value.find((f) => String(f.id) === String(ziel.datei));
+  const datei = ziel.datei && filesList.value.find((f) => String(f.id) === String(ziel.datei));
   if (datei) openFileViewer(datei);
   emit('geoeffnet');
 }, { immediate: true });
 
-onMounted(() => {
-  loadFiles();
-  // Erst nach der Liste -- der Leser soll sie nicht aufhalten.
-  setTimeout(() => leser.starten(), 1500);
-});
+onMounted(loadFiles);
 </script>
 
 <template>
-  <AblageRahmen :uebernahme="uebernahme" zone="files" :ziel="currentFolderId ?? null" :ziel-name="ordnerName" class="space-y-1 sm:space-y-6">
-    <ModuleHeader :icon="isDocuments ? Archive : Folder" :sticky="false">
+  <AblageRahmen :uebernahme="uebernahme" zone="files" :ziel="currentFolderId ?? null" :ziel-name="ordnerName" class="randlos-stapel space-y-1 sm:space-y-6 md:space-y-2">
+    <ModuleHeader :icon="isDocuments ? Archive : Folder" :fest="false">
       <div class="flex items-center gap-2 sm:gap-3">
-        <!-- Kopf-Knöpfe wie bei den Notizen: ein Baustein,
-             gleiche Schrift und Höhe, ausgewählt in der Themenfarbe. -->
-        <BaseButton
-          v-if="kannSuchen"
-          groesse="kopf"
-          :variant="sucheOffen ? 'primary' : 'secondary'"
-          :title="L('search')"
-          :aria-pressed="sucheOffen"
-          @click="sucheOffen ? sucheSchliessen() : sucheOeffnen()"
-        >
-          <Search class="w-4 h-4" />
-          <span class="hidden sm:inline">{{ t('common.finden') }}</span>
-        </BaseButton>
         <BaseButton groesse="kopf" variant="secondary" @click="openFolderModal">
           <Plus class="w-4 h-4" />
           <span>{{ L('newFolder') }}</span>
         </BaseButton>
 
         <!-- In Akten: ein Foto, das durch die Texterkennung zum PDF wird. -->
-        <KameraKnopf v-if="isDocuments" arten="foto" @aufgenommen="(dateien) => handleFileUpload({ target: { files: dateien } })" />
-        <BaseButton @click="hochladenWaehlen" groesse="kopf">
+        <KameraKnopf v-if="isDocuments" arten="scan" @aufgenommen="(dateien) => handleFileUpload({ target: { files: dateien } })" />
+        <BaseButton variant="secondary" @click="hochladenWaehlen" groesse="kopf">
           <Upload class="w-4 h-4" />
           <span>{{ LA('upload') }}</span>
         </BaseButton>
@@ -566,141 +531,111 @@ onMounted(() => {
 
     <UebernahmeZeile :uebernahme="uebernahme" @neu="loadFiles({ still: true })" />
 
-    <!-- Die Suche steht dort, wo sonst der Pfad steht: Sie ersetzt für den
-         Moment die Ordneransicht. -->
-    <div v-if="sucheOffen" class="karte p-3 sm:p-4 space-y-3">
-      <div class="relative">
-        <Search class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-leise pointer-events-none" />
-        <input ref="suchFeld" v-model="suchText" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off"
-               :placeholder="L('searchPlaceholder')" :aria-label="L('search')"
-               @keydown.esc="sucheSchliessen"
-               class="w-full pl-9 pr-10 py-2.5 bg-vertieft border border-linie rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-marke text-schrift" />
-        <button type="button" @click="sucheSchliessen" :aria-label="L('searchClose')" :title="L('searchClose')"
-                class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-leise hover:bg-auflage rounded-lg cursor-pointer">
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-      <p v-if="leser.offen.value > 0" class="flex items-center gap-1.5 text-xs text-leise px-1">
-        <Loader2 v-if="leser.laeuft.value" class="w-3.5 h-3.5 animate-spin" />
-        {{ L('searchLiest', { n: leser.offen.value }) }}
+    <div v-if="wechsel" class="karte p-3 sm:p-4 flex flex-wrap items-center gap-3">
+      <component :is="wechsel.nach === 'galerie' ? Images : Archive" class="w-5 h-5 text-marke shrink-0" />
+      <p class="flex-1 min-w-[12rem] text-sm text-fliess">
+        {{ t(wechsel.nach === 'galerie' ? 'files.wechsel.hinweisMedien' : 'files.wechsel.hinweisDokumente', { name: wechsel.name }) }}
       </p>
-      <div v-if="sucht" class="flex justify-center py-6"><Loader2 class="w-5 h-5 animate-spin text-leise" /></div>
-      <p v-else-if="suchText.trim().length >= 2 && !treffer.length" class="text-sm text-leise px-1">{{ L('searchNone') }}</p>
-      <ul v-else-if="treffer.length" class="divide-y divide-linie">
-        <li v-for="item in treffer" :key="item.id" class="flex items-center gap-3 py-2">
-          <button type="button" class="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer" @click="trefferOeffnen(item)">
-            <component :is="getFileIcon(item.type)" class="w-6 h-6 shrink-0" :class="getIconColorClass(item.type)" />
-            <span class="min-w-0">
-              <span class="block font-bold text-schrift truncate"><template v-for="(h, k) in markiert(item.name)" :key="k"><mark v-if="h.treffer" class="treffer">{{ h.t }}</mark><template v-else>{{ h.t }}</template></template></span>
-              <!-- Im Inhalt gefunden: die Stelle, sonst die Größe. -->
-              <span v-if="item.ausschnitt" class="block text-xs text-fliess line-clamp-2"><template v-for="(h, k) in markiert(item.ausschnitt)" :key="k"><mark v-if="h.treffer" class="treffer">{{ h.t }}</mark><template v-else>{{ h.t }}</template></template></span>
-              <span v-else class="block text-xs text-leise">{{ item.size || '' }}</span>
-            </span>
-          </button>
-          <button type="button" class="shrink-0 max-w-[45%] text-xs font-bold text-marke hover:underline truncate cursor-pointer"
-                  :title="pfadText(item)" @click="zumOrdner(item)">
-            {{ pfadText(item) }}
-          </button>
-        </li>
-      </ul>
+      <div class="flex flex-wrap gap-2 shrink-0">
+        <BaseButton groesse="kopf" @click="wechseln">{{ t(wechsel.nach === 'galerie' ? 'files.wechsel.zuMedien' : 'files.wechsel.zuDokumenten') }}</BaseButton>
+        <BaseButton groesse="kopf" variant="secondary" @click="lassen">{{ t('files.wechsel.hierLassen') }}</BaseButton>
+      </div>
     </div>
 
-    <ContainerBreadcrumbs
-      v-if="!sucheOffen"
-      :crumbs="displayBreadcrumbs"
-      :attached="true"
-      @navigate="navigateTo"
-    >
-      <!-- Was man mit dem geöffneten Ordner tun kann (statt Knöpfen in
-           jeder Ordnerzeile, wie bei den Notizen). -->
-      <template #right>
-        <AktionenMenue v-if="ordnerAktionen.length" :actions="ordnerAktionen" :label="L('newFolder')" class="ml-3 shrink-0" />
-      </template>
-    </ContainerBreadcrumbs>
-
-    <div
-      v-show="!sucheOffen"
-      class="relative -mt-1 sm:-mt-6"
-    >
-      <div v-if="uploadStatus === 'success'" class="flex items-center gap-3 bg-emerald-50 border border-emerald-200 text-emerald-700 p-4 rounded-xl font-bold">
-        <CheckCircle class="w-5 h-5 text-emerald-600" />
-        <span>{{ LA('uploadSuccess') }}</span>
-      </div>
-      <div v-if="uploadStatus === 'error'" class="flex items-center gap-3 bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-xl font-bold">
-        <AlertCircle class="w-5 h-5 text-rose-600" />
-        <span>{{ uploadErrorMsg || LA('uploadFailed') }}</span>
-      </div>
-      <div v-if="isUploading" class="flex items-center justify-center py-10">
-        <div class="flex items-center gap-3 bg-marke-leise text-marke p-4 rounded-xl font-bold border border-marke">
-          <Loader2 class="animate-spin h-5 w-5 text-marke" />
-          <span>{{ L('uploading') }}<template v-if="uploadFortschritt !== null"> {{ Math.round(uploadFortschritt * 100) }} %</template></span>
-        </div>
-      </div>
-
-      <div v-if="isLoading && !isUploading" class="flex justify-center py-20">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-marke"></div>
-      </div>
-      <ExplorerTable
-        v-else
-        :columns="{ name: L('columnName'), size: L('columnSize'), meta: L('columnChanged'), metaMobil: L('columnChanged'), actions: L('columnActions') }"
-        :items="filesList"
-        :mobile-actions="true"
-        :attached-top="true"
-        @open="openFileViewer"
+    <!-- EIN Block aus Pfad und Inhalt: So hängen beide ohne den Abstand des
+         Rahmens aneinander, statt ihn mit einem negativen Rand zurückzunehmen. -->
+    <div class="randlos-stapel">
+      <ContainerBreadcrumbs
+        :crumbs="displayBreadcrumbs"
+        :attached="true"
+        @navigate="navigateTo"
       >
-        <template #icon="{ item }">
-          <div class="relative shrink-0">
-            <component :is="getFileIcon(item.type)" class="w-6 h-6" :class="getIconColorClass(item.type)" />
-            <!-- Nur im Programm: Der Inhalt liegt (noch) nicht auf diesem Gerät. -->
-            <CloudOff v-if="item.vorhanden === false" class="absolute -bottom-1 -right-1 w-3.5 h-3.5 text-leise bg-flaeche rounded-full" />
-            <!-- Nur im Programm: Dieser Ordner bleibt auf diesem Gerät. -->
-            <Pin v-if="item.behalten" class="absolute -bottom-1 -right-1 w-3.5 h-3.5 text-marke bg-flaeche rounded-full" />
-            <!-- Nur im Programm: Liegt auf Wunsch auf dem Server. -->
-            <Cloud v-if="item.auf_server || item.auf_server_geerbt" class="absolute -top-1 -right-1 w-3.5 h-3.5 text-marke bg-flaeche rounded-full" />
+        <!-- Was man mit dem geöffneten Ordner tun kann (statt Knöpfen in
+             jeder Ordnerzeile, wie bei den Notizen). -->
+        <template #right>
+          <AktionenMenue v-if="ordnerAktionen.length" :actions="ordnerAktionen" :label="L('newFolder')" class="ml-3 shrink-0" />
+        </template>
+      </ContainerBreadcrumbs>
+
+      <div class="relative randlos-stapel">
+        <div v-if="uploadStatus === 'success'" class="flex items-center gap-3 bg-emerald-50 border border-emerald-200 text-emerald-700 p-4 rounded-xl font-bold">
+          <CheckCircle class="w-5 h-5 text-emerald-600" />
+          <span>{{ LA('uploadSuccess') }}</span>
+        </div>
+        <div v-if="uploadStatus === 'error'" class="flex items-center gap-3 bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-xl font-bold">
+          <AlertCircle class="w-5 h-5 text-rose-600" />
+          <span>{{ uploadErrorMsg || LA('uploadFailed') }}</span>
+        </div>
+        <div v-if="isUploading" class="flex items-center justify-center py-10">
+          <div class="flex items-center gap-3 bg-marke-leise text-marke p-4 rounded-xl font-bold border border-marke">
+            <Loader2 class="animate-spin h-5 w-5 text-marke" />
+            <span>{{ L('uploading') }}<template v-if="uploadFortschritt !== null"> {{ Math.round(uploadFortschritt * 100) }} %</template></span>
           </div>
-        </template>
+        </div>
 
-        <template #size="{ item }">
-          {{ item.size || '--' }}
-        </template>
+        <div v-if="isLoading && !isUploading" class="flex justify-center py-20">
+          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-marke"></div>
+        </div>
+        <ExplorerTable
+          v-else
+          :columns="{ name: L('columnName'), size: L('columnSize'), meta: L('columnChanged'), metaMobil: L('columnChanged'), actions: L('columnActions') }"
+          :items="filesList"
+          :mobile-actions="true"
+          :attached-top="true"
+          @open="openFileViewer"
+        >
+          <template #icon="{ item }">
+            <div class="relative shrink-0">
+              <component :is="getFileIcon(item.type)" class="w-6 h-6" :class="getIconColorClass(item.type)" />
+              <!-- Nur im Programm: Der Inhalt liegt (noch) nicht auf diesem Gerät. -->
+              <CloudOff v-if="item.vorhanden === false" class="absolute -bottom-1 -right-1 w-3.5 h-3.5 text-leise bg-flaeche rounded-full" />
+              <!-- Nur im Programm: Dieser Ordner bleibt auf diesem Gerät. -->
+              <Pin v-if="item.behalten" class="absolute -bottom-1 -right-1 w-3.5 h-3.5 text-marke bg-flaeche rounded-full" />
+              <!-- Nur im Programm: Liegt auf Wunsch auf dem Server. -->
+              <Cloud v-if="item.auf_server || item.auf_server_geerbt" class="absolute -top-1 -right-1 w-3.5 h-3.5 text-marke bg-flaeche rounded-full" />
+            </div>
+          </template>
 
-        <template #meta="{ item }">
-          {{ formatDateShort(item.updatedAt) }}
-        </template>
+          <template #size="{ item }">
+            {{ item.size || '--' }}
+          </template>
 
-        <template #actions="{ item }">
-          <!-- Ordner ohne Knöpfe -- deren Aktionen stehen im Ordner selbst. -->
-          <span v-if="item.type !== 'folder'" class="hidden sm:contents"><ActionButtons :actions="itemActions(item)" /></span>
-          <!-- Schmal steht hier das Datum, die Aktionen einer Datei hinter einem Knopf. -->
-          <span v-if="item.type === 'folder'" class="sm:hidden text-xs font-medium text-leise whitespace-nowrap">{{ formatDateTime(item.updatedAt) }}</span>
-          <span v-else class="sm:hidden flex items-center gap-1 text-xs font-medium text-leise whitespace-nowrap">
+          <template #meta="{ item }">
             {{ formatDateShort(item.updatedAt) }}
-            <ZeilenAktionen :actions="itemActions(item)" :titel="item.name" />
-          </span>
-        </template>
+          </template>
 
-        <template #footer>
-          <div v-if="filesNextPage" class="p-4 text-center">
-            <button @click="loadMoreFiles" :disabled="loadingMore" class="px-5 py-2 text-sm font-bold text-marke hover:bg-marke-leise rounded-xl disabled:opacity-50">{{ L('loadMore') }}</button>
-          </div>
-        </template>
+          <template #actions="{ item }">
+            <!-- Ordner ohne Knöpfe -- deren Aktionen stehen im Ordner selbst. -->
+            <span v-if="item.type !== 'folder'" class="hidden sm:contents"><ActionButtons :actions="itemActions(item)" /></span>
+            <!-- Schmal steht hier das Datum, die Aktionen einer Datei hinter einem Knopf. -->
+            <span v-if="item.type === 'folder'" class="sm:hidden text-xs font-medium text-leise whitespace-nowrap">{{ formatDateTime(item.updatedAt) }}</span>
+            <span v-else class="sm:hidden flex items-center gap-1 text-xs font-medium text-leise whitespace-nowrap">
+              {{ formatDateShort(item.updatedAt) }}
+              <ZeilenAktionen :actions="itemActions(item)" :titel="item.name" />
+            </span>
+          </template>
 
-        <template #empty>
-          <div class="w-16 h-16 rounded-full bg-slate-50 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
-            <component :is="isDocuments ? Archive : Folder" class="w-8 h-8" />
-          </div>
-          <h4 class="text-lg font-extrabold text-schrift">{{ nurName ? t('albums.detail.nurNameTitle') : L('emptyTitle') }}</h4>
-          <p class="text-sm text-leise">{{ nurName ? t('albums.detail.nurNameOrdner') : LA('emptyHint') }}</p>
-          <component
-            :is="Link && hilfeZiel ? Link : 'button'"
-            :to="Link && hilfeZiel ? hilfeZiel : undefined"
-            class="inline-block text-sm font-bold text-marke hover:underline underline-offset-2 cursor-pointer"
-            @click="!(Link && hilfeZiel) && emit('hilfe', isDocuments ? 'files-dokumente' : 'files-dateien')"
-          >
-            {{ t('common.howItWorks') }}
-          </component>
-        </template>
-      </ExplorerTable>
+          <template #footer>
+            <div v-if="filesNextPage" class="p-4 text-center">
+              <button @click="loadMoreFiles" :disabled="loadingMore" class="px-5 py-2 text-sm font-bold text-marke hover:bg-marke-leise rounded-xl disabled:opacity-50">{{ L('loadMore') }}</button>
+            </div>
+          </template>
+
+          <template #empty>
+            <!-- Ganz oben ohne jeden Inhalt: das Willkommen des Bereichs. -->
+            <Willkommen v-if="currentFolderId == null && !nurName" :icon="isDocuments ? Archive : Folder"
+              :text="isDocuments ? 'dokumente' : 'dateien'" :ziel="isDocuments ? 'files-dokumente' : 'files-dateien'" />
+            <template v-else>
+            <div class="w-16 h-16 rounded-full bg-slate-50 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+              <component :is="isDocuments ? Archive : Folder" class="w-8 h-8" />
+            </div>
+            <h4 class="text-lg font-extrabold text-schrift">{{ nurName ? t('albums.detail.nurNameTitle') : L('emptyTitle') }}</h4>
+            <p class="text-sm text-leise">{{ nurName ? t('albums.detail.nurNameOrdner') : LA('emptyHint') }}</p>
+            <HilfeLink :ziel="isDocuments ? 'files-dokumente' : 'files-dateien'">{{ t('common.howItWorks') }}</HilfeLink>
+            </template>
+          </template>
+        </ExplorerTable>
+      </div>
     </div>
 
     <NameModal
@@ -752,12 +687,3 @@ onMounted(() => {
   </AblageRahmen>
 </template>
 
-<style scoped>
-/* Ein Suchtreffer im Text -- wie im Nachrichtenmodul. */
-.treffer {
-  background: color-mix(in srgb, var(--color-marke, #0d9488) 25%, transparent);
-  color: inherit;
-  border-radius: 0.2em;
-  padding: 0 0.05em;
-}
-</style>

@@ -56,5 +56,12 @@ export function lokaleAdressbuchQuelle() {
         // nicht lesen kann (wartet auf Freigabe)?
         wartet: async () => await invoke('adressbuch_wartet'),
         deleteContactPhoto: async (id) => antwort(await invoke('adressbuch_foto_entfernen', { id })),
+        // PGP-Schlüssel am E-Mail-Weg (pgpkontakt.rs). keys.openpgp.org nur
+        // mit `schluesselserver`: Er erführe, nach wem gefragt wird.
+        pgpSuchen: (adresse, schluesselserver = false) => invoke('kontakt_pgp_suchen', { adresse, schluesselserver }),
+        // `nurErgaenzen`: aus einer vCard-Sicherung, ersetzt keinen anderen Schlüssel.
+        pgpDatei: (daten, adresse, nurErgaenzen = false) => invoke('kontakt_pgp_datei', { daten, adresse, nurErgaenzen }),
+        // bestaetigen | aufheben | uebernehmen | verwerfen | entfernen
+        pgpHandeln: (adresse, handlung) => invoke('kontakt_pgp_handeln', { adresse, handlung }),
     };
 }

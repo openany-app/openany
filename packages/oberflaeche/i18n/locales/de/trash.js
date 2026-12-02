@@ -4,7 +4,7 @@ export default {
   emptyHint: 'Gelöschte Inhalte aus allen Bereichen landen hier und lassen sich 30 Tage lang wiederherstellen.',
   deletedOn: 'gelöscht am {date}',
   unnamed: 'Ohne Namen',
-  contextGallery: 'Mediathek',
+  contextGallery: 'Medien',
   types: {
     note: 'Notiz',
     file: 'Datei',

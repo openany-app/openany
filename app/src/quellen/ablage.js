@@ -1,5 +1,5 @@
 /*
- * Etwas von außen in den eigenen Speicher legen -- einsortiert: Bilder, Videos und Ton in ein Mediathek-Album, PDFs und Office-
+ * Etwas von außen in den eigenen Speicher legen -- einsortiert: Bilder, Videos und Ton in ein Album unter Medien, PDFs und Office-
  * Dateien in eine Akte unter Dokumente, alles andere in einen Ordner unter
  * Dateien. Album und Ordner heißen wie `behaelter` (etwa „Anhänge" oder „Aus
  * Projekten") und entstehen beim ersten Mal.
@@ -10,39 +10,25 @@
 import { invoke } from '@tauri-apps/api/core';
 import { lokaleDateienQuelle } from './dateien';
 import { lokaleGalerieQuelle } from './galerie';
-
-const DOKUMENT_ENDUNGEN = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf'];
-
-export function zielFuer(mime, name) {
-    const m = String(mime || '').toLowerCase();
-    if (m.startsWith('image/') || m.startsWith('video/') || m.startsWith('audio/')) return 'galerie';
-    const endung = String(name || '').toLowerCase().split('.').pop();
-    if (m === 'application/pdf' || m.includes('msword') || m.includes('officedocument')
-        || m.includes('opendocument') || m.includes('ms-excel') || m.includes('ms-powerpoint')
-        || m === 'application/rtf' || DOKUMENT_ENDUNGEN.includes(endung)) return 'documents';
-    return 'files';
-}
+import { bereichFuer } from '@oberflaeche/speicher/einordnen';
 
 async function ordner(zone, name) {
     const { files } = await invoke('dateien_liste', { zone, ordner: null });
     const da = files.find((d) => d.type === 'folder' && d.name === name);
     if (da) return da.id;
-    return (await invoke('datei_ordner_anlegen', { zone, ordner: null, name })).id;
+    // Der Befehl gibt die Kennung des neuen Ordners zurück, kein Objekt.
+    return invoke('datei_ordner_anlegen', { zone, ordner: null, name });
 }
 
-async function album(name) {
-    const { items } = await invoke('galerie_alben');
-    const da = items.find((a) => a.name === name);
-    if (da) return da.id;
-    return (await invoke('galerie_album_anlegen', { name, beschreibung: '', eltern: null })).id;
-}
+// Ein Album ist ein Ordner der Zone `galerie` (docs/plan-medien-als-dateien.md).
+const album = (name) => ordner('galerie', name);
 
 /** Ablegen und einsortieren. Gibt zurück, wo es jetzt liegt. */
 export async function einsortieren(datei, behaelter) {
-    const ziel = zielFuer(datei.type, datei.name);
+    const ziel = bereichFuer(datei.type, datei.name);
     if (ziel === 'galerie') {
         await lokaleGalerieQuelle().uploadMedia(await album(behaelter), datei);
-        return `Mediathek › ${behaelter}`;
+        return `Medien › ${behaelter}`;
     }
     await lokaleDateienQuelle(null).uploadFile(await ordner(ziel, behaelter), datei, ziel);
     return `${ziel === 'documents' ? 'Dokumente' : 'Dateien'} › ${behaelter}`;

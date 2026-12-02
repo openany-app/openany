@@ -19,9 +19,7 @@
 
 use std::sync::Arc;
 
-use openany_nahbereich::freigaben::{
-    geltende, ALBUM, BEARBEITEN, KALENDER, LESEN, NOTIZ_MAPPE, ORDNER,
-};
+use openany_nahbereich::freigaben::{geltende, BEARBEITEN, KALENDER, LESEN, NOTIZ_MAPPE, ORDNER};
 use openany_nahbereich::{projektnah, Gastgeber};
 use serde_json::Value;
 
@@ -32,9 +30,9 @@ use crate::Zustand;
 pub(crate) struct Eigene {
     /// Die uuid beim Server (leer, wenn es nur die vor Ort gibt).
     pub uuid: String,
-    /// Wie vor Ort: `note_folder`, `file_folder`, `album`.
+    /// Wie vor Ort: `note_folder` oder `file_folder` (auch ein Album).
     pub art: String,
-    /// Mappenpfad bzw. uuid des Ordners oder Albums.
+    /// Mappenpfad bzw. uuid des Ordners.
     pub schluessel: String,
     pub name: String,
     pub bearbeiten: bool,
@@ -51,7 +49,6 @@ fn art_vor_ort(server: &str) -> Option<&'static str> {
     match server {
         "mappe" => Some(NOTIZ_MAPPE),
         "ordner" => Some(ORDNER),
-        "album" => Some(ALBUM),
         _ => None,
     }
 }
@@ -173,11 +170,10 @@ pub(crate) async fn spiegeln(zustand: &Arc<Zustand>, projekt: &str) -> Result<us
                 None => Ok(()),
             }
         } else {
-            let art = if v.art == ORDNER { "ordner" } else { "album" };
             crate::dateiteilen::sache_teilen(
                 zustand,
                 projekt.to_string(),
-                art.to_string(),
+                "ordner".to_string(),
                 v.schluessel.clone(),
             )
             .await
@@ -206,7 +202,7 @@ mod tests {
     fn die_arten_beider_wege_passen_zueinander() {
         assert_eq!(art_vor_ort("mappe"), Some(NOTIZ_MAPPE));
         assert_eq!(art_vor_ort("ordner"), Some(ORDNER));
-        assert_eq!(art_vor_ort("album"), Some(ALBUM));
+        assert_eq!(art_vor_ort("album"), None, "Alben sind Ordner");
         assert_eq!(art_vor_ort("kalender"), None);
     }
 

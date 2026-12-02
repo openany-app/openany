@@ -126,6 +126,18 @@ async function gewaehlt(ereignis) {
             await quelle.updateContact(k.id, { display_name: k.display_name, channels: k.channels });
             await fotoSetzen(k.id, k.foto);
         }
+        // PGP-Schlüssel aus KEY: an die Adressen der Karte, die sie meinen --
+        // ergänzend, eine alte Sicherung ersetzt keinen neueren Schlüssel.
+        // Passt ein Schlüssel zu einer Adresse nicht, sagt der Befehl es; das
+        // ist hier kein Fehler.
+        for (const g of gelesen) {
+            const adressen = g.channels.filter((w) => w.kind === 'email').map((w) => w.value);
+            for (const daten of g.schluessel ?? []) {
+                for (const adresse of adressen) {
+                    try { await quelle.pgpDatei(daten, adresse, true); } catch { /* andere Adresse */ }
+                }
+            }
+        }
         bericht.value = { gelesen: gelesen.length, neu: neu.length, ergaenzt: ergaenzt.length };
         toast.success(t('app.adressbuch.importDone'));
     } catch {

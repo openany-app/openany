@@ -112,6 +112,10 @@ export default {
     weekdays: ['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di'],
     addEventTitle: 'Ajouter un rendez-vous ce jour-là',
     openDayTitle: 'Parcourir ce jour',
+    moreTitle: 'Afficher tous les rendez-vous de ce jour',
+  },
+  dayList: {
+    empty: 'Aucun rendez-vous ce jour-là',
   },
   sidebar: {
     ausProjekten: 'Des hubs',

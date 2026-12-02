@@ -9,26 +9,23 @@ import { FileText, Calendar as CalendarIcon, Image as ImageIcon, Folder as Folde
 // Startseiten-Reihenfolge.
 //
 // Nachrichten und Adressbuch haben keinen Punkt in der Leiste (sie hängen am
-// Briefumschlag der Kopfzeile), sind aber als Kachel für die Startseite
-// wählbar.
-// label/description sind i18n-Keys (keine Texte) – modules.js ist reines JS
-// ohne Component-Context und kann vue-i18n nicht selbst aufrufen. Verbraucher
-// lösen sie über t(mod.label) / t(mod.description) auf (siehe shell.modules.*
-// in i18n/locales/{de,en}/shell.js).
+// Briefumschlag der Kopfzeile), stehen aber als Kachel auf der Startseite.
+// label ist ein i18n-Key (kein Text) – modules.js ist reines JS ohne
+// Component-Context und kann vue-i18n nicht selbst aufrufen. Verbraucher
+// lösen ihn über t(mod.label) auf (siehe shell.modules.* in
+// i18n/locales/*/shell.js).
 export const MODULES = [
   {
     id: 'notes',
     label: 'shell.modules.notes.label',
     icon: FileText,
     route: '/notes',
-    description: 'shell.modules.notes.description',
   },
   {
     id: 'calendar',
     label: 'shell.modules.calendar.label',
     icon: CalendarIcon,
     route: '/calendar',
-    description: 'shell.modules.calendar.description',
   },
   {
     // Technisch eigenständiges Modul (eigene Rollen-Deckelung und Routen),
@@ -40,7 +37,6 @@ export const MODULES = [
     icon: ImageIcon,
     route: null,
     homeSelectable: false,
-    description: 'shell.modules.albums.description',
   },
   {
     // Heißt in der Oberfläche "Speicher"; Id und Pfad bleiben aus
@@ -49,7 +45,6 @@ export const MODULES = [
     label: 'shell.modules.files.label',
     icon: FolderIcon,
     route: '/files',
-    description: 'shell.modules.files.description',
   },
   {
     // Kein Ort in der Leiste, sondern der Briefumschlag in der Kopfzeile –
@@ -60,7 +55,6 @@ export const MODULES = [
     icon: MailIcon,
     route: '/messages',
     navPunkt: false,
-    description: 'shell.modules.messages.description',
   },
   {
     // Das Adressbuch: wer, und wie erreichbar (Matrix, Meshtastic). Es ist
@@ -81,14 +75,12 @@ export const MODULES = [
     route: '/contacts',
     navPunkt: false,
     // Eine Adressbuch-Kachel für die Startseite.
-    description: 'shell.modules.contacts.description',
   },
   {
     id: 'projects',
     label: 'shell.modules.projects.label',
     icon: Orbit,
     route: '/projects',
-    description: 'shell.modules.projects.description',
   },
 ];
 

@@ -67,7 +67,7 @@ export default {
   plattformen: 'Para Android, Windows, macOS e Linux. iPhone e iPad estão a caminho.',
   kopfAlt: [
     'Ecrã inicial da app com hoje, contactos, notas, armazenamento e hubs',
-    'Álbum da mediateca com paisagens',
+    'Álbum da secção Multimédia com paisagens',
   ],
   rundgangKnopf: 'Ver a visita guiada',
   rundgangLabel: 'Visita guiada',
@@ -76,7 +76,7 @@ export default {
     kalender: 'Calendário',
     hubs: 'Hubs',
     nachrichten: 'Mensagens',
-    mediathek: 'Mediateca',
+    mediathek: 'Multimédia',
     dokumente: 'Documentos',
     downloads: 'Transferências',
   },
@@ -239,13 +239,13 @@ export default {
           ],
           alt: [
             'Definições: ligar uma caixa de correio',
-            'Definições: chaves dos contactos',
+            'Contactos: chave PGP num contacto',
           ],
         },
       ],
     },
     mediathek: {
-      augenbraue: 'Mediateca',
+      augenbraue: 'Multimédia',
       titel: 'As tuas imagens, vídeos e gravações',
       abschnitte: [
         {
@@ -259,7 +259,7 @@ export default {
             'Guardado cifrado',
           ],
           alt: [
-            'Álbum da mediateca com paisagens',
+            'Álbum da secção Multimédia com paisagens',
           ],
         },
         {

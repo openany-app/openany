@@ -209,24 +209,15 @@ impl Speicher {
         ziel: Option<&str>,
         abdruck: &str,
     ) -> Ergebnis<Option<String>> {
-        let db = self.db();
-        Ok(if zone == "galerie" {
-            db.query_row(
-                "SELECT uuid FROM medien WHERE abdruck = ?1 AND album IS ?2
-                 AND papierkorb_at IS NULL LIMIT 1",
-                params![abdruck, ziel],
-                |z| z.get(0),
-            )
-            .optional()?
-        } else {
-            db.query_row(
+        Ok(self
+            .db()
+            .query_row(
                 "SELECT uuid FROM dateien WHERE abdruck = ?1 AND zone = ?2 AND eltern IS ?3
                  AND papierkorb_at IS NULL LIMIT 1",
                 params![abdruck, zone, ziel],
                 |z| z.get(0),
             )
-            .optional()?
-        })
+            .optional()?)
     }
 
     /// Nicht übernommen, mit Grund. Hält den Lauf nicht an.
@@ -389,13 +380,14 @@ mod tests {
     #[test]
     fn derselbe_inhalt_im_selben_album_ist_schon_da() {
         let s = speicher();
-        let b = crate::Bild {
+        let b = crate::Datei {
             uuid: "bild-1".into(),
-            album: Some("album-1".into()),
+            zone: "galerie".into(),
+            eltern: Some("album-1".into()),
             abdruck: Some("abc".into()),
             ..Default::default()
         };
-        s.bild_schreiben(&b, crate::Protokoll::Merken).unwrap();
+        s.datei_schreiben(&b, crate::Protokoll::Merken).unwrap();
 
         assert_eq!(
             s.uebernahme_schon_da("galerie", Some("album-1"), "abc")

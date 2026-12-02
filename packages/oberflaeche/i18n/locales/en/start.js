@@ -67,7 +67,7 @@ export default {
   plattformen: 'For Android, Windows, macOS and Linux. iPhone and iPad are in the works.',
   kopfAlt: [
     'Home screen of the app with today, address book, notes, storage and hubs',
-    'Album in the media library with landscape pictures',
+    'Album in Media with landscape pictures',
   ],
   rundgangKnopf: 'Take the tour',
   rundgangLabel: 'Tour',
@@ -76,7 +76,7 @@ export default {
     kalender: 'Calendar',
     hubs: 'Hubs',
     nachrichten: 'Messages',
-    mediathek: 'Media library',
+    mediathek: 'Media',
     dokumente: 'Documents',
     downloads: 'Downloads',
   },
@@ -239,13 +239,13 @@ export default {
           ],
           alt: [
             'Settings: connect an email mailbox',
-            'Settings: contacts’ keys',
+            'Address book: PGP key on a contact',
           ],
         },
       ],
     },
     mediathek: {
-      augenbraue: 'Media library',
+      augenbraue: 'Media',
       titel: 'Your pictures, videos and recordings',
       abschnitte: [
         {
@@ -259,7 +259,7 @@ export default {
             'Stored encrypted',
           ],
           alt: [
-            'Album in the media library with landscape pictures',
+            'Album in Media with landscape pictures',
           ],
         },
         {

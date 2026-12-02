@@ -163,6 +163,19 @@ pub(crate) fn schreiben(k: &Kontakt, uid: &str, foto: Option<&[u8]>) -> String {
     for w in &k.wege {
         z.push(weg_zeile(w));
     }
+    // PGP-Schluessel der E-Mail-Adressen (docs/plan-pgp-am-kontakt.md, P5).
+    // vCard bindet einen Schluessel an keine Adresse; welche er meint, steht
+    // in ihm selbst.
+    for p in k
+        .wege
+        .iter()
+        .filter(|w| w.art == "email")
+        .filter_map(|w| w.pgp.as_ref())
+    {
+        if let Ok(b64) = openany_post::schluessel::fuer_vcard(&p.schluessel) {
+            z.push(format!("KEY;TYPE=PGP;ENCODING=b:{b64}"));
+        }
+    }
     z.push("END:VCARD".into());
     z.iter().map(|l| falten(l) + "\r\n").collect()
 }
@@ -327,6 +340,8 @@ pub(crate) struct Gelesen {
     pub name: String,
     pub foto: Option<Vec<u8>>,
     pub wege: Vec<Weg>,
+    /// Was die Karte als `KEY` traegt und sich lesen liess.
+    pub schluessel: Vec<openany_post::schluessel::FremderSchluessel>,
 }
 
 /// Die erste vCard eines Texts (eine Ressource trägt eine).
@@ -385,6 +400,12 @@ pub(crate) fn lesen(inhalt: &str) -> Option<Gelesen> {
                 g.uid = wert.trim().to_string();
                 continue;
             }
+            "KEY" => {
+                if let Ok(k) = openany_post::schluessel::aus_vcard(&wert) {
+                    g.schluessel.push(k);
+                }
+                continue;
+            }
             "FN" => {
                 g.name = entmaskieren(&wert).trim().to_string();
                 continue;
@@ -429,6 +450,7 @@ pub(crate) fn lesen(inhalt: &str) -> Option<Gelesen> {
                 art: format!("{VCARD}{}", name.to_lowercase()),
                 beschriftung: beschriftung(&p),
                 wert: wert.trim().to_string(),
+                ..Default::default()
             });
             continue;
         };
@@ -456,6 +478,7 @@ pub(crate) fn lesen(inhalt: &str) -> Option<Gelesen> {
             art,
             beschriftung: beschriftung(&p),
             wert: fertig,
+            ..Default::default()
         });
     }
     None
@@ -635,7 +658,13 @@ pub(crate) fn bearbeiten(speicher: &Speicher, a: &Anfrage) -> Result<Antwort, St
                 ..Default::default()
             });
             k.anzeigename = g.name;
-            k.wege = g.wege;
+            // Die Karte traegt (noch) keinen Schluessel; an gleichen Adressen
+            // bleibt er.
+            let vorher = std::mem::replace(&mut k.wege, g.wege);
+            k.pgp_uebernehmen(&vorher);
+            for s in &g.schluessel {
+                crate::pgpkontakt::aus_karte(&mut k, s);
+            }
             k.papierkorb_at = None;
             k.geaendert_at = String::new();
             speicher
@@ -708,6 +737,7 @@ mod tests {
             art: art.into(),
             beschriftung: b.map(Into::into),
             wert: wert.into(),
+            ..Default::default()
         }
     }
 
@@ -744,6 +774,33 @@ mod tests {
         // Die Anschrift kommt als eine Zeile, aus den Teilen der ADR.
         assert_eq!(g.wege[2].wert, "Musterweg 1, 12345 Beispielstadt");
         assert_eq!(g.wege, k.wege);
+    }
+
+    #[test]
+    fn der_pgp_schluessel_reist_als_key() {
+        let eigen = openany_post::schluessel::erzeugen("probe@beispiel.test", "").unwrap();
+        let mut mail = weg("email", None, "probe@beispiel.test");
+        mail.pgp = Some(openany_store::PgpAmWeg {
+            fingerabdruck: eigen.fingerabdruck.clone(),
+            schluessel: eigen.oeffentlich.clone(),
+            ..Default::default()
+        });
+        let k = Kontakt {
+            uuid: "1b637a58-9f50-4c7a-9b81-b3da53918dac".into(),
+            anzeigename: "Probe".into(),
+            wege: vec![mail],
+            ..Default::default()
+        };
+        let text = schreiben(&k, &k.uuid, None);
+        assert!(text.contains("KEY;TYPE=PGP;ENCODING=b:"));
+        let g = lesen(&text).unwrap();
+        assert_eq!(g.schluessel.len(), 1);
+        assert_eq!(g.schluessel[0].fingerabdruck, eigen.fingerabdruck);
+        // Die Wege selbst tragen nichts davon -- und KEY wird nicht durchgereicht.
+        assert!(g
+            .wege
+            .iter()
+            .all(|w| w.pgp.is_none() && !w.art.contains("key")));
     }
 
     #[test]

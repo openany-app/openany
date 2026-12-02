@@ -23,8 +23,7 @@ export default {
         },
         startseite: {
           title: 'Strona startowa',
-          p1: 'Strona startowa pokazuje zwięzłe kafelki wybranych modułów: dzisiejsze terminy, książkę adresową z wyszukiwaniem, trzy ostatnio edytowane notatki, trzy ostatnie pliki z zajętym miejscem i twoje huby. Każdy kafelek prowadzi do swojego modułu; które się pojawiają, ustalasz w ustawieniach w „Moduły na stronie startowej”.',
-          p2: 'Na początku wybrane są wszystkie kafelki. Jeśli odznaczysz wszystkie, pojawi się ekran powitalny: przedstawia wszystkie funkcje i pozwala od razu złożyć kafelki. Wybór niczego nie ukrywa – wszystkie obszary pozostają dostępne przez pasek i menu.',
+          p1: 'Strona startowa pokazuje zwięzłe kafelki wszystkich modułów: dzisiejsze terminy, książkę adresową z wyszukiwaniem, trzy ostatnio edytowane notatki, trzy ostatnie pliki z zajętym miejscem i twoje huby. Każdy kafelek prowadzi do swojego modułu.',
         },
         navigation: {
           title: 'Menu i układ',
@@ -57,8 +56,8 @@ export default {
         },
         einfuegen: {
           title: 'Wstawianie obrazów i plików',
-          p1: 'Przycisk spinacza na pasku narzędzi wstawia do notatki plik z twojego urządzenia. Obrazy pojawiają się jako zwięzły podgląd w samej notatce (pełna rozdzielczość jest w Mediatece), a inne pliki jako link do otwarcia.',
-          p2: 'Wstawione treści są automatycznie porządkowane: obrazy do albumu w Mediatece, pliki tekstowe i Office do segregatora w Dokumentach, cała reszta do folderu plików – zawsze w osobnym obszarze dla notatek.',
+          p1: 'Przycisk spinacza na pasku narzędzi wstawia do notatki plik z twojego urządzenia. Obrazy pojawiają się jako zwięzły podgląd w samej notatce (pełna rozdzielczość jest w sekcji Multimedia), a inne pliki jako link do otwarcia.',
+          p2: 'Wstawione treści są automatycznie porządkowane: obrazy do albumu w sekcji Multimedia, pliki tekstowe i Office do segregatora w Dokumentach, cała reszta do folderu plików – zawsze w osobnym obszarze dla notatek.',
         },
         zitate: {
           title: 'Cytowania i bibliografia',
@@ -91,7 +90,7 @@ export default {
         },
         ordner: {
           title: 'Notatki jako pliki (Zettlr)',
-          p1: 'W aplikacji na komputerze możesz połączyć swój segregator z folderem: otwórz segregator, wybierz w menu „…” pozycję „Połącz z folderem …” i wskaż folder. Każda notatka leży tam jako plik „Id Tytuł.md”, podsegregatory jako podfoldery – tak, jak oczekują tego Zettlr czy Obsidian. To, co tam zmienisz, przemianujesz, przeniesiesz lub utworzysz, aplikacja przejmuje, dopóki działa; jeśli zmieniły się obie strony, powstaje kopia konfliktu. Gdy usuniesz plik, notatka trafia do kosza. Folder leży na komputerze niezaszyfrowany; „Odłącz folder” zostawia pliki na miejscu. Obrazy z notatek leżą obok notatki, pod nazwą z tekstu; nowy obraz, do którego odsyła notatka, trafia do aplikacji (mediateka, album „Notizen: …”).',
+          p1: 'W aplikacji na komputerze możesz połączyć swój segregator z folderem: otwórz segregator, wybierz w menu „…” pozycję „Połącz z folderem …” i wskaż folder. Każda notatka leży tam jako plik „Id Tytuł.md”, podsegregatory jako podfoldery – tak, jak oczekują tego Zettlr czy Obsidian. To, co tam zmienisz, przemianujesz, przeniesiesz lub utworzysz, aplikacja przejmuje, dopóki działa; jeśli zmieniły się obie strony, powstaje kopia konfliktu. Gdy usuniesz plik, notatka trafia do kosza. Folder leży na komputerze niezaszyfrowany; „Odłącz folder” zostawia pliki na miejscu. Obrazy z notatek leżą obok notatki, pod nazwą z tekstu; nowy obraz, do którego odsyła notatka, trafia do aplikacji (sekcja Multimedia, album „Notizen: …”).',
         },
       },
     },
@@ -99,9 +98,13 @@ export default {
       title: 'Dysk',
       subs: {
         aufbau: {
-          title: 'Mediateka, pliki, dokumenty',
-          p1: 'Dysk dzieli się na trzy karty u góry strony: Mediatekę na zdjęcia i filmy, Pliki na wszystko inne i Dokumenty na pisma w segregatorach. Gdy zmieniasz kartę, drugi obszar zostaje taki, jak go zostawiłeś – otwarte foldery i wczytane listy nie znikają.',
+          title: 'Multimedia, pliki, dokumenty',
+          p1: 'Dysk dzieli się na trzy karty u góry strony: Multimedia na zdjęcia i filmy, Pliki na wszystko inne i Dokumenty na pisma w segregatorach. Gdy zmieniasz kartę, drugi obszar zostaje taki, jak go zostawiłeś – otwarte foldery i wczytane listy nie znikają.',
           p2: 'Która karta otwiera się jako pierwsza, gdy wchodzisz na Dysk, ustawiasz w ustawieniach w „Start dysku”; dopóki nic nie wybierzesz, są to Dokumenty.',
+        },
+        wechsel: {
+          title: 'Foldery, które lepiej pasują gdzie indziej',
+          p1: 'Jeśli folder na najwyższym poziomie Plików zawiera tylko zdjęcia, filmy i dźwięk, komunikat w nim raz zapyta, czy przenieść go do Multimediów jako album; jeśli zawiera tylko pliki PDF i Office – czy przenieść go do Dokumentów jako teczkę akt. Nic nie jest przenoszone po cichu. „Zostaw tutaj” zapamiętuje to urządzenie, a foldery udostępnione w hubach nie pytają.',
         },
         dokumente: {
           title: 'Archiwum dokumentów',
@@ -111,7 +114,7 @@ export default {
         texterkennung: {
           title: 'Przeszukiwalne dokumenty',
           p1: 'Jeśli sfotografujesz pismo i zapiszesz je w segregatorze – przyciskiem aparatu albo jako zdjęcie ze swojej kolekcji – automatycznie powstanie PDF z niewidoczną warstwą tekstu. Dokument wygląda jak twoje zdjęcie, ale da się go przeszukiwać, zaznaczać, kopiować i odczytywać na głos. Rozpoznawanie działa na twoim urządzeniu – obraz nigdzie nie jest wysyłany.',
-          p2: 'Jeśli zapisujesz kilka zdjęć naraz, pojawi się pytanie, czy mają tworzyć jeden dokument wielostronicowy – np. strony listu – czy osobne. Samo zdjęcie nie jest dodatkowo zapisywane; kto chce zachować obraz, zapisuje go w Mediatece. Za pierwszym razem konwersja trwa dłużej, bo rozpoznawanie tekstu wczytuje się jednorazowo i zostaje zapisane.',
+          p2: 'Jeśli zapisujesz kilka zdjęć naraz, pojawi się pytanie, czy mają tworzyć jeden dokument wielostronicowy – np. strony listu – czy osobne. Samo zdjęcie nie jest dodatkowo zapisywane; kto chce zachować obraz, zapisuje go w sekcji Multimedia. Za pierwszym razem konwersja trwa dłużej, bo rozpoznawanie tekstu wczytuje się jednorazowo i zostaje zapisane.',
           p3: 'Jeśli w segregatorze jest już zeskanowany PDF, możesz zastosować rozpoznawanie później: „Rozpoznaj tekst” czyta dokument strona po stronie. Jeśli papier jest czysto biały, strony pozostają bez zmian i dochodzi tylko tekst. Jeśli są szare lub nierówno oświetlone – jak sfotografowana kartka – zostaną dodatkowo rozjaśnione; komunikat na końcu powie, co się stało. Jeśli PDF był już przeszukiwalny, pozostaje nietknięty.',
         },
         dateien: {
@@ -121,7 +124,7 @@ export default {
         },
         suche: {
           title: 'Wyszukiwanie',
-          p1: 'Lupa w Plikach i Dokumentach otwiera pole wyszukiwania, które przeszukuje wszystkie foldery lub segregatory naraz, a nie tylko ten otwarty. Kliknięcie wyniku otwiera plik; obok widać, gdzie leży, a kliknięcie tej ścieżki przenosi cię do folderu.',
+          p1: 'Lupa po prawej stronie kart Pliki, Multimedia i Dokumenty otwiera pole wyszukiwania, które przeszukuje wszystkie trzy obszary naraz – wszystkie foldery, albumy i segregatory, nie tylko ten otwarty. Kliknięcie wyniku otwiera plik, folder lub album; obraz otwiera swój album. Obok widać, gdzie leży, a kliknięcie tej informacji prowadzi tam. Multimedia są wyszukiwane po nazwie.',
           p2: 'Wyszukiwanie znajduje nie tylko po nazwie, ale też w treści: w PDF-ach, tekstach Word i OpenDocument oraz plikach tekstowych, CSV i Markdown do 50 MB. Openany czyta ten tekst stopniowo w tle, dopóki Dysk jest otwarty; zanim przeczyta wszystko, wyszukiwanie mówi, ile plików na razie znajdzie tylko po nazwie. Przy trafieniu w treści lista pokazuje fragment z wyróżnionym szukanym słowem. Zeskanowane PDF-y bez warstwy tekstu pojawią się dopiero po zastosowaniu „Rozpoznaj tekst”.',
         },
         pdf: {
@@ -131,24 +134,24 @@ export default {
           p3: 'Do zakreśleń i linii możesz dodawać komentarze: wybierz „Komentarze” i dotknij miejsca; ten sam widok wyświetla wszystkie komentarze dokumentu. Wszystko zapisuje się jako zwykłe adnotacje PDF, które pokazują też inne programy. Przy pierwszym zapisie Openany przenosi poprzednią wersję do kosza, więc możesz wrócić do oryginału; jeśli opuszczasz PDF z niezapisanymi zmianami, najpierw zapyta.',
         },
         galerie: {
-          title: 'Mediateka i albumy',
-          p1: 'W karcie „Mediateka” są twoje zdjęcia i filmy – w albumach z miniaturami albo, bez albumu, poniżej w „Multimedia”. Albumy można zagnieżdżać – np. jeden album na podróż z podalbumem na każdy dzień – i w każdej chwili przenosić. Przeglądarka przewija wszystkie zdjęcia albumu. Zdjęcie przenosisz w dużym widoku; przytrzymanie w siatce pozwala wybrać kilka i razem je przenieść lub usunąć. Co można zrobić z otwartym albumem, znajdziesz w „…” po prawej stronie paska ścieżki.',
+          title: 'Multimedia i albumy',
+          p1: 'W karcie „Multimedia” są twoje zdjęcia i filmy – w albumach z miniaturami albo, bez albumu, poniżej w „Multimedia”. Albumy można zagnieżdżać – np. jeden album na podróż z podalbumem na każdy dzień – i w każdej chwili przenosić. Przeglądarka przewija wszystkie zdjęcia albumu. Zdjęcie przenosisz w dużym widoku; przytrzymanie w siatce pozwala wybrać kilka i razem je przenieść lub usunąć. Co można zrobić z otwartym albumem, znajdziesz w „…” po prawej stronie paska ścieżki.',
           p2: 'Najnowsze ujęcie jest na górze, pogrupowane według miesięcy z nagłówkiem dla każdego miesiąca. Liczy się data wykonania z danych zdjęcia; jeśli jej brak – np. przy zrzutach ekranu lub edytowanych obrazach – liczy się dzień przesłania.',
-          p3: 'W dużym widoku pobierasz zdjęcie lub film jako oryginalny plik: na telefonie do folderu Download, na komputerze w wybrane miejsce. Albumy można udostępnić hubowi w „Udostępnienia”. Oryginały zostają u ciebie. W „Akcjach” albumu prześlesz własną okładkę; nie liczy się jako element.',
+          p3: 'W dużym widoku pobierasz zdjęcie lub film jako oryginalny plik: na telefonie do folderu Download, na komputerze w wybrane miejsce. Albumy można udostępnić hubowi w „Udostępnienia”. Oryginały zostają u ciebie.',
         },
         fotosVomGeraet: {
           title: "Zdjęcia z urządzenia",
-          p1: "Na Androidzie w mediatece „Dodaj” → „Dodaj zdjęcia z urządzenia” przejmuje zdjęcia i filmy, które już są na urządzeniu: wszystkie, tylko wybrane albumy urządzenia albo od wybranej daty. Albumy urządzenia stają się albumami o tej samej nazwie w openany; wcześniej widać, czy starczy miejsca, a to, co już przejęto, zostaje pominięte. Jeśli urządzenie jest połączone z openany.de, raz wybierasz, jak trafiają zdjęcia: na openany.de – wtedy na urządzeniu zostaje tylko podgląd i nic nie zajmuje miejsca podwójnie – albo jako kopia na tym urządzeniu.",
-          p2: "Dzięki „Dodawaj nowe zdjęcia automatycznie” – w mediatece pod „Dodaj” albo w Ustawienia → Pamięć i kopia zapasowa – to, co aparat zrobi od teraz, samo trafia do mediateki, nawet gdy openany nie jest otwarte: z wybranych albumów urządzenia, od chwili włączenia. Na życzenie tylko przez Wi-Fi albo tylko podczas ładowania. Android ogranicza pracę w tle, więc zdjęcia przychodzą z pewnym opóźnieniem. Na openany.de liczą się do twojej pamięci. Jeśli używasz Zdjęć Google, wyłącz tam kopię zapasową – inaczej obie aplikacje wysyłają.",
+          p1: "Na Androidzie w sekcji Multimedia „Dodaj” → „Dodaj zdjęcia z urządzenia” przejmuje zdjęcia i filmy, które już są na urządzeniu: wszystkie, tylko wybrane albumy urządzenia albo od wybranej daty. Albumy urządzenia stają się albumami o tej samej nazwie w openany; wcześniej widać, czy starczy miejsca, a to, co już przejęto, zostaje pominięte. Jeśli urządzenie jest połączone z openany.de, raz wybierasz, jak trafiają zdjęcia: na openany.de – wtedy na urządzeniu zostaje tylko podgląd i nic nie zajmuje miejsca podwójnie – albo jako kopia na tym urządzeniu.",
+          p2: "Dzięki „Dodawaj nowe zdjęcia automatycznie” – w sekcji Multimedia pod „Dodaj” albo w Ustawienia → Pamięć i kopia zapasowa – to, co aparat zrobi od teraz, samo trafia do sekcji Multimedia, nawet gdy openany nie jest otwarte: z wybranych albumów urządzenia, od chwili włączenia. Na życzenie tylko przez Wi-Fi albo tylko podczas ładowania. Android ogranicza pracę w tle, więc zdjęcia przychodzą z pewnym opóźnieniem. Na openany.de liczą się do twojej pamięci. Jeśli używasz Zdjęć Google, wyłącz tam kopię zapasową – inaczej obie aplikacje wysyłają.",
         },
         videos: {
           title: 'Filmy i aparat',
-          p1: 'Oprócz zdjęć Mediateka przyjmuje też filmy. Pojawiają się jako kafelek z kadrem; dotknięcie otwiera je w aplikacji wideo na urządzeniu.',
-          p2: 'Na telefonie i tablecie Mediateka i każdy album mają dwa przyciski aparatu: jeden do zdjęcia, drugi do filmu. Nagranie trafia od razu tam, gdzie jesteś. Na komputerze tych przycisków nie ma; przesyłasz jak zwykle.',
+          p1: 'Oprócz zdjęć Multimedia przyjmuje też filmy. Pojawiają się jako kafelek z kadrem; dotknięcie otwiera je w aplikacji wideo na urządzeniu.',
+          p2: 'Na telefonie i tablecie Multimedia i każdy album mają dwa przyciski aparatu: jeden do zdjęcia, drugi do filmu. Nagranie trafia od razu tam, gdzie jesteś. Na komputerze tych przycisków nie ma; przesyłasz jak zwykle.',
         },
         ton: {
           title: 'Nagrania dźwięku i muzyka',
-          p1: 'Mediateka przechowuje też pliki dźwiękowe, np. MP3 lub M4A. Pojawiają się jako kafelek z nazwą i czasem trwania; dotknięcie odtwarza je w aplikacji. Pliki dźwiękowe z zewnątrz też tu trafiają.',
+          p1: 'Multimedia przechowuje też pliki dźwiękowe, np. MP3 lub M4A. Pojawiają się jako kafelek z nazwą i czasem trwania; dotknięcie odtwarza je w aplikacji. Pliki dźwiękowe z zewnątrz też tu trafiają.',
           p2: 'Przycisk mikrofonu nagrywa bezpośrednio, z pauzą, odrzuceniem i zapisem. Nagranie trafia do otwartego albumu, a w innym wypadku do albumu „Nagrania”. Na Androidzie działa też przy wyłączonym ekranie, co pokazuje powiadomienie. Na Linuksie tego przycisku nie ma.',
           p3: 'Na Androidzie (od wersji 10) i Windows możesz zamiast mikrofonu wybrać dźwięk systemowy. System za każdym razem prosi o zgodę. Niektóre aplikacje to blokują, a rozmów telefonicznych nie da się nagrać. Rozmowy nagrywaj tylko za zgodą wszystkich uczestników.',
         },
@@ -171,7 +174,7 @@ export default {
       subs: {
         verwalten: {
           title: 'Kilka kalendarzy',
-          p1: 'Możesz prowadzić obok siebie dowolnie wiele kalendarzy – np. prywatny, rodzinny, klubowy – każdy z własnym kolorem. Kliknięcie pokazuje lub ukrywa kalendarz. U góry przełączasz między miesiącem, tygodniem i dniem; tydzień i dzień pokazują terminy według godzin, a minione są dyskretnie wyszarzone. Na telefonie i tablecie przewracasz strony przesunięciem palca: w miesiącu w górę i w dół, w tygodniu i dniu na boki. Na komputerze służą do tego strzałki.',
+          p1: 'Możesz prowadzić obok siebie dowolnie wiele kalendarzy – np. prywatny, rodzinny, klubowy – każdy z własnym kolorem. Kliknięcie pokazuje lub ukrywa kalendarz. U góry przełączasz między miesiącem, tygodniem i dniem; tydzień i dzień pokazują terminy według godzin, a minione są dyskretnie wyszarzone. Na telefonie i tablecie przewracasz strony, przesuwając palcem na boki, a na komputerze strzałkami. W miesiącu przesunięcie w górę zmniejsza miesiąc, a pod nim pojawiają się terminy wybranego dnia; tę listę też przewracasz na boki, a przesunięcie w dół przywraca cały miesiąc. Jeśli nie wszystkie terminy dnia mieszczą się w jego polu, „+N” pokazuje, ilu brakuje; dotknięcie pokazuje cały dzień.',
         },
         termine: {
           title: 'Dodawanie terminów',
@@ -272,7 +275,7 @@ export default {
         pgp: {
           title: 'Szyfrowany e-mail z OpenPGP',
           p1: 'Maile możesz szyfrować end-to-end za pomocą OpenPGP. Każda skrzynka potrzebuje do tego własnego klucza: w ustawieniach przy skrzynce tworzysz go przyciskiem „Utwórz klucz” – albo, jeśli już używasz tej skrzynki z PGP, np. w Thunderbirdzie, wczytujesz istniejący przez „Wczytaj klucz”, aby oba programy czytały te same maile. Klucz prywatny jest tylko na tym urządzeniu. „Zapisz kopię zapasową” zapisuje go, zamkniętego hasłem, w folderze pobranych; „Zapisz klucz publiczny” daje ci plik, który wysyłasz innym.',
-          p2: 'Klucze publiczne twoich kontaktów aplikacja sama zbiera w „Klucze kontaktów” z maili, które je dołączają. Jeśli jakiegoś brak, szukasz go po adresie – na życzenie także w keys.openpgp.org, który dowie się wtedy, o kogo pytasz – albo wczytujesz z pliku. Najlepiej raz porównaj odcisk palca z rozmówcą; jeśli klucz się zmieni, aplikacja to zaznaczy.',
+          p2: 'Klucze publiczne twoich rozmówców leżą przy ich kontakcie w książce adresowej, przy odpowiednim adresie e-mail – zaszyfrowane end-to-end na wszystkich twoich urządzeniach. Przychodzą same z e-mailami, które je zawierają, oraz od dostawcy poczty drugiej osoby; jeśli któregoś brakuje, szukasz go przy kontakcie (na życzenie także w keys.openpgp.org, który dowie się wtedy, o kogo pytasz) albo wczytujesz z pliku. Jeśli piszesz zaszyfrowaną wiadomość na adres, którego nie ma w żadnym kontakcie, aplikacja tworzy kontakt nazwany tak jak adres. Gdy klucz się zmieni, aplikacja nie zastępuje po cichu starego, tylko zaznacza to przy kontakcie.',
           p3: 'Przy pisaniu włączasz „Wyślij zaszyfrowane”; pod spodem widać, czy klucz odbiorcy jest znany. Jeśli odpowiadasz na zaszyfrowany mail, przełącznik jest już włączony. W historii maile mają oznaczenie „zaszyfrowane”, a jeśli są podpisane, „podpisane” – albo ostrzeżenie, gdy podpis się nie zgadza.',
         },
         vorOrt: {
@@ -300,7 +303,7 @@ export default {
         },
         vcard: {
           title: 'Zapis i wczytywanie vCard',
-          p1: 'W Ustawieniach → Książka adresowa zapiszesz wszystkie kontakty jako plik vCard albo wczytasz plik z innego programu. Wczytywanie tylko dodaje: istniejące kontakty są rozpoznawane po identyfikatorze lub nazwie i zachowują to, co mają. Sam plik nie jest szyfrowany – przechowuj go odpowiednio.',
+          p1: 'W Ustawieniach → Książka adresowa zapiszesz wszystkie kontakty jako plik vCard albo wczytasz plik z innego programu. Wczytywanie tylko dodaje: istniejące kontakty są rozpoznawane po identyfikatorze lub nazwie i zachowują to, co mają. Sam plik nie jest szyfrowany – przechowuj go odpowiednio. Klucze PGP wędrują razem z nimi; przy wczytywaniu tylko uzupełniają i nigdy nie zastępują innego.',
         },
         imTelefon: {
           title: "W kontaktach telefonu",
@@ -314,15 +317,15 @@ export default {
           title: 'Numer bezpieczeństwa',
           p1: 'Numerem bezpieczeństwa sprawdzasz, że nikt nie czyta po drodze – nawet openany.de. Otwórz go w kontakcie w sekcji „Bezpieczeństwo” albo w wiadomościach po otwarciu rozmowy z widoku „Według kontaktu”. Porównajcie dwanaście grup cyfr na obu urządzeniach; jeśli się zgadzają, stuknij „Zgadza się”. Wiadomości tej osoby mają wtedy znaczek przy kłódce. Jeśli jej klucz później się zmieni, np. po utracie urządzenia, znaczek znika, a komunikat prosi o ponowne porównanie.',
         },
+        schluessel: {
+          title: 'Klucze PGP',
+          p1: 'Przy każdym adresie e-mail kontaktu może leżeć jego publiczny klucz PGP; nim szyfrujesz e-maile do tej osoby. Jeśli ktoś z twojej książki adresowej wyśle swój klucz w e-mailu, trafi on sam do kontaktu. W „Klucze PGP” widzisz odcisk; porównajcie go raz, np. przez telefon, i dotknij „Zgadza się”. Przy e-mailu od kogoś bez kontaktu „Dodaj jako kontakt” tworzy go – razem z kluczem, jeśli e-mail go zawierał.',
+        },
       },
     },
     settings: {
       title: 'Ustawienia i konto',
       subs: {
-        module: {
-          title: 'Moduły na stronie startowej',
-          p1: 'Tutaj wybierasz, które moduły pojawią się jako kafelek na stronie startowej – Notatki, Kalendarz, Dysk, Huby i Książka adresowa. Wybór niczego nie ukrywa; wszystkie moduły pozostają dostępne. Bez wyboru strona startowa pokazuje ekran powitalny.',
-        },
         spracheDesign: {
           title: 'Wygląd i język',
           p1: 'W „Wygląd” wybierasz jeden z dwóch wyglądów: „Klarowny” w morskim odcieniu z ostrzejszymi rogami i spokojnym tłem albo „Liliowy” z zaokrąglonymi rogami i tłem we wzór. Oba są w wersji jasnej i ciemnej – to przełączasz niezależnie przełącznikiem w nagłówku lub w menu na telefonie. W „Język” ustawiasz, w jakim języku Openany do ciebie mówi: niemieckim, angielskim, hiszpańskim, francuskim, portugalskim, polskim lub ukraińskim. Dopóki nie wybierzesz, podąża za językiem urządzenia lub przeglądarki; jeśli go tu nie ma, Openany mówi po angielsku.',
@@ -352,7 +355,7 @@ export default {
           title: 'Pamięć na tym urządzeniu',
           p1: 'W „Pamięć na tym urządzeniu” decydujesz, co tu leży. „Zachowaj wszystko” pobiera wszystko z Twoich albumów, segregatorów i folderów, dopóki jest miejsce; to opcja dla komputerów i tabletów. Przy „Wybrane albumy, segregatory i foldery” leży tu tylko to, co wybierzesz w Pamięci przez „Zachowaj na tym urządzeniu”; z całej reszty widzisz tylko nazwę. Nowe zdjęcia z aparatu trafiają do albumu „Aparat”. To, co nie leży w albumie, segregatorze ani folderze, zostaje na swoim urządzeniu i nigdy nie jest synchronizowane.',
           p2: 'Na serwer trafiają notatki, kalendarze, kontakty, wiadomości oraz nazwy albumów, segregatorów i folderów. Zdjęcia i pliki trafiają tam tylko wtedy, gdy są udostępnione w hubie, dołączone do notatki lub gdy wybierzesz „Umieść na serwerze”, pojedynczo albo dla całego albumu, segregatora czy folderu. Całą resztę Twoje urządzenia synchronizują bezpośrednio między sobą. „Usuń z serwera” niczego nie kasuje: Twoje urządzenia zachowują swoje kopie, a ostatnia kopia zawsze zostaje.',
-          p3: 'W „Pamięć na tym urządzeniu” widzisz też, ile leży na serwerze, w podziale na wiadomości, notatki, mediatekę, pliki i dokumenty.',
+          p3: 'W „Pamięć na tym urządzeniu” widzisz też, ile leży na serwerze, w podziale na wiadomości, notatki, sekcję Multimedia, pliki i dokumenty.',
         },
         sofort: {
           title: 'Powiadamiaj od razu',
@@ -365,7 +368,7 @@ export default {
         },
         sicherung: {
           title: 'Kopia zapasowa w jednym pliku',
-          p1: 'W „Kopia zapasowa” przyciskiem „Utwórz kopię” tworzysz zaszyfrowany plik ze wszystkim, co Openany ma na tym urządzeniu: notatkami, kalendarzem, kontaktami, plikami, mediateką, hubami, wiadomościami i skrzynkami pocztowymi razem z hasłem i własnym kluczem OpenPGP. Aplikacja proponuje hasło z sześciu słów; zapisz je i przechowuj osobno od pliku. Bez niego pliku nie da się otworzyć – nawet nam.',
+          p1: 'W „Kopia zapasowa” przyciskiem „Utwórz kopię” tworzysz zaszyfrowany plik ze wszystkim, co Openany ma na tym urządzeniu: notatkami, kalendarzem, kontaktami, plikami, sekcją Multimedia, hubami, wiadomościami i skrzynkami pocztowymi razem z hasłem i własnym kluczem OpenPGP. Aplikacja proponuje hasło z sześciu słów; zapisz je i przechowuj osobno od pliku. Bez niego pliku nie da się otworzyć – nawet nam.',
           p2: 'Przyciskiem „Przywróć kopię” otwierasz taki plik na innym urządzeniu. Zastępuje wszystko, co tam było; potem połączenie z openany.de jest usunięte, a urządzenia w pobliżu parujesz od nowa. To, co identyfikuje urządzenie, nie jest dołączane.',
         },
         tresor: {

@@ -5,24 +5,21 @@
 // Silbentrennung, Fußnoten und Tabellen.
 //
 // WARUM typst.ts UND NICHT typst-wasm: typst-wasm braucht gemeinsamen
-// Speicher (SharedArrayBuffer, also eine „cross-origin isolated" Webapp)
+// Speicher (SharedArrayBuffer, also eine „cross-origin isolated" Seite)
 // oder JSPI. Firefox auf Android hat beides nicht, Safari kein JSPI. typst.ts läuft ohne.
 //
 // DER SATZ-KERN IST GROSS: 28 MB, gepackt etwa 11 MB. Er wird erst beim
 // ersten PDF geladen -- dieses Modul kommt nur über einen dynamischen Import
-// herein -- und liegt danach im Cache des Browsers (Vite hängt einen
-// Inhalts-Hash an den Namen, Caddy liefert /assets/* `immutable`).
-// Gemessen: erstes Laden am Telefon 4,8 s, jedes PDF danach 0,1 s.
+// herein. Gemessen: erstes Laden am Telefon 4,8 s, jedes PDF danach 0,1 s.
 //
-// ALLES VON openany.de: Satz-Kern und Schriften liefert die Webapp selbst
-// aus, ohne CDN.
+// ALLES AUS DER APP: Satz-Kern und Schriften bringt sie selbst mit, ohne CDN.
 //
 // KEIN `loadFonts` VON typst.ts. Dessen Schriften-Lader baut in seiner
 // ersten Zeile `Function('m', 'return import(m)')` -- ein Kniff, um unter
-// Node Pakete nachzuladen, der aber auch im Browser läuft. Die CSP von
-// openany.de verbietet das (kein 'unsafe-eval'), und der Start bräche ab.
+// Node Pakete nachzuladen, der aber auch im Browser läuft. Die CSP der App
+// verbietet das (kein 'unsafe-eval'), und der Start bräche ab.
 // Auch `disableDefaultFontAssets()` läuft über diesen Lader. Die CSP
-// aufzuweichen hieße, die ganze Webapp schlechter zu schützen; deshalb steht
+// aufzuweichen hieße, die ganze App schlechter zu schützen; deshalb steht
 // hier ein eigener Lader, der die Schriften direkt übergibt.
 import kernUrl from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm?url';
 import serifRegular from '@typst-wasm/fonts/LibertinusSerif-Regular.otf?url';

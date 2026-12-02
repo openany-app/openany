@@ -106,6 +106,59 @@ pub struct Weg {
     pub beschriftung: Option<String>,
     #[serde(rename = "value")]
     pub wert: String,
+    /// Nur an E-Mail-Wegen: der oeffentliche PGP-Schluessel dieser Adresse
+    /// (docs/plan-pgp-am-kontakt.md im openany-Repo). Abwesend heisst "keiner
+    /// bekannt"; geschrieben wird das Feld nur, wenn es einen gibt, damit
+    /// Wege ohne Schluessel byte-gleich bleiben.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pgp: Option<PgpAmWeg>,
+}
+
+/// Der oeffentliche PGP-Schluessel an einem E-Mail-Weg.
+///
+/// Er liegt im Kontakt und reist damit Ende-zu-Ende verschluesselt auf alle
+/// eigenen Geraete; eine Sammlung nur auf dem Geraet gibt es nicht mehr.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PgpAmWeg {
+    /// Gross geschrieben, ohne Leerzeichen.
+    #[serde(rename = "fingerprint")]
+    pub fingerabdruck: String,
+    /// Der Schluessel als Text (armored).
+    #[serde(rename = "key")]
+    pub schluessel: String,
+    /// `autocrypt`, `wkd`, `keyserver` oder `datei`.
+    #[serde(rename = "source", default)]
+    pub quelle: String,
+    /// Per Vergleich des Fingerabdrucks bestaetigt.
+    #[serde(rename = "checked", default)]
+    pub bestaetigt: bool,
+    /// Seit wann dieser Schluessel hier steht (RFC 3339).
+    #[serde(rename = "since", default)]
+    pub seit: String,
+    /// Ein anderer Schluessel wurde gesehen, aber nicht uebernommen. Er
+    /// ersetzt den bisherigen nie still; ueber den Abgleich sehen alle
+    /// Geraete den Hinweis.
+    #[serde(rename = "new", default, skip_serializing_if = "Option::is_none")]
+    pub neu: Option<PgpGesehen>,
+}
+
+/// Ein gesehener, nicht uebernommener Schluessel (`PgpAmWeg::neu`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PgpGesehen {
+    #[serde(rename = "fingerprint")]
+    pub fingerabdruck: String,
+    #[serde(rename = "key")]
+    pub schluessel: String,
+    #[serde(rename = "source", default)]
+    pub quelle: String,
+    #[serde(rename = "seen", default)]
+    pub gesehen: String,
+}
+
+/// Zwei E-Mail-Adressen sind gleich, wenn sie es ohne Gross- und
+/// Kleinschreibung und umgebende Leerzeichen sind.
+pub fn adresse_gleich(a: &str, b: &str) -> bool {
+    a.trim().eq_ignore_ascii_case(b.trim())
 }
 
 /// Ein per Sicherheitsnummer geprueftes Konto: der openany-Name und der
@@ -137,6 +190,34 @@ pub struct Kontakt {
 }
 
 impl Kontakt {
+    /// Der PGP-Schluessel zu einer E-Mail-Adresse dieses Kontakts.
+    pub fn pgp_fuer(&self, adresse: &str) -> Option<&PgpAmWeg> {
+        self.wege
+            .iter()
+            .filter(|w| w.art == "email" && adresse_gleich(&w.wert, adresse))
+            .find_map(|w| w.pgp.as_ref())
+    }
+
+    /// Schluessel von vorher an die neuen Wege haengen, wo dieselbe Adresse
+    /// bleibt und der neue Weg selbst keinen traegt.
+    ///
+    /// Fuer jeden, der einen Kontakt aus einer anderen Quelle neu schreibt
+    /// (Bearbeiten in der Oberflaeche, Adressbuch des Telefons, CardDAV):
+    /// Diese Quellen kennen den Schluessel nicht und liessen ihn sonst still
+    /// fallen. Entfernen geht deshalb ueber einen eigenen Weg, nicht hierher.
+    pub fn pgp_uebernehmen(&mut self, vorher: &[Weg]) {
+        for w in self
+            .wege
+            .iter_mut()
+            .filter(|w| w.art == "email" && w.pgp.is_none())
+        {
+            w.pgp = vorher
+                .iter()
+                .filter(|v| v.art == "email" && adresse_gleich(&v.wert, &w.wert))
+                .find_map(|v| v.pgp.clone());
+        }
+    }
+
     /// Der erste Weg einer Art -- etwa die Matrix-Kennung.
     pub fn kennung(&self, art: &str) -> Option<&str> {
         self.wege
@@ -175,8 +256,6 @@ fn tabelle(art: &Art) -> Option<(&'static str, &'static str)> {
         Art::Termin => Some(("termine", "uuid")),
         Art::Kontakt => Some(("kontakte", "uuid")),
         Art::Datei => Some(("dateien", "uuid")),
-        Art::Album => Some(("alben", "uuid")),
-        Art::Medium => Some(("medien", "uuid")),
         // NOTIZANHAENGE FEHLEN HIER MIT ABSICHT: Ihr Schluessel ist zweiteilig (Mappe und Pfad), und
         // diese Tabelle kennt nur EINE Spalte. `loeschen` hat dafuer einen
         // eigenen Zweig; `papierkorb` bleibt bei `false`, denn eine Zuordnung
@@ -464,6 +543,22 @@ impl Speicher {
             |z| z.get(0),
         )?;
         Ok(n as usize)
+    }
+
+    /// Der lebendige Kontakt mit dieser E-Mail-Adresse; gibt es mehrere, der
+    /// zuletzt geaenderte.
+    pub fn kontakt_mit_adresse(&self, adresse: &str) -> Ergebnis<Option<Kontakt>> {
+        let mut treffer: Vec<Kontakt> = self
+            .kontakte()?
+            .into_iter()
+            .filter(|k| {
+                k.wege
+                    .iter()
+                    .any(|w| w.art == "email" && adresse_gleich(&w.wert, adresse))
+            })
+            .collect();
+        treffer.sort_by(|a, b| b.geaendert_at.cmp(&a.geaendert_at));
+        Ok(treffer.into_iter().next())
     }
 
     pub fn kontakte(&self) -> Ergebnis<Vec<Kontakt>> {
@@ -946,6 +1041,141 @@ mod tests {
         assert_ne!(a.abdruck(), b.abdruck());
     }
 
+    fn pgp(fp: &str) -> PgpAmWeg {
+        PgpAmWeg {
+            fingerabdruck: fp.into(),
+            schluessel: format!("-----BEGIN PGP PUBLIC KEY BLOCK-----{fp}"),
+            quelle: "autocrypt".into(),
+            seit: "2026-11-30T12:00:00Z".into(),
+            ..Default::default()
+        }
+    }
+
+    fn mail(adresse: &str, schluessel: Option<PgpAmWeg>) -> Weg {
+        Weg {
+            art: "email".into(),
+            wert: adresse.into(),
+            pgp: schluessel,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn ein_weg_ohne_schluessel_bleibt_byte_gleich() {
+        // Ältere Fassungen schreiben und lesen Wege ohne `pgp`; die Form
+        // darf sich für sie nicht ändern.
+        let json = serde_json::to_string(&mail("a@beispiel.test", None)).unwrap();
+        assert_eq!(
+            json,
+            r#"{"kind":"email","label":null,"value":"a@beispiel.test"}"#
+        );
+        let zurueck: Weg =
+            serde_json::from_str(r#"{"kind":"email","value":"a@beispiel.test"}"#).unwrap();
+        assert_eq!(zurueck.pgp, None);
+    }
+
+    #[test]
+    fn der_schluessel_reist_mit_dem_weg_hin_und_zurueck() {
+        let mut k = pgp("ABCD");
+        k.neu = Some(PgpGesehen {
+            fingerabdruck: "EF01".into(),
+            schluessel: "neu".into(),
+            quelle: "wkd".into(),
+            gesehen: "2026-12-01T09:00:00Z".into(),
+        });
+        let w = mail("a@beispiel.test", Some(k));
+        let json = serde_json::to_value(&w).unwrap();
+        assert_eq!(json["pgp"]["fingerprint"], "ABCD");
+        assert_eq!(json["pgp"]["new"]["fingerprint"], "EF01");
+        assert_eq!(serde_json::from_value::<Weg>(json).unwrap(), w);
+    }
+
+    #[test]
+    fn ein_schluessel_aendert_den_abdruck() {
+        let ohne = Kontakt {
+            uuid: "c".into(),
+            anzeigename: "Max".into(),
+            wege: vec![mail("max@beispiel.test", None)],
+            ..Default::default()
+        };
+        let mit = Kontakt {
+            wege: vec![mail("max@beispiel.test", Some(pgp("ABCD")))],
+            ..ohne.clone()
+        };
+        assert_ne!(ohne.abdruck(), mit.abdruck());
+    }
+
+    #[test]
+    fn schluessel_bleiben_an_gleichen_adressen() {
+        let vorher = vec![
+            mail("Max@Beispiel.test", Some(pgp("ALT"))),
+            mail("weg@beispiel.test", Some(pgp("WEG"))),
+        ];
+        let mut k = Kontakt {
+            wege: vec![
+                // gleiche Adresse, anders geschrieben: übernimmt
+                mail(" max@beispiel.test ", None),
+                // trägt selbst einen: bleibt
+                mail("neu@beispiel.test", Some(pgp("NEU"))),
+                // neue Adresse ohne Vorgänger: bleibt ohne
+                mail("andere@beispiel.test", None),
+            ],
+            ..Default::default()
+        };
+        k.pgp_uebernehmen(&vorher);
+        assert_eq!(k.wege[0].pgp.as_ref().unwrap().fingerabdruck, "ALT");
+        assert_eq!(k.wege[1].pgp.as_ref().unwrap().fingerabdruck, "NEU");
+        assert_eq!(k.wege[2].pgp, None);
+        assert_eq!(
+            k.pgp_fuer("MAX@beispiel.test").unwrap().fingerabdruck,
+            "ALT"
+        );
+        assert!(k.pgp_fuer("weg@beispiel.test").is_none());
+    }
+
+    #[test]
+    fn der_kontakt_zu_einer_adresse_ist_der_zuletzt_geaenderte_lebendige() {
+        let s = speicher();
+        let kontakt = |uuid: &str, geaendert: &str, papierkorb: Option<&str>| Kontakt {
+            uuid: uuid.into(),
+            anzeigename: uuid.into(),
+            wege: vec![mail("max@beispiel.test", Some(pgp(uuid)))],
+            geaendert_at: geaendert.into(),
+            papierkorb_at: papierkorb.map(Into::into),
+            ..Default::default()
+        };
+        s.kontakt_schreiben(
+            &kontakt("alt", "2026-01-01T00:00:00Z", None),
+            Protokoll::Still,
+        )
+        .unwrap();
+        s.kontakt_schreiben(
+            &kontakt("neu", "2026-06-01T00:00:00Z", None),
+            Protokoll::Still,
+        )
+        .unwrap();
+        s.kontakt_schreiben(
+            &kontakt(
+                "geloescht",
+                "2026-09-01T00:00:00Z",
+                Some("2026-09-02T00:00:00Z"),
+            ),
+            Protokoll::Still,
+        )
+        .unwrap();
+
+        let k = s.kontakt_mit_adresse("MAX@beispiel.test").unwrap().unwrap();
+        assert_eq!(k.uuid, "neu");
+        assert_eq!(
+            k.pgp_fuer("max@beispiel.test").unwrap().fingerabdruck,
+            "neu"
+        );
+        assert!(s
+            .kontakt_mit_adresse("niemand@beispiel.test")
+            .unwrap()
+            .is_none());
+    }
+
     #[test]
     fn wege_kommen_in_ihrer_reihenfolge_zurueck() {
         let s = speicher();
@@ -954,21 +1184,25 @@ mod tests {
                 art: "phone".into(),
                 beschriftung: Some("mobil".into()),
                 wert: "0171".into(),
+                ..Default::default()
             },
             Weg {
                 art: "matrix".into(),
                 beschriftung: None,
                 wert: "@h:m.org".into(),
+                ..Default::default()
             },
             Weg {
                 art: "vcard:nickname".into(),
                 beschriftung: None,
                 wert: "Hanni".into(),
+                ..Default::default()
             },
             Weg {
                 art: "phone".into(),
                 beschriftung: Some("dienst".into()),
                 wert: "030".into(),
+                ..Default::default()
             },
         ];
 

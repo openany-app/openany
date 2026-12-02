@@ -57,8 +57,8 @@ describe('kontaktwege', () => {
    *
    * Ein Klick darauf oeffnet die Nachrichten mit vorgemerktem Empfaenger --
    * kein `tel:`, kein `mailto:`, sondern jemand mit einem Konto hier. Was
-   * diese Funktion zurueckgibt, ist deshalb ein NAME und keine Adresse: Die
-   * Webapp baut daraus eine Route, `openany-app` einen Bildschirm.
+   * diese Funktion zurueckgibt, ist deshalb ein NAME und keine Adresse; wohin
+   * er fuehrt, weiss der Rahmen.
    */
   it('nennt den Empfaenger nur beim openany-Namen', () => {
     expect(nachrichtenName({ kind: 'openany', value: 'tiffy' })).toBe('tiffy');

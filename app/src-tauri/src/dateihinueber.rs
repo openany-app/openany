@@ -84,7 +84,7 @@ pub(crate) async fn holen(
 
 /// Was zum verschluesselten Hochladen einer Datei oder eines Bilds gehoert.
 pub(crate) struct Hinauf<'a> {
-    /// `file_node` oder `media`.
+    /// `file_node` -- auch Bilder (docs/plan-medien-als-dateien.md).
     pub art: &'a str,
     pub uuid: &'a str,
     /// Klartext-Abdruck des Inhalts.
@@ -210,7 +210,7 @@ pub(crate) async fn hochladen(
     if let (Some((v, c)), Some(va)) = (vorschau, vorschau_abdruck) {
         // Die Vorschau gehoert zum Bild; scheitert sie, bleibt das Bild
         // trotzdem oben -- der naechste Lauf reicht sie nach.
-        if client.media_standbild(h.uuid, c, None).await.is_ok() {
+        if client.datei_vorschau(h.uuid, c).await.is_ok() {
             gemerkt.push(Inhaltsschluessel {
                 abdruck: v,
                 schluessel,

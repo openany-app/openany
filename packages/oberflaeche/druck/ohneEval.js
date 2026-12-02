@@ -1,9 +1,9 @@
 // `new Function(…)` ohne eval -- für den Satz-Kern von typst.ts.
 //
 // Der Rust-Teil von typst.ts lässt sich über wasm-bindgen beim Start kleine
-// Funktionen aus Text bauen. Die CSP von openany.de verbietet das (kein
-// 'unsafe-eval'), und die CSP für die ganze Webapp aufzuweichen kommt nicht
-// in Frage.
+// Funktionen aus Text bauen. Die CSP der App verbietet das (kein
+// 'unsafe-eval'), und sie für die ganze App aufzuweichen kommt nicht in
+// Frage.
 //
 // WAS DER KERN VERLANGT, sind ausschließlich Platzhalter -- unter
 // nachgespielter CSP vollständig mitgeschnitten, bis ein PDF stand:

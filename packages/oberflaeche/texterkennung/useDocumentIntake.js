@@ -31,8 +31,8 @@ function ohneEndung(name) {
 
 /**
  * @param {{ uploadFile: (ordner, datei, zone) => Promise }} quelle
- *        Die Datenquelle der Dateifläche -- in der Webapp die API, im
- *        Programm die lokale Ablage (app/src/quellen/dateien.js).
+ *        Die Datenquelle der Dateifläche, die lokale Ablage
+ *        (app/src/quellen/dateien.js).
  * @param {{ sprachen?: () => string[] }} optionen
  *        Die Sprachen für die Erkennung, als Funktion: Sie folgen der Sprache
  *        der Oberfläche, und die kann sich zwischen zwei Fotos ändern.
@@ -75,7 +75,12 @@ export function useDocumentIntake(quelle, { sprachen } = {}) {
     return { canvas: farbe, words, wordsWidth, wordsHeight };
   }
 
-  /** Seiten zu einem PDF binden und ablegen. Gibt zurueck, ob Text drin ist. */
+  /**
+   * Seiten zu einem PDF binden und ablegen. Gibt zurueck, was mit dem Text
+   * ist: `text` (gefunden), `leer` (die Erkennung lief, fand aber nichts --
+   * ein Foto ohne Schrift) oder `aus` (die Erkennung fiel aus, und keine
+   * Seite hat Text). Die beiden letzten klingen fuer den Nutzer verschieden.
+   */
   async function ablegen(seiten, name, parentId) {
     setze({ schritt: 'build', prozent: 100 });
     const blob = await buildPdf(seiten);
@@ -84,7 +89,8 @@ export function useDocumentIntake(quelle, { sprachen } = {}) {
     const datei = new File([blob], `${name}.pdf`, { type: 'application/pdf' });
     await quelle.uploadFile(parentId, datei, 'documents');
 
-    return seiten.some((s) => s.words?.length);
+    if (seiten.some((s) => s.words?.length)) return 'text';
+    return seiten.some((s) => s.words === null) ? 'aus' : 'leer';
   }
 
   /**
@@ -92,7 +98,9 @@ export function useDocumentIntake(quelle, { sprachen } = {}) {
    * @param {number|null} parentId  Zielakte
    * @param {boolean} zusammen   true = ein mehrseitiges Dokument
    * @param {string} name        Name des Dokuments (nur bei zusammen)
-   * @returns {Promise<{abgelegt: number, ohneText: number}>}
+   * @returns {Promise<{abgelegt: number, ohneText: number, leer: number}>}
+   *          `ohneText`: Dokumente, bei denen die Erkennung ausfiel;
+   *          `leer`: Dokumente, auf denen sie keinen Text fand.
    */
   async function verarbeite(bilder, parentId, { zusammen = false, name = '' } = {}) {
     abgebrochen = false;
@@ -100,6 +108,7 @@ export function useDocumentIntake(quelle, { sprachen } = {}) {
 
     let abgelegt = 0;
     let ohneText = 0;
+    let leer = 0;
     const offen = [];
 
     try {
@@ -123,23 +132,25 @@ export function useDocumentIntake(quelle, { sprachen } = {}) {
 
         // Einzeln: jedes Foto sofort ablegen. Bricht der Nutzer danach ab,
         // bleibt das Fertige liegen, statt mit verworfen zu werden.
-        const mitText = await ablegen([seite], ohneEndung(bilder[i].name), parentId);
+        const text = await ablegen([seite], ohneEndung(bilder[i].name), parentId);
         abgelegt += 1;
-        if (!mitText) ohneText += 1;
+        if (text === 'aus') ohneText += 1;
+        if (text === 'leer') leer += 1;
         freigeben(seite.canvas);
       }
 
       if (zusammen && seiten.length && !abgebrochen) {
-        const mitText = await ablegen(seiten, name || ohneEndung(bilder[0].name), parentId);
+        const text = await ablegen(seiten, name || ohneEndung(bilder[0].name), parentId);
         abgelegt = 1;
-        if (!mitText) ohneText = 1;
+        if (text === 'aus') ohneText = 1;
+        if (text === 'leer') leer = 1;
       }
     } finally {
       offen.forEach(freigeben);
       stand.value = null;
     }
 
-    return { abgelegt, ohneText };
+    return { abgelegt, ohneText, leer };
   }
 
   /**

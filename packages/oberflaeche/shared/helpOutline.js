@@ -9,12 +9,11 @@
 // lässt sich die Gliederung gegen alle Sprachen prüfen
 // (shared/helpOutline.test.js).
 //
-// `p` ist die Anzahl der Absätze p1..pN. Die Hilfe steht nur noch im
-// Programm; eine eigene Fassung für die Webapp gibt es nicht mehr.
+// `p` ist die Anzahl der Absätze p1..pN.
 export const HELP_OUTLINE = [
   { id: 'start', subs: [
     { id: 'ohneKonto', p: 2 }, { id: 'kontoAnlegen', p: 3 },
-    { id: 'startseite', p: 2 }, { id: 'navigation', p: 2 },
+    { id: 'startseite', p: 1 }, { id: 'navigation', p: 2 },
   ] },
   // Notizen gibt es nur in der App (docs/plan-notizen-e2e.md).
   { id: 'notes', subs: [
@@ -26,7 +25,7 @@ export const HELP_OUTLINE = [
   ] },
   // Dateien, Akten und Galerie nur in der App (docs/plan-dateien-e2e.md).
   { id: 'files', subs: [
-    { id: 'aufbau', p: 2 }, { id: 'dokumente', p: 2 }, { id: 'texterkennung', p: 3 },
+    { id: 'aufbau', p: 2 }, { id: 'wechsel', p: 1 }, { id: 'dokumente', p: 2 }, { id: 'texterkennung', p: 3 },
     { id: 'dateien', p: 2 }, { id: 'suche', p: 2 }, { id: 'pdf', p: 3 },
     { id: 'galerie', p: 3 }, { id: 'fotosVomGeraet', p: 2 }, { id: 'videos', p: 2 }, { id: 'ton', p: 3 },
     { id: 'karte', p: 1 }, { id: 'papierkorbSpeicher', p: 1 },
@@ -55,10 +54,10 @@ export const HELP_OUTLINE = [
   { id: 'contacts', subs: [
     { id: 'adressbuch', p: 2 }, { id: 'verschluesselt', p: 1 }, { id: 'vcard', p: 1 },
     { id: 'imTelefon', p: 1 }, { id: 'andereProgramme', p: 1 },
-    { id: 'sicherheitsnummer', p: 1 },
+    { id: 'sicherheitsnummer', p: 1 }, { id: 'schluessel', p: 1 },
   ] },
   { id: 'settings', subs: [
-    { id: 'module', p: 1 }, { id: 'spracheDesign', p: 1 },
+    { id: 'spracheDesign', p: 1 },
     { id: 'abgleich', p: 3 }, { id: 'geraeteNah', p: 2 },
     { id: 'meineGeraete', p: 2 }, { id: 'fristen', p: 2 },
     { id: 'speicherGeraet', p: 3 }, { id: 'sicherung', p: 2 },

@@ -128,6 +128,25 @@ async function speichern() {
   return speichertGerade;
 }
 
+// --- Öffnen ---
+
+// `scrollToContent` in den Anfangsdaten rückt die Zeichnung nur in die Mitte,
+// der Zoom bleibt bei 100 %. Auf dem Telefon ragt ein Beetplan dann über alle
+// Ränder. Hier wird sie eingepasst: Was zu groß ist, wird verkleinert, bis
+// alles zu sehen ist; was schon passt, bleibt bei 100 % (maxZoom) -- ein
+// einzelner Kasten soll nicht bildschirmfüllend aufgeblasen werden.
+// Zwei Bildwechsel abwarten: Die API kommt, bevor die Fläche ihre Maße hat.
+function einpassen() {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (weg || !excalidraw) return;
+    const elemente = excalidraw.getSceneElements();
+    if (!elemente.length) return;
+    excalidraw.scrollToContent(elemente, {
+      fitToViewport: true, viewportZoomFactor: 0.9, maxZoom: 1, animate: false,
+    });
+  }));
+}
+
 // --- Einbinden ---
 
 const KARTE = { breite: 280, hoehe: 76 };
@@ -316,6 +335,7 @@ onMounted(async () => {
       excalidrawAPI: (a) => {
         excalidraw = a;
         bilderLaden(anfang);
+        einpassen();
       },
       onChange: beiAenderung,
       onLinkOpen: beiLink,

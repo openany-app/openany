@@ -16,9 +16,9 @@
 //! **Der Kopf** (Pfad und Name der Mappe beim Besitzer) ist ebenso
 //! verschluesselt; Mitglieder brauchen den Pfad, um Unterordner zu zeigen.
 //!
-//! **Alben und Ordner** (docs/plan-dateien-e2e.md, 7c) gehen denselben Weg:
-//! eine Freigabe der Art `album` oder `ordner`, im Kopf die uuid des Albums
-//! bzw. Ordners (`wurzel`). Was darin liegt, reist mit dem
+//! **Ordner** (docs/plan-dateien-e2e.md, 7c) gehen denselben Weg -- auch
+//! Alben, die Ordner der Zone `galerie` sind: eine Freigabe der Art `ordner`,
+//! im Kopf die uuid des Ordners (`wurzel`). Was darin liegt, reist mit dem
 //! Freigabeschluessel ([`dateifreigaben`], [`crate::dateischloss`]).
 
 use std::sync::Arc;
@@ -82,7 +82,7 @@ pub(crate) struct NotizInhalt {
     pub content: String,
 }
 
-/// Welche Sache (Album, Ordner, Datei, Bild -- und Anhang-Zuordnung, unter
+/// Welche Sache (Ordner oder Datei, auch Album und Bild -- und Anhang-Zuordnung, unter
 /// ihrem Schluessel `mappe|pfad`) in welcher eigenen Freigabe liegt.
 /// **Die erste gewinnt:** eine Sache, ein Schluessel. Gerechnet VOR dem
 /// Abgleich, der Speicher ist waehrenddessen gesperrt.
@@ -96,17 +96,6 @@ pub(crate) fn dateifreigaben(
     };
     for f in freigaben {
         match (f.art.as_str(), &f.wurzel) {
-            ("album", Some(w)) => {
-                let alben = speicher.album_mit_unteralben(w).unwrap_or_default();
-                for b in speicher.lebendige_bilder().unwrap_or_default() {
-                    if b.album.as_ref().is_some_and(|a| alben.contains(a)) {
-                        eintragen(b.uuid, f);
-                    }
-                }
-                for a in alben {
-                    eintragen(a, f);
-                }
-            }
             ("ordner", Some(w)) => {
                 for d in speicher.ordner_mit_inhalt(w).unwrap_or_default() {
                     eintragen(d, f);
@@ -310,13 +299,8 @@ pub(crate) async fn mappe_teilen(
                 speicher
                     .merken(&Art::Notizanhang, &a.schluessel(), Was::Da)
                     .map_err(text)?;
-                let ziel = if a.ziel_art == "media" {
-                    Art::Medium
-                } else {
-                    Art::Datei
-                };
                 speicher
-                    .merken(&ziel, &a.ziel_uuid, Was::Da)
+                    .merken(&Art::Datei, &a.ziel_uuid, Was::Da)
                     .map_err(text)?;
             }
         }
@@ -529,9 +513,9 @@ mod tests {
             wurzel: None,
             schluessel: Kontoschluessel::neu(),
         };
-        // Ein geteiltes Album ist fuer keine Notiz zustaendig.
+        // Ein geteilter Ordner (oder ein Album) ist fuer keine Notiz zustaendig.
         let album = Freigabe {
-            art: "album".into(),
+            art: "ordner".into(),
             pfad: String::new(),
             wurzel: Some("a-1".into()),
             ..f("c", "")

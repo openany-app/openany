@@ -23,7 +23,7 @@
 import { ref, computed, watch, onMounted, h, defineAsyncComponent, provide } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
-import { AlertTriangle, CloudOff, Mail, Settings as SettingsIcon, Trash2, LifeBuoy, RefreshCw, MoreHorizontal } from 'lucide-vue-next';
+import { AlertTriangle, CloudOff, Mail, Settings as SettingsIcon, Trash2, LifeBuoy, RefreshCw, Menu as MenuIcon } from 'lucide-vue-next';
 
 import KopfZeile from '@oberflaeche/schale/KopfZeile.vue';
 import LeisteUnten from '@oberflaeche/schale/LeisteUnten.vue';
@@ -637,7 +637,9 @@ watch(() => offen.value, ungeleseneLesen);
         >
           <component :is="helligkeit.symbol.value" class="w-4 h-4" />
         </button>
-        <div class="pille relative flex items-center gap-0.5 p-0.5">
+        <!-- Die Pille trägt nur Abgleichen und Nachrichten; das Menü mit dem
+             Übrigen steht als eigener Knopf daneben. -->
+        <div v-if="kopfSichtbar.length" class="pille flex items-center gap-0.5 p-0.5">
           <button
             v-for="w in kopfSichtbar"
             :key="w.id"
@@ -650,13 +652,16 @@ watch(() => offen.value, ungeleseneLesen);
             <span v-if="w.zaehler"
                   class="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] px-1 flex items-center justify-center text-[10px] font-extrabold bg-rose-500 text-white rounded-full">{{ w.zaehler }}</span>
           </button>
+        </div>
+        <div class="relative">
           <button
             @click="kopfMenueOffen = !kopfMenueOffen"
             :title="t('shell.footer.menu')"
-            class="flex items-center justify-center w-8 h-8 rounded-full cursor-pointer hover:bg-marke-leise"
+            :aria-label="t('shell.footer.menu')"
+            class="flex items-center justify-center w-9 h-9 rounded-xl cursor-pointer text-marke hover:bg-marke-leise"
             :class="kopfMenue.some((w) => w.id === offen) ? 'ring-2 ring-marke' : ''"
           >
-            <MoreHorizontal class="w-4 h-4" />
+            <MenuIcon class="w-5 h-5" />
           </button>
           <template v-if="kopfMenueOffen">
             <div class="fixed inset-0 z-40" @click="kopfMenueOffen = false" />
@@ -668,8 +673,12 @@ watch(() => offen.value, ungeleseneLesen);
       </template>
     </KopfZeile>
 
-    <main class="flex-1 max-w-7xl w-full mx-auto"
-          :class="randlos ? 'md:px-6 lg:px-8 md:py-5' : 'px-4 sm:px-6 lg:px-8 py-5'">
+    <!-- Die Kopfleiste der offenen Ansicht (KopfLeiste.vue): fest unter dem
+         Menü, über die volle Breite. -->
+    <div id="kopfleiste" class="sticky z-40" :style="{ top: 'calc(var(--rand-oben) + var(--menue-hoehe))' }" />
+
+    <main class="flex-1 max-w-seite w-full mx-auto"
+          :class="randlos ? '' : 'px-4 sm:px-6 lg:px-8 py-5'">
       <!-- Ein neues eigenes Gerät will freigeschaltet werden (Z4). In den
            Einstellungen steht dasselbe in „Meine Geräte". -->
       <FreischaltAnfragen v-if="lage?.gekoppelt && offen !== 'settings'" />

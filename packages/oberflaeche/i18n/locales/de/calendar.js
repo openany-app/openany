@@ -112,6 +112,10 @@ export default {
     weekdays: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
     addEventTitle: 'Termin an diesem Tag hinzufügen',
     openDayTitle: 'Diesen Tag durchsehen',
+    moreTitle: 'Alle Termine dieses Tages zeigen',
+  },
+  dayList: {
+    empty: 'Keine Termine an diesem Tag',
   },
   sidebar: {
     ausProjekten: 'Aus Hubs',

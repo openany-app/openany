@@ -754,6 +754,7 @@ pub async fn sicherheitsnummer_bestaetigen(
                 art: "openany".into(),
                 beschriftung: None,
                 wert: name.clone(),
+                ..Default::default()
             }],
             ..Default::default()
         });

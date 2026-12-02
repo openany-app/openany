@@ -41,6 +41,7 @@ mod adressbuch;
 mod aktualisierung;
 mod anhangbefehle;
 mod aufserver;
+mod bereichswechsel;
 mod buergen;
 mod caldav;
 mod carddav;
@@ -66,6 +67,7 @@ mod nahtakt;
 mod notizordnerbefehle;
 mod notizschloss;
 mod personenbindung;
+mod pgpkontakt;
 mod planungseinheit;
 mod projektkalender;
 mod projektschalter;
@@ -834,6 +836,9 @@ pub(crate) async fn server_abgleich(
         // Geteilte Kalender lesen (docs/plan-kalender-bearbeiten.md) --
         // die eigenen gehen mit dem Abgleich selbst hinaus.
         projektkalender::auffrischen(zustand, gegenstelle.client()).await;
+        // Jetzt ist das Adressbuch vollstaendig: die alte Schluesselsammlung
+        // an die Kontakte geben (docs/plan-pgp-am-kontakt.md, P4).
+        pgpkontakt::bestand_uebernehmen(&*zustand.speicher.lock().await);
     }
 
     // Erst NACH dem Lauf und ohne gesperrten Speicher: Inhalte koennen
@@ -958,12 +963,6 @@ async fn wegweiser_bauen(
     let mut wegweiser = std::collections::BTreeMap::new();
 
     for d in speicher.lebendige_dateien().map_err(|e| e.to_string())? {
-        if let Some(a) = d.abdruck {
-            wegweiser.insert(a.clone(), ("file_node".to_string(), d.uuid));
-        }
-    }
-
-    for b in speicher.lebendige_bilder().map_err(|e| e.to_string())? {
         /*
          * ZWEI STROEME, ZWEI ADRESSEN. Ein Bild hat ein Original und eine
          * Vorschau; ein Abdruck zeigt auf genau einen von beiden.
@@ -977,36 +976,28 @@ async fn wegweiser_bauen(
          * zurueck -- dann soll das ORIGINAL gewinnen. Es ist die
          * vollstaendige Antwort; die Vorschau waere nur zufaellig dieselbe.
          */
-        if let Some(v) = b.vorschau {
-            wegweiser.insert(v.clone(), ("media_vorschau".to_string(), b.uuid.clone()));
+        if let Some(v) = d.vorschau {
+            wegweiser.insert(v, ("file_node_vorschau".to_string(), d.uuid.clone()));
         }
-
-        if let Some(a) = b.abdruck {
-            wegweiser.insert(a.clone(), ("media".to_string(), b.uuid));
+        if let Some(a) = d.abdruck {
+            wegweiser.insert(a, ("file_node".to_string(), d.uuid));
         }
     }
 
     /*
      * ANHAENGE BRAUCHEN EINE EIGENE ZEILE IM WEGWEISER.
      *
-     * Ein Bild an einer Notiz kommt drueben nicht im `media`-Strom (Regel 1),
-     * also steht es nicht in `lebendige_bilder` und faende hier keine
-     * Adresse. Sein Ziel ist aber ein gewoehnliches Medium -- geholt wird es
-     * also als `media_vorschau` beziehungsweise `media`.
+     * Ein Bild an einer Notiz kommt drueben nicht als eigene Datei (Regel 1),
+     * also steht es nicht in `lebendige_dateien` und faende hier keine
+     * Adresse. Sein Ziel ist aber eine gewoehnliche Datei -- geholt wird es
+     * also als `file_node_vorschau` beziehungsweise `file_node`.
      */
     for a in speicher.anhaenge_alle().map_err(|e| e.to_string())? {
-        let art = if a.ziel_art == "media" {
-            "media"
-        } else {
-            "file_node"
-        };
-
         if let Some(v) = a.vorschau {
-            wegweiser.insert(v.clone(), (format!("{art}_vorschau"), a.ziel_uuid.clone()));
+            wegweiser.insert(v, ("file_node_vorschau".to_string(), a.ziel_uuid.clone()));
         }
-
         if let Some(d) = a.abdruck {
-            wegweiser.insert(d.clone(), (art.to_string(), a.ziel_uuid));
+            wegweiser.insert(d, ("file_node".to_string(), a.ziel_uuid));
         }
     }
 
@@ -2184,9 +2175,11 @@ async fn adressbuch_speichern(
         .filter(|u| !u.is_empty())
         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
 
-    // Foto und Pruefungen bleiben, wie sie sind -- das Formular kennt beide nicht.
+    // Foto, Pruefungen und PGP-Schluessel bleiben, wie sie sind -- das
+    // Formular aendert keins davon (Schluessel: pgpkontakt.rs).
     let vorher = speicher.kontakt(&uuid).map_err(|e| e.to_string())?;
     let foto = vorher.as_ref().and_then(|k| k.foto.clone());
+    let wege_vorher = vorher.as_ref().map(|k| k.wege.clone()).unwrap_or_default();
     let geprueft = vorher.map(|k| k.geprueft).unwrap_or_default();
 
     let wege = wege
@@ -2201,19 +2194,18 @@ async fn adressbuch_speichern(
         })
         .collect();
 
+    let mut k = Kontakt {
+        uuid: uuid.clone(),
+        anzeigename: name.trim().to_string(),
+        wege,
+        foto,
+        papierkorb_at: None,
+        geaendert_at: String::new(),
+        geprueft,
+    };
+    k.pgp_uebernehmen(&wege_vorher);
     speicher
-        .kontakt_schreiben(
-            &Kontakt {
-                uuid: uuid.clone(),
-                anzeigename: name.trim().to_string(),
-                wege,
-                foto,
-                papierkorb_at: None,
-                geaendert_at: String::new(),
-                geprueft,
-            },
-            Protokoll::Merken,
-        )
+        .kontakt_schreiben(&k, Protokoll::Merken)
         .map_err(|e| e.to_string())?;
 
     kontakt_anzeige(&speicher, kontakt_holen(&speicher, &uuid)?)
@@ -2337,11 +2329,9 @@ async fn papierkorb_zurueck(
     art: String,
     id: String,
 ) -> Result<(), String> {
-    if matches!(art.as_str(), "file" | "document") {
+    // Dateien, Akten, Alben und Bilder (openany_store::papierkorb_ist_datei).
+    if openany_store::papierkorb_ist_datei(&art) {
         return dateibefehle::wiederherstellen(&zustand, &id).await;
-    }
-    if matches!(art.as_str(), "album" | "album_image" | "gallery_image") {
-        return galeriebefehle::wiederherstellen(&zustand, &art, &id).await;
     }
     let art = papierkorb_art(&art)?;
     let speicher = zustand.speicher.lock().await;
@@ -2361,11 +2351,8 @@ async fn papierkorb_endgueltig(
     art: String,
     id: String,
 ) -> Result<(), String> {
-    if matches!(art.as_str(), "file" | "document") {
+    if openany_store::papierkorb_ist_datei(&art) {
         return dateibefehle::endgueltig(&zustand, &id).await;
-    }
-    if matches!(art.as_str(), "album" | "album_image" | "gallery_image") {
-        return galeriebefehle::endgueltig(&zustand, &art, &id).await;
     }
     let art = papierkorb_art(&art)?;
     let speicher = zustand.speicher.lock().await;
@@ -3633,6 +3620,17 @@ pub fn starten() {
         // Kontakte im Adressbuch des Telefons (K4).
         #[cfg(target_os = "android")]
         systemkontakte::beim_start(&zustand);
+        // Ohne openany.de liegt das Adressbuch ganz hier: die alte
+        // Schluesselsammlung gleich an die Kontakte geben (P4). Mit openany.de
+        // geschieht das nach dem ersten vollstaendigen Abgleich.
+        {
+            let z = zustand.clone();
+            tauri::async_runtime::spawn(async move {
+                if !z.einstellungen.lock().await.verbunden() {
+                    pgpkontakt::bestand_uebernehmen(&*z.speicher.lock().await);
+                }
+            });
+        }
         // E-Mail: ist ein Postfach verbunden, im Hintergrund abholen.
         tauri::async_runtime::spawn(mailbefehle::starten(app.handle().clone(), zustand));
 
@@ -3793,7 +3791,7 @@ pub fn starten() {
         nah_abgleichen,
         dateibefehle::dateien_liste,
         dateibefehle::dateien_baum,
-        dateibefehle::dateien_suchen,
+        dateibefehle::speicher_suchen,
         dateibefehle::dateien_text_offen,
         dateibefehle::datei_text_setzen,
         dateibefehle::datei_ordner_anlegen,
@@ -3806,8 +3804,6 @@ pub fn starten() {
         dateibefehle::datei_ersetzen_fertig,
         rechtstext_holen,
         galeriebefehle::galerie_oeffnen,
-        galeriebefehle::galerie_titelbild_setzen,
-        galeriebefehle::galerie_titelbild_entfernen,
         galeriebefehle::galerie_ton_dauer,
         galeriebefehle::galerie_inhalt,
         galeriebefehle::galerie_aufnahme_ablegen,
@@ -3830,15 +3826,10 @@ pub fn starten() {
         aufserver::server_belegung,
         aufserver::server_reste,
         aufserver::server_reste_nehmen,
-        galeriebefehle::galerie_album_verschieben,
-        galeriebefehle::galerie_albenbaum,
-        galeriebefehle::galerie_album_papierkorb,
         galeriebefehle::galerie_bilder,
-        galeriebefehle::galerie_bild_papierkorb,
         galeriebefehle::galerie_bild_fertig,
         galeriebefehle::galerie_bild_holen,
         galeriebefehle::galerie_bild_aufs_geraet,
-        galeriebefehle::galerie_bild_verschieben,
         anhangbefehle::notizbuch_anhang_beginnen,
         anhangbefehle::notizbuch_anhang_fertig,
         anhangbefehle::notizbuch_anhang_oeffnen,
@@ -3865,11 +3856,12 @@ pub fn starten() {
         mailbefehle::mail_pgp_erzeugen,
         mailbefehle::mail_pgp_einlesen,
         mailbefehle::mail_pgp_entfernen,
-        mailbefehle::mail_pgp_liste,
-        mailbefehle::mail_pgp_suchen,
-        mailbefehle::mail_pgp_hand,
-        mailbefehle::mail_pgp_vergessen,
-        mailbefehle::mail_pgp_wechsel_gesehen,
+        bereichswechsel::speicher_wechsel_vorschlaege,
+        bereichswechsel::ordner_bereich_wechseln,
+        pgpkontakt::kontakt_pgp_suchen,
+        pgpkontakt::kontakt_pgp_datei,
+        pgpkontakt::kontakt_pgp_handeln,
+        pgpkontakt::mail_als_kontakt,
         mailbefehle::mail_pgp_status,
         mailbefehle::mail_pgp_ausfuhr,
         mailbefehle::mail_pgp_oeffentlich,

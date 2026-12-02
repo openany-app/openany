@@ -66,7 +66,7 @@ export const MAX_SEITEN = 50;
 /**
  * @param {{ downloadFileContent: (id) => Promise<{data: ArrayBuffer}>,
  *           replaceFileContent: (id, datei) => Promise }} quelle
- *        Wie bei useDocumentIntake: Webapp-API oder lokale Ablage.
+ *        Wie bei useDocumentIntake: die lokale Ablage.
  * @param {{ sprachen?: () => string[] }} optionen
  */
 export function useDocumentOcr(quelle, { sprachen } = {}) {

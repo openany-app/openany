@@ -1064,35 +1064,34 @@ impl OpenanyClient {
         pruefen(antwort).await.map(|_| ())
     }
 
-    /* ── Das Standbild eines Videos (Weg C) ────────────────────────────── */
+    /* ── Das Vorschaubild einer Datei ──────────────────────────────────── */
 
-    /// Das Standbild eines Videos zum Server schicken. Der Server kann aus
-    /// Videos keine Bilder ziehen, Firefox auf Android auch nicht -- das
-    /// Programm kann es. Gibt den `thumb_hash` zurück, unter dem der Server
-    /// das Standbild ablegt (er kodiert neu, der Abdruck ist also seiner).
+    /// Das Vorschaubild einer Datei (Bild oder Video) zum Server schicken --
+    /// verschlüsselt mit dem Schlüssel der Datei. Der Server kann aus Videos
+    /// keine Bilder ziehen und liest verschlüsselte Fotos nicht; das Gerät
+    /// kann beides. Gibt den `thumb_hash` zurück, unter dem der Server es
+    /// ablegt (der Abdruck des Chiffrats).
     ///
-    /// Scheitert mit 404, solange das Video drüben noch nicht angekommen ist.
-    pub async fn media_standbild(
+    /// Scheitert mit 404, solange die Datei drüben noch nicht angekommen ist.
+    pub async fn datei_vorschau(
         &self,
         uuid: &str,
-        jpeg: Vec<u8>,
-        dauer: Option<f64>,
+        chiffrat: Vec<u8>,
     ) -> Result<Option<String>, OpenanyError> {
         #[derive(serde::Deserialize)]
         struct Antwort {
             thumb_hash: Option<String>,
         }
 
-        let mut anfrage = self
+        let antwort = self
             .http
-            .post(self.url(&format!("/sync/media/{uuid}/vorschau")))
+            .post(self.url(&format!("/sync/file_node/{uuid}/vorschau")))
             .bearer_auth(&self.schluessel)
             .header("Accept", "application/json")
-            .header("Content-Type", "image/jpeg");
-        if let Some(d) = dauer {
-            anfrage = anfrage.query(&[("dauer", format!("{d:.1}"))]);
-        }
-        let antwort = anfrage.body(jpeg).send().await?;
+            .header("Content-Type", "application/octet-stream")
+            .body(chiffrat)
+            .send()
+            .await?;
 
         let a: Antwort = pruefen(antwort).await?.json().await?;
         Ok(a.thumb_hash)

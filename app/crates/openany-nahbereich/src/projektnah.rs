@@ -20,7 +20,7 @@
 //! unterschrieben und reisen ueber jeden.
 
 use crate::dienst::Gastgeber;
-use crate::freigaben::{self, Freigabe, ALBUM, KALENDER, NOTIZ_MAPPE, ORDNER};
+use crate::freigaben::{self, Freigabe, KALENDER, NOTIZ_MAPPE, ORDNER};
 use crate::mitglieder::{Mitglied, Mitgliederliste};
 use crate::Person;
 use openany_store::{Projektsache, Protokoll, Speicher};
@@ -28,10 +28,9 @@ use serde::{Deserialize, Serialize};
 
 /// Die Art, unter der fremde, freigegebene Notizen im Projekt liegen.
 pub const GETEILTE_NOTIZ: &str = "geteilte_notiz";
-/// ... Dateien aus Ordnern (Dateien, Dokumente).
+/// ... Dateien aus Ordnern (Dateien, Medien, Dokumente) -- bei Bildern und
+/// Videos mit Vorschau.
 pub const GETEILTE_DATEI: &str = "geteilte_datei";
-/// ... Bilder und Videos aus Alben.
-pub const GETEILTES_BILD: &str = "geteiltes_bild";
 /// Ein Kalender, den ein anderes Mitglied vor Ort teilt (E7) -- samt Terminen.
 pub const GETEILTER_KALENDER: &str = "geteilter_kalender";
 
@@ -92,12 +91,10 @@ pub struct Stand {
     pub personen: Vec<Person>,
     /// Nur die Notizen der Person, die liefert, aus ihren Freigaben.
     pub notizen: Vec<GeteilteNotiz>,
-    /// Ihre Dateien aus freigegebenen Ordnern (ohne Bytes).
+    /// Ihre Dateien aus freigegebenen Ordnern, auch Bilder aus Alben (ohne
+    /// Bytes).
     #[serde(default)]
     pub dateien: Vec<GeteilteDatei>,
-    /// Ihre Bilder aus freigegebenen Alben (ohne Bytes).
-    #[serde(default)]
-    pub bilder: Vec<GeteilteDatei>,
     /// Die Chat-Nachrichten (unterschrieben, reisen ueber jeden).
     #[serde(default)]
     pub chat: Vec<crate::chat::Nachricht>,
@@ -123,7 +120,6 @@ pub struct Bericht {
     pub freigaben: usize,
     pub notizen: usize,
     pub dateien: usize,
-    pub bilder: usize,
     /// Wie viele Sachen der Planung neu kamen, sich aenderten oder gingen.
     pub planung: usize,
     /// Dieses Geraet ist nicht mehr Mitglied (entfernt) -- der Aufrufer
@@ -357,12 +353,7 @@ pub fn ausgeschiedene_raeumen(
     projekt: &str,
     m: &[Mitglied],
 ) -> Result<(), String> {
-    for art in [
-        GETEILTE_NOTIZ,
-        GETEILTE_DATEI,
-        GETEILTES_BILD,
-        GETEILTER_KALENDER,
-    ] {
+    for art in [GETEILTE_NOTIZ, GETEILTE_DATEI, GETEILTER_KALENDER] {
         for s in speicher
             .projektsachen(projekt, art)
             .map_err(|e| e.to_string())?
@@ -456,7 +447,6 @@ pub fn stand_bauen(
                 personen: Vec::new(),
                 notizen: Vec::new(),
                 dateien: Vec::new(),
-                bilder: Vec::new(),
                 kalender: Vec::new(),
                 chat: Vec::new(),
                 aktionen: Vec::new(),
@@ -465,7 +455,7 @@ pub fn stand_bauen(
         }
         return Err("Not a member of this project.".into());
     }
-    let (notizen, dateien, bilder) = meine_geteilten(speicher, g, projekt, &m, &freigaben)?;
+    let (notizen, dateien) = meine_geteilten(speicher, g, projekt, &m, &freigaben)?;
     let kalender = meine_kalender(speicher, g, projekt, &m, &freigaben)?;
     let personen = m
         .iter()
@@ -478,7 +468,6 @@ pub fn stand_bauen(
         personen,
         notizen,
         dateien,
-        bilder,
         kalender,
         chat: {
             let alle = chat_lesen(speicher, projekt)?;
@@ -490,10 +479,10 @@ pub fn stand_bauen(
     })
 }
 
-type Geteiltes = (Vec<GeteilteNotiz>, Vec<GeteilteDatei>, Vec<GeteilteDatei>);
+type Geteiltes = (Vec<GeteilteNotiz>, Vec<GeteilteDatei>);
 
-/// Was DIESES Geraet in ein Projekt freigibt -- Notizen, Dateien und Bilder
-/// der eigenen Person aus ihren geltenden Freigaben.
+/// Was DIESES Geraet in ein Projekt freigibt -- Notizen und Dateien (auch
+/// Bilder) der eigenen Person aus ihren geltenden Freigaben.
 /// Die eigenen Kalender, die diese Person vor Ort geteilt hat -- mit allen
 /// Terminen (E7). Was im Papierkorb liegt, reist nicht.
 pub fn meine_kalender(
@@ -607,61 +596,14 @@ pub fn meine_geteilten(
                 mime: d.mime,
                 groesse: d.groesse,
                 abdruck: d.abdruck,
-                vorschau: None,
+                vorschau: d.vorschau,
                 zone: d.zone,
                 geaendert_at: d.geaendert_at,
             });
         }
     }
 
-    let mut bilder = Vec::new();
-    for f in meine.iter().filter(|f| f.art == ALBUM) {
-        let lebt = speicher
-            .album(&f.schluessel)
-            .map_err(fehler)?
-            .is_some_and(|a| a.papierkorb_at.is_none());
-        if !lebt {
-            continue;
-        }
-        for album in speicher
-            .album_mit_unteralben(&f.schluessel)
-            .map_err(fehler)?
-        {
-            // Der Weg unterhalb der Freigabe: die Alben nach ihr, und das
-            // Album selbst, wenn es nicht die Freigabe ist.
-            let mut weg = speicher.albumweg(&album).map_err(fehler)?;
-            if let Some(a) = speicher.album(&album).map_err(fehler)? {
-                weg.push(a);
-            }
-            let ab = weg
-                .iter()
-                .position(|a| a.uuid == f.schluessel)
-                .map_or(weg.len(), |i| i + 1);
-            let pfad = weg[ab..]
-                .iter()
-                .map(|a| a.name.as_str())
-                .collect::<Vec<_>>()
-                .join("/");
-            for b in speicher.bilder_im_album(Some(&album)).map_err(fehler)? {
-                if b.papierkorb_at.is_some() {
-                    continue;
-                }
-                bilder.push(GeteilteDatei {
-                    uuid: b.uuid,
-                    freigabe: f.schluessel.clone(),
-                    pfad: pfad.clone(),
-                    name: b.name,
-                    mime: b.mime,
-                    groesse: b.groesse,
-                    abdruck: b.abdruck,
-                    vorschau: b.vorschau,
-                    zone: String::new(),
-                    geaendert_at: b.geaendert_at,
-                });
-            }
-        }
-    }
-    Ok((notizen, dateien, bilder))
+    Ok((notizen, dateien))
 }
 
 /// Darf `anrufer` diesen Inhalt aus diesem Projekt bekommen? Nur ein
@@ -680,8 +622,8 @@ pub fn inhalt_erlaubt(
     if freigaben::mitglied_von(&m, anrufer, &|id| g.person_von(id)).is_none() {
         return Ok(None);
     }
-    let (_, dateien, bilder) = meine_geteilten(speicher, g, projekt, &m, &freigaben)?;
-    Ok(dateien.iter().chain(bilder.iter()).find_map(|d| {
+    let (_, dateien) = meine_geteilten(speicher, g, projekt, &m, &freigaben)?;
+    Ok(dateien.iter().find_map(|d| {
         if d.abdruck.as_deref() == Some(abdruck) {
             Some(d.groesse)
         } else if d.vorschau.as_deref() == Some(abdruck) {
@@ -804,12 +746,7 @@ pub fn stand_uebernehmen(
                 .filter(|f| f.personen_id == liefernd.personen_id)
                 .cloned()
                 .collect();
-        for art in [
-            GETEILTE_NOTIZ,
-            GETEILTE_DATEI,
-            GETEILTES_BILD,
-            GETEILTER_KALENDER,
-        ] {
+        for art in [GETEILTE_NOTIZ, GETEILTE_DATEI, GETEILTER_KALENDER] {
             for alt in speicher.projektsachen(projekt, art).map_err(fehler)? {
                 if alt.text("von") == liefernd.personen_id {
                     speicher
@@ -874,19 +811,16 @@ pub fn stand_uebernehmen(
                 bericht.notizen += 1;
             }
         }
-        for (liste, art, freigabe_art) in [
-            (&stand.dateien, GETEILTE_DATEI, ORDNER),
-            (&stand.bilder, GETEILTES_BILD, ALBUM),
-        ] {
-            for d in liste {
+        {
+            for d in &stand.dateien {
                 if !ihre
                     .iter()
-                    .any(|f| f.art == freigabe_art && f.schluessel == d.freigabe)
+                    .any(|f| f.art == ORDNER && f.schluessel == d.freigabe)
                 {
                     continue;
                 }
                 ablegen(
-                    art,
+                    GETEILTE_DATEI,
                     &d.uuid,
                     serde_json::json!({
                         "freigabe": d.freigabe,
@@ -902,11 +836,7 @@ pub fn stand_uebernehmen(
                     }),
                     &d.geaendert_at,
                 )?;
-                if art == GETEILTE_DATEI {
-                    bericht.dateien += 1;
-                } else {
-                    bericht.bilder += 1;
-                }
+                bericht.dateien += 1;
             }
         }
     }

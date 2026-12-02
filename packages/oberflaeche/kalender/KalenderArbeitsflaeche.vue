@@ -9,7 +9,7 @@
 // Was OPTIONAL ist, fehlt mit seinem Knopf, wenn die Datenquelle es nicht
 // anbietet: Abo-URL abgleichen (`syncCalendar`) und ICS-Import/-Export
 // (`importICS`, `exportICS`).
-import { ref, computed, watch, onMounted, provide } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, provide } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Calendar, ChevronLeft, ChevronRight, Plus, CalendarDays, AlertCircle, X } from 'lucide-vue-next';
 import { useConfirm } from '@oberflaeche/composables/useConfirm';
@@ -24,12 +24,15 @@ import ModulePage from '@oberflaeche/base/ModulePage.vue';
 import CalendarSidebar from './CalendarSidebar.vue';
 import CalendarMonthGrid from './CalendarMonthGrid.vue';
 import CalendarWeekGrid from './CalendarWeekGrid.vue';
+import CalendarDayList from './CalendarDayList.vue';
 import CalendarEventModal from './CalendarEventModal.vue';
 import CalendarEventDetail from './CalendarEventDetail.vue';
 import CalendarCreateModal from './CalendarCreateModal.vue';
 import CalendarEditModal from './CalendarEditModal.vue';
 import CalendarImportModal from './CalendarImportModal.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
+import Willkommen from '@oberflaeche/base/Willkommen.vue';
+import { ausgeblendetLesen, ausgeblendetMerken } from './ausgeblendet';
 
 const props = defineProps({
   // Datenquelle mit den Methodennamen des api-Service (getCalendars,
@@ -91,10 +94,36 @@ const errorMessage = ref('');
 // UI/Modal-Zustand
 const isSidebarOpen = ref(false);
 const wischFlaeche = ref(null);
+const monatFlaeche = ref(null);
+const tagFlaeche = ref(null);
 const { blaettern, laeuft: blaettertGerade } = useBlaettern(wischFlaeche);
+// Geteilt blättern Monat und Tagesliste je für sich: Nur die Hälfte, die sich
+// ändert, gleitet hinaus.
+const { blaettern: monatBlaettern, laeuft: monatLaeuft } = useBlaettern(monatFlaeche);
+const { blaettern: tagBlaettern, laeuft: tagLaeuft } = useBlaettern(tagFlaeche);
 // Solange die Liste offen ist oder geblättert wird, behält das Raster seine
 // Höhe (useRestHoehe).
-provide(RASTER_FEST, computed(() => isSidebarOpen.value || blaettertGerade.value));
+provide(RASTER_FEST, computed(() => isSidebarOpen.value || blaettertGerade.value || monatLaeuft.value || tagLaeuft.value));
+
+/*
+ * Geteilter Monat (nur am Telefon, unter `md`): Hochwischen staucht den Monat
+ * und zeigt darunter die Termine des gewählten Tages; Runterwischen holt den
+ * vollen Monat zurück. Der gewählte Tag ist der fokussierte Tag, so folgt der
+ * Monat oben von selbst, wenn die Liste über eine Monatsgrenze blättert.
+ */
+const SCHMAL = '(max-width: 767px)';
+const schmal = ref(typeof window !== 'undefined' && window.matchMedia(SCHMAL).matches);
+const schmalMelden = (e) => { schmal.value = e.matches; };
+let schmalAbfrage = null;
+onMounted(() => {
+  schmalAbfrage = window.matchMedia(SCHMAL);
+  schmalAbfrage.addEventListener?.('change', schmalMelden);
+});
+onUnmounted(() => schmalAbfrage?.removeEventListener?.('change', schmalMelden));
+
+const geteilt = ref(false);
+const istGeteilt = computed(() => geteilt.value && schmal.value && viewMode.value === 'month');
+const gewaehltString = computed(() => getLocalDateString(focusedDate.value));
 const eventModal = ref(null);   // { initialDate, editEvent }
 const detailEvent = ref(null);
 const createOpen = ref(false);
@@ -123,12 +152,66 @@ const viewHeaderLabel = computed(() => {
 /*
  * Auf Handy und Tablet (unter `md`, wo die Leiste unten steht) zeigt der Kopf
  * statt der Pfeile nur Monat und Jahr; geblättert wird durch Wischen
- * (useWischen): im Monat hoch und runter, in Woche und Tag zur Seite.
+ * (useWischen), in allen Ansichten zur Seite. Im Monat staucht Hochwischen
+ * ihn über die Tagesliste, Runterwischen holt ihn zurück.
  */
-useWischen(wischFlaeche, (richtung) => {
-  const schritt = viewMode.value === 'month' ? { hoch: 1, runter: -1 }[richtung] : { links: 1, rechts: -1 }[richtung];
-  if (schritt) blaettern(richtung, () => changeFocus(schritt));
+useWischen(wischFlaeche, (richtung, ziel) => {
+  const schritt = { links: 1, rechts: -1 }[richtung];
+  if (viewMode.value !== 'month') {
+    if (schritt) blaettern(richtung, () => changeFocus(schritt));
+    return;
+  }
+  const inListe = Boolean(ziel?.closest?.('[data-tagesliste]'));
+  if (schritt && istGeteilt.value && inListe) {
+    tagBlaettern(richtung, () => tagWechseln(schritt));
+  } else if (schritt && istGeteilt.value) {
+    monatBlaettern(richtung, () => monatWechseln(schritt));
+  } else if (schritt) {
+    blaettern(richtung, () => changeFocus(schritt));
+  } else if (richtung === 'hoch' && !istGeteilt.value) {
+    teilen(null);
+  } else if (richtung === 'runter' && istGeteilt.value && !inListe) {
+    geteilt.value = false;
+  }
 });
+
+// Ohne vorgegebenen Tag: heute, wenn der Monat ihn enthält, sonst der Erste.
+function teilen(tag) {
+  if (tag) focusedDate.value = new Date(tag);
+  else {
+    const heute = new Date();
+    const f = focusedDate.value;
+    focusedDate.value = heute.getMonth() === f.getMonth() && heute.getFullYear() === f.getFullYear()
+      ? heute
+      : new Date(f.getFullYear(), f.getMonth(), 1);
+  }
+  geteilt.value = true;
+}
+
+function tagWechseln(delta) {
+  const d = new Date(focusedDate.value);
+  d.setDate(d.getDate() + delta);
+  focusedDate.value = d;
+}
+
+// Geteilt springt der Monat auf heute, wenn er ihn enthält, sonst auf den
+// Ersten -- die Liste zeigt dann einen Tag, der oben auch zu sehen ist.
+function monatWechseln(delta) {
+  changeFocus(delta);
+  teilen(null);
+}
+
+// „+N“ in einer vollen Zelle: am Telefon der Tag unter dem gestauchten
+// Monat, breit die Tagesansicht.
+function mehrZeigen(tag) {
+  if (schmal.value) teilen(tag);
+  else {
+    focusedDate.value = new Date(tag);
+    setViewMode('day');
+  }
+}
+
+const tagesTermine = computed(() => (gridEventsMap.value.get(gewaehltString.value) || []).filter(Boolean));
 
 async function loadData() {
   isLoading.value = true;
@@ -175,6 +258,23 @@ async function loadEvents() {
   } catch (err) {
     console.error(err);
   }
+  await termineDa();
+}
+
+// Das Willkommen steht, solange es keinen einzigen Termin gibt -- in keinem
+// Kalender, zu keiner Zeit. Ein leeres Fenster allein heißt das nicht; dann
+// einmal über alle Zeiten nachsehen.
+const ohneTermine = ref(false);
+async function termineDa() {
+  if (events.value.length) {
+    ohneTermine.value = false;
+    return;
+  }
+  try {
+    ohneTermine.value = !(await api.getEvents('1900-01-01', '2999-12-31')).data.length;
+  } catch {
+    ohneTermine.value = false;
+  }
 }
 
 // Nachgeladen wird, wenn sich das FENSTER ändert – nicht bei jedem
@@ -206,31 +306,8 @@ function setViewMode(modus) {
   viewMode.value = modus;
   localStorage.setItem('openany_calendar_view', modus);
 }
-// ---------- Kalender-Sichtbarkeit ----------
-// Gemerkt wird, was AUSGEBLENDET ist: Ein Kalender, der neu dazukommt – etwa
-// einer, den ein Mitglied im Hub teilt –, ist so von selbst zu sehen.
-const AUSGEBLENDET = 'openany_hidden_calendars';
-// Früher stand hier, was eingeblendet war; einmal umgerechnet.
-const EINGEBLENDET_ALT = 'openany_visible_calendars';
+// ---------- Kalender-Sichtbarkeit (Merker in ausgeblendet.js) ----------
 let ausgeblendet = new Set();
-
-function ausgeblendetLesen(alle) {
-  try {
-    const gemerkt = localStorage.getItem(AUSGEBLENDET);
-    if (gemerkt) return new Set(JSON.parse(gemerkt));
-    const alt = localStorage.getItem(EINGEBLENDET_ALT);
-    if (alt) {
-      const sichtbar = new Set(JSON.parse(alt));
-      const aus = new Set(alle.map(c => c.id).filter(id => !sichtbar.has(id)));
-      localStorage.setItem(AUSGEBLENDET, JSON.stringify(Array.from(aus)));
-      localStorage.removeItem(EINGEBLENDET_ALT);
-      return aus;
-    }
-  } catch {
-    // Ohne lesbaren Speicher ist alles zu sehen.
-  }
-  return new Set();
-}
 
 function persistVisible() {
   // Ausgeblendet bleibt, was es war, auch wenn der Kalender gerade nicht in
@@ -239,11 +316,7 @@ function persistVisible() {
     if (visibleCalendarIds.value.has(c.id)) ausgeblendet.delete(c.id);
     else ausgeblendet.add(c.id);
   }
-  try {
-    localStorage.setItem(AUSGEBLENDET, JSON.stringify(Array.from(ausgeblendet)));
-  } catch {
-    // Dann gilt es nur bis zum nächsten Öffnen.
-  }
+  ausgeblendetMerken(ausgeblendet);
 }
 function toggleCalendarVisibility(id) {
   const s = visibleCalendarIds.value;
@@ -427,7 +500,7 @@ async function deleteEvent(event) {
       <!-- Monat und Jahr links, die Bedienelemente bleiben rechts. -->
       <div class="flex-1 flex items-center justify-end gap-1.5 sm:gap-3 min-w-0">
         <span class="md:hidden mr-auto px-1 text-sm font-extrabold text-schrift truncate min-w-0">{{ viewMode === 'day' ? tagVoll : monatJahr }}</span>
-        <div class="hidden md:flex items-center h-9 bg-auflage rounded-xl p-0.5 sm:p-1 border border-slate-200/60 dark:border-slate-700 min-w-0">
+        <div class="hidden md:flex items-center h-8 bg-auflage rounded-xl p-0.5 sm:p-1 border border-slate-200/60 dark:border-slate-700 min-w-0">
           <button @click="changeFocus(-1)" :aria-label="t('common.previous')" class="p-0.5 sm:p-1 hover:bg-white dark:hover:bg-slate-900 rounded-xl text-fliess shrink-0"><ChevronLeft class="w-4 h-4" /></button>
           <span class="px-4 text-xs font-extrabold text-schrift text-center min-w-[150px] truncate">{{ viewHeaderLabel }}</span>
           <button @click="changeFocus(1)" :aria-label="t('common.next')" class="p-0.5 sm:p-1 hover:bg-white dark:hover:bg-slate-900 rounded-xl text-fliess shrink-0"><ChevronRight class="w-4 h-4" /></button>
@@ -435,9 +508,9 @@ async function deleteEvent(event) {
 
         <!-- Monat/Woche: zwei Knöpfe statt eines Umschalters, damit die
              gezeigte Auflösung ablesbar ist, ohne sie zu betätigen. -->
-        <div class="flex items-center h-9 bg-auflage rounded-xl p-0.5 sm:p-1 border border-slate-200/60 dark:border-slate-700 shrink-0">
+        <div class="flex items-center h-8 bg-auflage rounded-xl p-0.5 sm:p-1 border border-slate-200/60 dark:border-slate-700 shrink-0">
           <button v-for="modus in ANSICHTEN" :key="modus" @click="setViewMode(modus)"
-            class="px-1.5 sm:px-3 h-7 text-xs font-extrabold rounded-lg"
+            class="px-1.5 sm:px-3 h-6 text-xs font-extrabold rounded-lg"
             :class="viewMode === modus
               ? 'bg-flaeche text-marke shadow-sm'
               : 'text-leise'">
@@ -445,8 +518,8 @@ async function deleteEvent(event) {
           </button>
         </div>
 
-        <button @click="isSidebarOpen = !isSidebarOpen" :title="t('calendar.calendar.calendars')" class="flex items-center justify-center h-9 gap-1.5 px-2 sm:px-4 py-2 border border-linie bg-flaeche text-fliess text-sm font-bold rounded-xl shadow-sm hover:bg-auflage shrink-0" :class="isSidebarOpen ? 'ring-2 ring-marke' : ''"><CalendarDays class="w-4 h-4 shrink-0" /> <span class="hidden sm:inline">{{ t('calendar.calendar.calendars') }}</span></button>
-        <BaseButton @click="openAdd()" :title="t('calendar.calendar.newEvent')" class="shrink-0" groesse="kopf"><Plus class="w-4 h-4 shrink-0" /> <span class="hidden sm:inline">{{ t('calendar.calendar.newEvent') }}</span></BaseButton>
+        <button @click="isSidebarOpen = !isSidebarOpen" :title="t('calendar.calendar.calendars')" class="flex items-center justify-center h-8 gap-1.5 px-2 sm:px-3.5 py-1.5 border border-linie bg-flaeche text-fliess text-sm font-bold rounded-xl shadow-sm hover:bg-auflage shrink-0" :class="isSidebarOpen ? 'ring-2 ring-marke' : ''"><CalendarDays class="w-4 h-4 shrink-0" /> <span class="hidden sm:inline">{{ t('calendar.calendar.calendars') }}</span></button>
+        <BaseButton @click="openAdd(istGeteilt ? gewaehltString : '')" :title="t('calendar.calendar.newEvent')" class="shrink-0" groesse="kopf"><Plus class="w-4 h-4 shrink-0" /> <span class="hidden sm:inline">{{ t('calendar.calendar.newEvent') }}</span></BaseButton>
       </div>
     </ModuleHeader>
 
@@ -471,12 +544,16 @@ async function deleteEvent(event) {
       @delete="deleteCalendar"
     />
 
-    <!-- Wischfläche: Der Monat nimmt senkrechte Gesten selbst (blättern),
-         Woche und Tag waagrechte; die andere Richtung bleibt dem Scrollen.
-         Der äußere Kasten schneidet die hinausgleitende Seite ab, damit sie
-         weder den Kopf überdeckt noch die Seite scrollbar macht. -->
+    <Willkommen v-if="ohneTermine" kasten :icon="Calendar" text="kalender" ziel="calendar-verwalten" />
+
+    <!-- Wischfläche: Woche und Tag nehmen waagrechte Gesten selbst
+         (blättern), die senkrechte bleibt dem Scrollen. Der Monat nimmt beide
+         Richtungen (zur Seite blättern, hoch/runter stauchen); nur die
+         Tagesliste darunter scrollt senkrecht. Der äußere Kasten schneidet die
+         hinausgleitende Seite ab, damit sie weder den Kopf überdeckt noch die
+         Seite scrollbar macht. -->
     <div class="max-md:overflow-clip">
-    <div ref="wischFlaeche" :class="viewMode === 'month' ? 'touch-pan-x md:touch-auto' : 'touch-pan-y md:touch-auto'">
+    <div ref="wischFlaeche" :class="viewMode === 'month' ? '' : 'touch-pan-y md:touch-auto'">
     <CalendarWeekGrid
       v-if="viewMode !== 'month'"
       :week-days="weekDays"
@@ -487,7 +564,19 @@ async function deleteEvent(event) {
       @open="openDetail"
       @open-day="openAdd"
     />
-    <CalendarMonthGrid v-else :grid="calendarGrid" :events-map="gridEventsMap" @add="openAdd" @open="openDetail" @open-day="openAdd" />
+    <template v-else>
+      <div ref="monatFlaeche" class="max-md:touch-none">
+        <CalendarMonthGrid
+          :grid="calendarGrid" :events-map="gridEventsMap"
+          :gestaucht="istGeteilt" :gewaehlt="istGeteilt ? gewaehltString : null"
+          @add="openAdd" @open="openDetail" @open-day="openAdd"
+          @waehlen="teilen" @mehr="mehrZeigen"
+        />
+      </div>
+      <div v-if="istGeteilt" ref="tagFlaeche">
+        <CalendarDayList :tag="focusedDate" :termine="tagesTermine" @open="openDetail" @add="openAdd" />
+      </div>
+    </template>
     </div>
     </div>
   </ModulePage>

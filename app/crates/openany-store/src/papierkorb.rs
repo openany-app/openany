@@ -25,6 +25,15 @@ pub const PAPIERKORB_SEITE: usize = 50;
 /// (`php artisan trash:prune --days=30`). Die Ansicht sagt sie auch so an.
 pub const PAPIERKORB_TAGE: i64 = 30;
 
+/// Liegt diese Art des Papierkorbs in der Tabelle `dateien`? Seit „Medien als
+/// Dateien“ auch Alben und Bilder.
+pub fn ist_datei(art: &str) -> bool {
+    matches!(
+        art,
+        "file" | "document" | "album" | "album_image" | "gallery_image"
+    )
+}
+
 impl Speicher {
     /// Eine Seite des Papierkorbs und ob es weitere gibt.
     pub fn papierkorb_seite(&self, seite: usize) -> Ergebnis<(Vec<Weggelegt>, bool)> {
@@ -98,67 +107,31 @@ impl Speicher {
         // Dateien und Ordner: nur, was nicht MIT seinem Ordner hineinging --
         // sonst stuende jede Datei eines weggelegten Ordners einzeln da. Die
         // Art heisst wie drueben (`TrashRegistry`): `file` in der Zone
-        // Dateien, `document` in den Akten; Kontext ist der Ordner.
+        // Dateien, `document` in den Akten; in den Medien `album`, ein Bild in
+        // einem Album `album_image`, eines ohne `gallery_image`. Kontext ist
+        // der Ordner.
         let mut abfrage = db.prepare(
-            "SELECT d.uuid, d.name, d.zone, d.papierkorb_at, e.name
+            "SELECT d.uuid, d.name, d.zone, d.papierkorb_at, e.name, d.ist_ordner, d.eltern
              FROM dateien d LEFT JOIN dateien e ON e.uuid = d.eltern
              WHERE d.papierkorb_at IS NOT NULL
                AND (e.uuid IS NULL OR e.papierkorb_at IS NOT d.papierkorb_at)",
         )?;
         for zeile in abfrage.query_map(params![], |z| {
+            let zone: String = z.get(2)?;
+            let ordner = z.get::<_, i64>(5)? != 0;
+            let im_ordner = z.get::<_, Option<String>>(6)?.is_some();
             Ok(Weggelegt {
-                art: if z.get::<_, String>(2)? == "documents" {
-                    "document"
-                } else {
-                    "file"
+                art: match (zone.as_str(), ordner, im_ordner) {
+                    ("documents", _, _) => "document",
+                    ("galerie", true, _) => "album",
+                    ("galerie", false, true) => "album_image",
+                    ("galerie", false, false) => "gallery_image",
+                    _ => "file",
                 },
                 schluessel: z.get(0)?,
                 name: z.get(1)?,
                 kontext: z.get(4)?,
                 seit: z.get(3)?,
-            })
-        })? {
-            alle.push(zeile?);
-        }
-
-        // Galerie wie drueben (`TrashRegistry`): `album` nur, was nicht mit
-        // seinem Elternalbum hineinging; Bilder als `album_image` bzw. auf
-        // der obersten Ebene `gallery_image`, und nicht die, die mit ihrem
-        // Album hineingingen.
-        let mut abfrage = db.prepare(
-            "SELECT a.uuid, a.name, a.papierkorb_at, e.name
-             FROM alben a LEFT JOIN alben e ON e.uuid = a.eltern
-             WHERE a.papierkorb_at IS NOT NULL
-               AND (e.uuid IS NULL OR e.papierkorb_at IS NOT a.papierkorb_at)",
-        )?;
-        for zeile in abfrage.query_map(params![], |z| {
-            Ok(Weggelegt {
-                art: "album",
-                schluessel: z.get(0)?,
-                name: z.get(1)?,
-                kontext: z.get(3)?,
-                seit: z.get(2)?,
-            })
-        })? {
-            alle.push(zeile?);
-        }
-        let mut abfrage = db.prepare(
-            "SELECT m.uuid, m.name, m.papierkorb_at, a.name, m.album
-             FROM medien m LEFT JOIN alben a ON a.uuid = m.album
-             WHERE m.papierkorb_at IS NOT NULL
-               AND (a.uuid IS NULL OR a.papierkorb_at IS NOT m.papierkorb_at)",
-        )?;
-        for zeile in abfrage.query_map(params![], |z| {
-            Ok(Weggelegt {
-                art: if z.get::<_, Option<String>>(4)?.is_some() {
-                    "album_image"
-                } else {
-                    "gallery_image"
-                },
-                schluessel: z.get(0)?,
-                name: z.get(1)?,
-                kontext: z.get(3)?,
-                seit: z.get(2)?,
             })
         })? {
             alle.push(zeile?);
@@ -200,18 +173,8 @@ impl Speicher {
             let (liste, weitere) = self.papierkorb_seite(seite)?;
             let mut hier = 0;
             for w in liste.iter().filter(|w| w.seit.as_str() < grenze.as_str()) {
-                if matches!(w.art, "file" | "document") {
+                if ist_datei(w.art) {
                     self.datei_loeschen(&w.schluessel, crate::Protokoll::Merken)?;
-                    hier += 1;
-                    continue;
-                }
-                if w.art == "album" {
-                    self.album_loeschen(&w.schluessel, crate::Protokoll::Merken)?;
-                    hier += 1;
-                    continue;
-                }
-                if matches!(w.art, "album_image" | "gallery_image") {
-                    self.bild_loeschen(&w.schluessel, crate::Protokoll::Merken)?;
                     hier += 1;
                     continue;
                 }

@@ -729,7 +729,10 @@ mod tests {
 
     #[test]
     fn ein_abdruck_wird_zur_sache() {
-        let g = mit(&[("aa", "file_node", "u-1"), ("bb", "media", "u-2")]);
+        let g = mit(&[
+            ("aa", "file_node", "u-1"),
+            ("bb", "file_node_vorschau", "u-1"),
+        ]);
 
         assert_eq!(
             g.sache("aa"),
@@ -737,7 +740,7 @@ mod tests {
         );
         assert_eq!(
             g.sache("bb"),
-            Some(&("media".to_string(), "u-2".to_string()))
+            Some(&("file_node_vorschau".to_string(), "u-1".to_string()))
         );
         assert_eq!(g.sache("cc"), None);
     }

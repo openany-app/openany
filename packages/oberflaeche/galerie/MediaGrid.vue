@@ -70,9 +70,8 @@ const ohneStandbild = ref(new Set());
 const nichtAbspielbar = ref(new Set());
 const merken = (menge, id) => { menge.value = new Set(menge.value).add(id); };
 /*
- * OHNE STANDBILD heißt zweierlei: Die Vorschau-Adresse antwortet 404 (Webapp)
- * -- oder es gibt gar keine (Programm, `vorschau_pfad` leer). Im zweiten Fall
- * meldet ein <img src=""> keinen Ladefehler; die Kachel bliebe null Pixel
+ * OHNE STANDBILD heißt: Es gibt keine Vorschau-Adresse (`vorschau_pfad`
+ * leer). Dann meldet ein <img src=""> keinen Ladefehler; die Kachel bliebe null Pixel
  * hoch, ohne Film-Symbol und ohne dass das Nachholen je anläuft.
  */
 const ohneVorschau = (image) => istVideo(image)

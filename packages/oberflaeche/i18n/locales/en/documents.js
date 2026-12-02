@@ -5,11 +5,8 @@ export default {
   title: 'Documents',
   subtitle: 'PDFs, office files and photos – organised in dossiers',
   newFolder: 'Dossier',
-  upload: 'Upload',
   home: 'Home',
   folderType: 'Dossier',
-  uploadSuccess: 'Upload successful! Document was stored.',
-  uploadFailed: 'Failed to upload the documents.',
   uploadTooLarge: 'The document “{name}” is too large (maximum {max}).',
   uploading: 'Uploading documents...',
   columnName: 'Name',
@@ -36,8 +33,9 @@ export default {
   convertMultiCombined: 'One multi-page document',
   convertDone: 'Done – filed as a searchable PDF.',
   convertDoneNoText: 'Filed as a PDF, but without searchable text: text recognition could not run on this device.',
+  convertDoneEmpty: 'Filed as a PDF. No text was found on the photo.',
   convertFailed: 'The photo could not be converted.',
-  convertUnsupported: 'This browser cannot convert photos. Please put the image in the Media library instead.',
+  convertUnsupported: 'This browser cannot convert photos. Please put the image in Media instead.',
   // Adding OCR to an already-filed scanned PDF (useDocumentOcr). Unlike the
   // photo path nothing is re-rasterised here: the pages stay as they are and
   // only gain an invisible text layer.
@@ -60,13 +58,7 @@ export default {
   ocrUnsupported: 'This browser cannot recognise text.',
   delete: 'Delete',
   loadMore: 'Load more',
-  search: 'Search',
-  searchPlaceholder: 'Search files and folders – everywhere',
-  searchNone: 'Nothing found.',
-  searchClose: 'Close search',
-  searchLiest: 'Reading contents – {n} file(s) still only found by name.',
   emptyTitle: 'This dossier is empty',
-  emptyHint: 'Drag documents here or use the button – PDFs, office and text files are allowed. Photos are converted into a searchable PDF automatically.',
   createFolderTitle: 'Create new dossier',
   folderName: 'Dossier name',
   folderNamePlaceholder: 'e.g. Insurance',
@@ -94,7 +86,7 @@ export default {
   moveFailed: 'Failed to move.',
   // Im Programm: Die Datei geht auf DIESES Gerät, nicht auf einen Server.
   lokal: {
-    upload: 'Save',
+    upload: 'Add',
     uploadSuccess: 'Saved! The document is now on this device.',
     uploadFailed: 'Failed to save the documents.',
     emptyHint: 'Use the button to save documents on this device.',

@@ -173,7 +173,7 @@ mod tests {
         Anhang {
             mappe: mappe.into(),
             pfad: pfad.into(),
-            ziel_art: "media".into(),
+            ziel_art: "file_node".into(),
             ziel_uuid: "ab16147a".into(),
             groesse: 732_444,
             abdruck: Some("original".into()),
@@ -194,7 +194,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(gefunden.ziel_uuid, "ab16147a");
-        assert_eq!(gefunden.ziel_art, "media");
+        assert_eq!(gefunden.ziel_art, "file_node");
     }
 
     /// DER SCHLUESSEL IST DER DER LEITUNG. Mappe und Pfad zusammen -- genau so

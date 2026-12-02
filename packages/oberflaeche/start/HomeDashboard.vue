@@ -1,14 +1,15 @@
 <script setup>
 // Widget-Startseite: kompakte Kacheln (Kalender, Notizen, Speicher,
-// Nachrichten, Adressbuch, Projekte) statt der vollen Modul-Ansichten. Welche Kacheln erscheinen,
-// steuert die Modul-Auswahl aus den Einstellungen; alle Daten kommen
-// gebündelt von GET /api/dashboard.
-import { ref, computed, onMounted, inject } from 'vue';
+// Nachrichten, Adressbuch, Projekte) statt der vollen Modul-Ansichten. Welche
+// Kacheln erscheinen, gibt die Anwendung über `moduleIds` vor; die Daten
+// kommen gebündelt aus `getDashboard()`.
+import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { expandRecurringEvents } from '@oberflaeche/shared/expandEvents';
 import { formatTime, getLocalDateString } from '@oberflaeche/shared/date';
 import { formatBytes } from '@oberflaeche/shared/format';
 import { DEFAULT_CALENDAR_COLOR } from '@oberflaeche/shared/calendarColors';
+import { ausgeblendetLesen } from '@oberflaeche/kalender/ausgeblendet';
 import { formatDateShort } from '@oberflaeche/shared/date';
 import {
   CalendarDays, FileText, HardDrive, Orbit, ArrowRight, Loader2,
@@ -17,16 +18,15 @@ import {
 
 const { t } = useI18n();
 const props = defineProps({
-  // Ids der für die Startseite gewählten Module (Reihenfolge der Registry).
+  // Ids der Module mit Kachel (Reihenfolge der Registry).
   moduleIds: { type: Array, required: true },
   // getDashboard() – dieselbe Antwort wie /api/dashboard. Das Programm
   // liefert sie aus seiner SQLite, und nur für die Module, die es trägt.
   dataSource: { type: Object, required: true },
 });
-// Wohin ein Klick führt: mit Router (Webapp) als Link, ohne (Programm) als
-// Ereignis mit demselben Ziel – die Anwendung übersetzt es in ihren Ort.
+// Wohin ein Klick führt, meldet die Kachel als Ziel; die Anwendung
+// übersetzt es in ihren Ort.
 const emit = defineEmits(['oeffnen']);
-const Link = inject('oberflaeche:link', null);
 const api = props.dataSource;
 
 const loading = ref(true);
@@ -49,11 +49,14 @@ const DATEN = { calendar: 'events', notes: 'notes', contacts: 'contacts', files:
 const show = (id) => props.moduleIds.includes(id) && data.value?.[DATEN[id]] != null;
 
 // Kalender-Widget: die Termine von heute, Ganztägiges zuerst, dann nach
-// Beginn. Serien werden aufgefaltet.
+// Beginn. Serien werden aufgefaltet. Was im Kalender ausgeblendet ist, steht
+// auch hier nicht.
 const heute = computed(() => {
   if (!data.value) return [];
   const tag = getLocalDateString(new Date());
+  const aus = ausgeblendetLesen(data.value.calendars ?? []);
   return expandRecurringEvents(data.value.events)
+    .filter((e) => !aus.has(e.calendar_id))
     .filter((e) => getLocalDateString(new Date(e.start_date)) <= tag && getLocalDateString(new Date(e.end_date)) >= tag)
     .sort((a, b) => (b.is_all_day - a.is_all_day) || a.start_date.localeCompare(b.start_date));
 });
@@ -74,14 +77,13 @@ const senderName = (m) => m.sender?.name || m.peer || t('home.dashboard.unknownS
 // Adressbuch: Die Kachel zeigt keine Kontakte, sondern führt zur Suche.
 const kontaktSuche = ref('');
 const kontakteSuchen = () => {
-  // Kein Link, sondern ein Formular: Hier meldet die Kachel das Ziel immer,
-  // auch in der Webapp, und die Anwendung navigiert.
+  // Ein Formular: Die Kachel meldet das Ziel samt Suche, die Anwendung navigiert.
   emit('oeffnen', { path: '/contacts', query: { suche: kontaktSuche.value.trim() } });
 };
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto p-[3px]">
+  <div class="max-w-seite mx-auto p-[3px]">
     <div v-if="loading" class="flex justify-center py-20"><Loader2 class="w-8 h-8 text-marke animate-spin" /></div>
     <p v-else-if="error" class="py-20 text-center text-sm font-medium text-rose-500">{{ error }}</p>
 
@@ -96,17 +98,17 @@ const kontakteSuchen = () => {
             <span class="w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><CalendarDays class="w-4.5 h-4.5" /></span>
             {{ t('home.dashboard.todayTitle') }}
           </h2>
-          <component :is="Link ?? 'button'" :to="Link ? '/calendar' : undefined" @click="Link || emit('oeffnen', '/calendar')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></component>
+          <button type="button" @click="emit('oeffnen', '/calendar')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
         </div>
         <p v-if="!heute.length" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noEventsToday') }}</p>
         <ul v-else class="space-y-1">
           <li v-for="e in heute" :key="e.id">
-            <component :is="Link ?? 'button'" :to="Link ? '/calendar' : undefined" @click="Link || emit('oeffnen', '/calendar')"
+            <button type="button" @click="emit('oeffnen', '/calendar')"
               class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
               <span class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: calendarColor(e.calendar_id) }"></span>
               <span class="flex-1 min-w-0 text-sm font-bold text-schrift truncate">{{ e.title }}</span>
               <span class="text-xs font-semibold text-slate-400 shrink-0">{{ eventTime(e) || t('home.dashboard.allDay') }}</span>
-            </component>
+            </button>
           </li>
         </ul>
       </section>
@@ -118,7 +120,7 @@ const kontakteSuchen = () => {
             <span class="w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><Contact class="w-4.5 h-4.5" /></span>
             {{ t('home.dashboard.contactsTitle') }}
           </h2>
-          <component :is="Link ?? 'button'" :to="Link ? '/contacts' : undefined" @click="Link || emit('oeffnen', '/contacts')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></component>
+          <button type="button" @click="emit('oeffnen', '/contacts')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
         </div>
         <p v-if="data.contacts.total === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noContacts') }}</p>
         <!-- Keine Namen auf der Startseite, nur der Weg zur Suche: Getippt
@@ -136,7 +138,7 @@ const kontakteSuchen = () => {
         </form>
         <div class="mt-3 pt-3 border-t border-linie flex items-center justify-between text-xs font-bold text-leise">
           <span>{{ t('home.dashboard.contactsTotal', { count: data.contacts.total }, data.contacts.total) }}</span>
-          <component :is="Link ?? 'button'" :to="Link ? { path: '/contacts', query: { neu: '1' } } : undefined" @click="Link || emit('oeffnen', { path: '/contacts', query: { neu: '1' } })" class="flex items-center gap-1 text-marke hover:underline"><UserPlus class="w-3.5 h-3.5" /> {{ t('home.dashboard.newContact') }}</component>
+          <button type="button" @click="emit('oeffnen', { path: '/contacts', query: { neu: '1' } })" class="flex items-center gap-1 text-marke hover:underline"><UserPlus class="w-3.5 h-3.5" /> {{ t('home.dashboard.newContact') }}</button>
         </div>
       </section>
 
@@ -147,16 +149,16 @@ const kontakteSuchen = () => {
             <span class="w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><FileText class="w-4.5 h-4.5" /></span>
             {{ t('home.dashboard.notesTitle') }}
           </h2>
-          <component :is="Link ?? 'button'" :to="Link ? '/notes' : undefined" @click="Link || emit('oeffnen', '/notes')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></component>
+          <button type="button" @click="emit('oeffnen', '/notes')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
         </div>
         <p v-if="data.notes.length === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noNotes') }}</p>
         <ul v-else class="space-y-1">
           <li v-for="n in data.notes.slice(0, DREI)" :key="n.id">
-            <component :is="Link ?? 'button'" :to="Link ? `/notes?note=${n.id}` : undefined" @click="Link || emit('oeffnen', `/notes?note=${n.id}`)" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+            <button type="button" @click="emit('oeffnen', `/notes?note=${n.id}`)" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
               <FileText class="w-4 h-4 text-slate-400 shrink-0" />
               <span class="flex-1 min-w-0 text-sm font-bold text-schrift truncate">{{ n.title || t('home.dashboard.untitledNote') }}</span>
               <span class="text-xs font-semibold text-slate-400 shrink-0">{{ formatDateShort(n.updated_at) }}</span>
-            </component>
+            </button>
           </li>
         </ul>
       </section>
@@ -168,16 +170,16 @@ const kontakteSuchen = () => {
             <span class="w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><HardDrive class="w-4.5 h-4.5" /></span>
             {{ t('home.dashboard.storageTitle') }}
           </h2>
-          <component :is="Link ?? 'button'" :to="Link ? '/files' : undefined" @click="Link || emit('oeffnen', '/files')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></component>
+          <button type="button" @click="emit('oeffnen', '/files')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
         </div>
         <p v-if="data.files.length === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noFiles') }}</p>
         <ul v-else class="space-y-1">
           <li v-for="f in data.files.slice(0, DREI)" :key="f.id">
-            <component :is="Link ?? 'button'" :to="Link ? zoneLink(f.zone) : undefined" @click="Link || emit('oeffnen', zoneLink(f.zone))" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+            <button type="button" @click="emit('oeffnen', zoneLink(f.zone))" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
               <component :is="zoneIcon(f.zone)" class="w-4 h-4 text-slate-400 shrink-0" />
               <span class="flex-1 min-w-0 text-sm font-bold text-schrift truncate">{{ f.name }}</span>
               <span class="text-xs font-semibold text-slate-400 shrink-0">{{ formatBytes(f.size) }}</span>
-            </component>
+            </button>
           </li>
         </ul>
       </section>
@@ -190,12 +192,12 @@ const kontakteSuchen = () => {
             {{ t('home.dashboard.messagesTitle') }}
             <span v-if="data.messages.unread > 0" class="px-1.5 py-0.5 text-[10px] font-extrabold bg-rose-500 text-white rounded-full leading-none">{{ t('home.dashboard.unreadCount', { count: data.messages.unread }) }}</span>
           </h2>
-          <component :is="Link ?? 'button'" :to="Link ? '/messages' : undefined" @click="Link || emit('oeffnen', '/messages')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></component>
+          <button type="button" @click="emit('oeffnen', '/messages')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
         </div>
         <p v-if="data.messages.latest.length === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noMessages') }}</p>
         <ul v-else class="space-y-1">
           <li v-for="m in data.messages.latest" :key="m.id">
-            <component :is="Link ?? 'button'" :to="Link ? '/messages' : undefined" @click="Link || emit('oeffnen', '/messages')" class="w-full text-left flex items-start gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+            <button type="button" @click="emit('oeffnen', '/messages')" class="w-full text-left flex items-start gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
               <span class="w-2 h-2 mt-1.5 rounded-full shrink-0" :class="m.read_at ? 'bg-transparent' : 'bg-rose-500'"></span>
               <span class="flex-1 min-w-0">
                 <span class="flex items-center gap-2 min-w-0">
@@ -204,7 +206,7 @@ const kontakteSuchen = () => {
                 </span>
                 <span class="block text-xs text-leise truncate">{{ m.body }}</span>
               </span>
-            </component>
+            </button>
           </li>
         </ul>
       </section>
@@ -217,16 +219,16 @@ const kontakteSuchen = () => {
             <span class="w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><Orbit class="w-4.5 h-4.5" /></span>
             {{ t('home.dashboard.projectsTitle') }}
           </h2>
-          <component :is="Link ?? 'button'" :to="Link ? '/projects' : undefined" @click="Link || emit('oeffnen', '/projects')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></component>
+          <button type="button" @click="emit('oeffnen', '/projects')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
         </div>
         <p v-if="data.projects.length === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noProjects') }}</p>
         <ul v-else class="space-y-1">
           <li v-for="p in data.projects.slice(0, DREI)" :key="p.id">
-            <component :is="Link ?? 'button'" :to="Link ? `/projects/${p.id}` : undefined" @click="Link || emit('oeffnen', `/projects/${p.id}`)" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+            <button type="button" @click="emit('oeffnen', `/projects/${p.id}`)" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
               <span class="flex-1 min-w-0 text-sm font-bold text-schrift truncate">{{ p.name }}</span>
               <span v-if="p.unread_messages > 0" class="px-1.5 py-0.5 text-[10px] font-extrabold bg-rose-500 text-white rounded-full leading-none shrink-0">{{ p.unread_messages }}</span>
               <span v-if="p.members_count != null" class="flex items-center gap-1 text-xs font-semibold text-slate-400 shrink-0"><Users class="w-3.5 h-3.5" /> {{ p.members_count }}</span>
-            </component>
+            </button>
           </li>
         </ul>
       </section>

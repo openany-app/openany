@@ -103,7 +103,7 @@ const kopfMobil = computed(() => (props.mobileActions && props.columns.metaMobil
     </div>
 
     <!-- Leerzustand -->
-    <div v-else class="py-20 text-center space-y-4 max-w-sm mx-auto">
+    <div v-else class="py-20 px-4 text-center space-y-4 max-w-xl mx-auto">
       <slot name="empty" />
     </div>
   </div>

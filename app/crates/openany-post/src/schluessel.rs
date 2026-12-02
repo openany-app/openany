@@ -267,6 +267,34 @@ async fn holen(url: &str) -> Option<Vec<u8>> {
 }
 
 /// Nur einen Schlüssel, der die gesuchte Adresse auch trägt.
+/// Ein öffentlicher Schlüssel aus dem `KEY` einer vCard: als Text (armored),
+/// als `data:`-Adresse (vCard 4.0) oder als Base64 der Bytes (vCard 3.0,
+/// `ENCODING=b`).
+pub fn aus_vcard(wert: &str) -> Ergebnis<FremderSchluessel> {
+    use base64::Engine;
+    let w = wert.trim();
+    if w.contains("-----BEGIN PGP") {
+        return oeffentlich_lesen(w.as_bytes());
+    }
+    let b64 = match w.split_once(',') {
+        Some((kopf, rest)) if kopf.trim().to_ascii_lowercase().starts_with("data:") => rest,
+        _ => w,
+    };
+    let roh: String = b64.chars().filter(|c| !c.is_whitespace()).collect();
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(roh)
+        .map_err(fehler)?;
+    oeffentlich_lesen(&bytes)
+}
+
+/// Die Bytes eines öffentlichen Schlüssels als Base64 -- für `KEY` in einer
+/// vCard 3.0 (`KEY;TYPE=PGP;ENCODING=b:…`).
+pub fn fuer_vcard(armored: &str) -> Ergebnis<String> {
+    use base64::Engine;
+    let (k, _) = SignedPublicKey::from_reader_single(armored.as_bytes()).map_err(fehler)?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(k.to_bytes().map_err(fehler)?))
+}
+
 fn passend(daten: &[u8], adresse: &str) -> Option<FremderSchluessel> {
     let k = oeffentlich_lesen(daten).ok()?;
     k.adressen
@@ -312,6 +340,22 @@ mod tests {
         assert_eq!(wieder.fingerabdruck, k.fingerabdruck);
         // Entsperrt: ohne Passphrase noch einmal lesbar.
         assert!(einlesen(wieder.geheim.as_bytes(), "").is_ok());
+    }
+
+    #[test]
+    fn vcard_key_in_allen_formen() {
+        let k = erzeugen("tiffy@beispiel.test", "").unwrap();
+        let b64 = fuer_vcard(&k.oeffentlich).unwrap();
+        for wert in [
+            b64.clone(),
+            format!("data:application/pgp-keys;base64,{b64}"),
+            k.oeffentlich.clone(),
+        ] {
+            let g = aus_vcard(&wert).unwrap();
+            assert_eq!(g.fingerabdruck, k.fingerabdruck);
+            assert_eq!(g.adressen, vec!["tiffy@beispiel.test"]);
+        }
+        assert!(aus_vcard("kein schlüssel").is_err());
     }
 
     #[test]

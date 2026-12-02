@@ -14,7 +14,7 @@
 //! Namen, kommt alles dort hinein: Zweimal ablegen legt nichts doppelt an.
 
 use crate::Zustand;
-use openany_store::{Album, Datei, Eingereiht, NeueUebernahme, Protokoll, Speicher};
+use openany_store::{Datei, Eingereiht, NeueUebernahme, Protokoll, Speicher};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -103,54 +103,32 @@ fn sammeln(pfade: &[PathBuf]) -> Vec<Fund> {
     funde
 }
 
-/// Den Ordner (Dateien) bzw. das Album (Mediathek) mit diesem Namen unter
-/// `eltern` -- den vorhandenen oder einen neuen. Gibt `(uuid, neu)`.
+/// Den Ordner mit diesem Namen unter `eltern` -- auch ein Album (Zone
+/// `galerie`) --, den vorhandenen oder einen neuen. Gibt `(uuid, neu)`.
 pub(crate) fn behaelter(
     speicher: &Speicher,
     zone: &str,
     eltern: Option<&str>,
     name: &str,
 ) -> Result<(String, bool), String> {
-    if zone == "galerie" {
-        let name = name.trim();
-        if let Some(a) = speicher
-            .alben_unter(eltern)
-            .map_err(fehler)?
-            .into_iter()
-            .find(|a| a.name.to_lowercase() == name.to_lowercase())
-        {
-            return Ok((a.uuid, false));
-        }
-        let a = Album {
-            uuid: uuid::Uuid::new_v4().to_string(),
-            name: name.to_string(),
-            eltern: eltern.map(str::to_string),
-            ..Default::default()
-        };
-        speicher
-            .album_schreiben(&a, Protokoll::Merken)
-            .map_err(fehler)?;
-        Ok((a.uuid, true))
-    } else {
-        let name = crate::dateibefehle::name_saeubern(name)?;
-        if let Some(d) = speicher
-            .dateien_im_ordner(zone, eltern)
-            .map_err(fehler)?
-            .into_iter()
-            .find(|d| d.ist_ordner && d.name.to_lowercase() == name.to_lowercase())
-        {
-            return Ok((d.uuid, false));
-        }
-        if speicher
-            .dateiname_vergeben(zone, eltern, &name, None)
-            .map_err(fehler)?
-        {
-            // Eine Datei heißt so wie der Ordner: daneben, mit freiem Namen.
-            let frei = crate::dateibefehle::freier_name(speicher, zone, eltern, &name)?;
-            return neuer_ordner(speicher, zone, eltern, frei).map(|u| (u, true));
-        }
-        neuer_ordner(speicher, zone, eltern, name).map(|u| (u, true))
+    let name = crate::dateibefehle::name_saeubern(name)?;
+    if let Some(d) = speicher
+        .dateien_im_ordner(zone, eltern)
+        .map_err(fehler)?
+        .into_iter()
+        .find(|d| d.ist_ordner && d.name.to_lowercase() == name.to_lowercase())
+    {
+        return Ok((d.uuid, false));
     }
+    if speicher
+        .dateiname_vergeben(zone, eltern, &name, None)
+        .map_err(fehler)?
+    {
+        // Eine Datei heißt so wie der Ordner: daneben, mit freiem Namen.
+        let frei = crate::dateibefehle::freier_name(speicher, zone, eltern, &name)?;
+        return neuer_ordner(speicher, zone, eltern, frei).map(|u| (u, true));
+    }
+    neuer_ordner(speicher, zone, eltern, name).map(|u| (u, true))
 }
 
 fn neuer_ordner(
@@ -214,7 +192,8 @@ pub async fn uebernahme_ablegen(
     {
         let speicher = zustand.speicher.lock().await;
         let tiefe_am_ziel = match (&*zone, ziel.as_deref()) {
-            ("galerie", Some(a)) => speicher.albumweg(a).map_err(fehler)?.len() + 1,
+            // `ordnerweg` nennt das Album selbst mit.
+            ("galerie", Some(a)) => speicher.ordnerweg(Some(a)).map_err(fehler)?.len(),
             _ => 0,
         };
         let hoechstens = if zone == "galerie" {

@@ -4,8 +4,7 @@
 // Ohne Wortmarke daneben: Das Zeichen trägt allein.
 //
 // DER PULS IST EINE AUSSAGE, KEIN SCHMUCK: Er heißt „die Verbindung steht".
-// Woher das kommt, weiß die Anwendung – die Webapp aus dem Netzzustand, das
-// Programm aus dem letzten gelungenen Abgleich.
+// Woher das kommt, weiß die Anwendung: aus dem letzten gelungenen Abgleich.
 defineProps({
   verbunden: { type: Boolean, default: true },
   // 'kopf' (Kopfzeile am Schreibtisch, mit Schein) | 'blatt' (Menü-Blatt)

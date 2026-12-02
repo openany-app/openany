@@ -1,8 +1,8 @@
 /*
  * Die Wege, auf denen ein Kontakt erreichbar ist.
  *
- * WARUM HIER UND NICHT IN DER ANSICHT: Dieselbe Antwort braucht die Webapp
- * und `openany-app`, und dieselbe steht noch einmal in PHP
+ * WARUM HIER UND NICHT IN DER ANSICHT: Dieselbe Antwort braucht mehr als eine
+ * Ansicht, und dieselbe steht noch einmal in PHP
  * (`App\Models\ContactChannel::href()`), weil der Server sie in seinen
  * Vorlagen ebenfalls kennt. Drei Fassungen wären zwei zu viel; zwei sind das
  * Minimum, das zwei Sprachen kosten – und deshalb steht die hiesige an genau
@@ -121,12 +121,10 @@ export const OFFENE_FELDER = ['phone', 'email'];
  * (`tel:`, `mailto:`), und dafür gibt es kein Protokoll.
  *
  * Warum die Frage trotzdem in diese Datei gehört und nicht in die Ansicht:
- * „Ist das ein Weg zu einem Konto, und wie heisst es?" ist dieselbe Frage in
- * der Webapp und in `openany-app`. Nur die ANTWORT sieht dort anders aus –
- * hier eine Route, dort ein Bildschirm. Was geteilt wird, ist die Frage.
+ * „Ist das ein Weg zu einem Konto, und wie heisst es?" fragt jede Ansicht,
+ * die zum Schreiben führt. WOHIN das führt, weiß der Rahmen.
  *
- * Deshalb gibt diese Funktion einen NAMEN zurück und keine Adresse. Eine
- * Route wäre eine Auskunft dieser Webapp und drüben falsch.
+ * Deshalb gibt diese Funktion einen NAMEN zurück und keine Adresse.
  */
 export function nachrichtenName(weg) {
   const ziel = nachrichtenWeg(weg);

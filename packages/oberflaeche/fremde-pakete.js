@@ -47,8 +47,7 @@ export const FREMDE_PAKETE = [
   '@myriaddreamin/typst-ts-web-compiler',
   '@typst-wasm/fonts',
   // Whiteboards (projekte/whiteboard/): Excalidraw ist React. Nur die App
-  // bringt die drei mit -- die Webapp zeigt keine Projekte und lädt
-  // whiteboard/ nie.
+  // bringt die drei mit; die Seiten in frontend/ laden whiteboard/ nie.
   '@excalidraw/excalidraw',
   'react',
   'react-dom',

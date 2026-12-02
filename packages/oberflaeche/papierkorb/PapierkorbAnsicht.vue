@@ -5,9 +5,8 @@
 // Burgermenü – die Module selbst haben keine eigenen Papierkorb-Ansichten.
 //
 // IM GEMEINSAMEN PAKET, mit einer Datenquelle
-// (getTrash, restoreTrashItem, forceDeleteTrashItem). Die Webapp reicht ihren
-// api-Service hinein, das Programm seine lokale SQLite – dort mit den Arten,
-// die es trägt (Notizen, Kalender, Termine, Kontakte).
+// (getTrash, restoreTrashItem, forceDeleteTrashItem): in der App die lokale
+// SQLite, mit den Arten, die sie trägt.
 import { onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {

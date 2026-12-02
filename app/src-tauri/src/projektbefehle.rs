@@ -961,13 +961,13 @@ pub struct GeteiltesAnzeige {
 
 #[derive(Serialize)]
 pub struct LokaleFreigabeAnzeige {
-    /// `note_folder`, `file_folder`, `album`.
+    /// `note_folder` oder `file_folder` (auch ein Album: Zone `galerie`).
     art: String,
     /// `read` oder `edit` (nur Notiz-Mappen).
     stufe: String,
     schluessel: String,
     name: String,
-    /// Bei Ordnern: `files` oder `documents` (soweit bekannt).
+    /// Bei Ordnern: `files`, `galerie` oder `documents` (soweit bekannt).
     zone: String,
     von: String,
     eigen: bool,
@@ -981,7 +981,8 @@ pub struct Wahl {
     name: String,
     /// Wo es liegt, zum Unterscheiden gleicher Namen.
     ort: String,
-    /// Bei Ordnern `files` oder `documents` (Akte) -- fuer die Ueberschriften.
+    /// Bei Ordnern `files`, `galerie` (Album) oder `documents` (Akte) -- fuer
+    /// die Ueberschriften.
     zone: String,
 }
 
@@ -993,10 +994,10 @@ pub struct LokaleFreigaben {
 }
 
 fn zonenname(zone: &str) -> &'static str {
-    if zone == "documents" {
-        "Dokumente"
-    } else {
-        "Dateien"
+    match zone {
+        "documents" => "Dokumente",
+        "galerie" => "Medien",
+        _ => "Dateien",
     }
 }
 
@@ -1005,15 +1006,15 @@ pub async fn projekt_lokale_freigaben(
     zustand: tauri::State<'_, Arc<Zustand>>,
     projekt: String,
 ) -> Result<LokaleFreigaben, String> {
-    use openany_nahbereich::freigaben::{geltende, ALBUM, KALENDER, NOTIZ_MAPPE, ORDNER};
-    use openany_nahbereich::projektnah::{GETEILTES_BILD, GETEILTE_DATEI, GETEILTE_NOTIZ};
+    use openany_nahbereich::freigaben::{geltende, KALENDER, NOTIZ_MAPPE, ORDNER};
+    use openany_nahbereich::projektnah::{GETEILTE_DATEI, GETEILTE_NOTIZ};
     use openany_nahbereich::Gastgeber;
     let g = zustand.gastgeber.clone();
     let ich = g.person().ok_or("This device has no person yet.")?;
     let speicher = zustand.speicher.lock().await;
     let (_, liste, freigaben) = openany_nahbereich::projektnah::lesen(&speicher, &projekt)?;
     let m = liste.mitglieder(&|id| g.person_von(id)).map_err(fehler)?;
-    let (n, d, b) = openany_nahbereich::projektnah::meine_geteilten(
+    let (n, d) = openany_nahbereich::projektnah::meine_geteilten(
         &speicher,
         g.as_ref(),
         &projekt,
@@ -1051,7 +1052,7 @@ pub async fn projekt_lokale_freigaben(
                         vorschau_da: false,
                     })
                     .collect(),
-                art => (if art == ALBUM { &b } else { &d })
+                _ => d
                     .iter()
                     .filter(|x| x.freigabe == f.schluessel)
                     .map(|x| GeteiltesAnzeige {
@@ -1066,10 +1067,10 @@ pub async fn projekt_lokale_freigaben(
                     .collect(),
             }
         } else {
-            let art = match f.art.as_str() {
-                NOTIZ_MAPPE => GETEILTE_NOTIZ,
-                ALBUM => GETEILTES_BILD,
-                _ => GETEILTE_DATEI,
+            let art = if f.art == NOTIZ_MAPPE {
+                GETEILTE_NOTIZ
+            } else {
+                GETEILTE_DATEI
             };
             speicher
                 .projektsachen(&projekt, art)
@@ -1158,7 +1159,7 @@ pub async fn projekt_lokale_freigaben(
             zone: String::new(),
         })
         .collect();
-    for zone in ["files", "documents"] {
+    for zone in ["files", crate::galeriebefehle::GALERIE, "documents"] {
         for o in speicher.ordner_der_zone(zone).map_err(fehler)? {
             if o.papierkorb_at.is_some() || !frei(ORDNER, &o.uuid) {
                 continue;
@@ -1177,25 +1178,6 @@ pub async fn projekt_lokale_freigaben(
                 zone: zone.to_string(),
             });
         }
-    }
-    for a in speicher.alle_alben().map_err(fehler)? {
-        if a.papierkorb_at.is_some() || !frei(ALBUM, &a.uuid) {
-            continue;
-        }
-        let mut weg: Vec<String> = speicher
-            .albumweg(&a.uuid)
-            .map_err(fehler)?
-            .into_iter()
-            .map(|x| x.name)
-            .collect();
-        weg.push(a.name.clone());
-        waehlbar.push(Wahl {
-            art: ALBUM.into(),
-            schluessel: a.uuid,
-            name: a.name,
-            ort: format!("Galerie/{}", weg.join("/")),
-            zone: String::new(),
-        });
     }
     Ok(LokaleFreigaben {
         freigaben: aus,
@@ -1231,10 +1213,10 @@ pub(crate) async fn lokal_freigeben(
     bearbeiten: Option<bool>,
 ) -> Result<(), String> {
     use openany_nahbereich::freigaben::{
-        Freigabe, ALBUM, BEARBEITEN, KALENDER, LESEN, NOTIZ_MAPPE, ORDNER,
+        Freigabe, BEARBEITEN, KALENDER, LESEN, NOTIZ_MAPPE, ORDNER,
     };
     use openany_nahbereich::Gastgeber;
-    if ![NOTIZ_MAPPE, ORDNER, ALBUM, KALENDER].contains(&art.as_str()) {
+    if ![NOTIZ_MAPPE, ORDNER, KALENDER].contains(&art.as_str()) {
         return Err("Unknown kind.".into());
     }
     let g = zustand.gastgeber.clone();
@@ -1255,11 +1237,10 @@ pub(crate) async fn lokal_freigeben(
             .datei(&schluessel)
             .map_err(fehler)?
             .is_some_and(|d| d.ist_ordner),
-        KALENDER => speicher
+        _ => speicher
             .kalender(&schluessel)
             .map_err(fehler)?
             .is_some_and(|k| k.papierkorb_at.is_none()),
-        _ => speicher.album(&schluessel).map_err(fehler)?.is_some(),
     };
     if freigeben && !da {
         return Err("This does not exist on this device.".into());
@@ -1378,14 +1359,8 @@ pub async fn projekt_geteilter_inhalt(
             };
             (a, g, Some(s.text("von").to_string()))
         } else if let Some(d) = speicher.datei(&id).map_err(fehler)? {
-            (
-                d.abdruck.ok_or("There is no content for this.")?,
-                d.groesse,
-                None,
-            )
-        } else if let Some(b) = speicher.bild(&id).map_err(fehler)? {
-            let a = if vorschau { b.vorschau } else { b.abdruck };
-            (a.ok_or("There is no content for this.")?, b.groesse, None)
+            let a = if vorschau { d.vorschau } else { d.abdruck };
+            (a.ok_or("There is no content for this.")?, d.groesse, None)
         } else {
             return Err("This does not exist here.".into());
         }
@@ -1459,8 +1434,8 @@ pub struct NahProjektlauf {
     mit: String,
     neue_mitglieder: usize,
     notizen: usize,
+    /// Dateien -- auch Bilder aus geteilten Alben.
     dateien: usize,
-    bilder: usize,
     /// Dieses Geraet wurde aus dem Projekt entfernt -- es ist jetzt fort.
     entfernt: bool,
     /// Neue Chat-Nachrichten.
@@ -1541,7 +1516,7 @@ pub async fn projekte_nah_abgleichen(
                     // Vorschaubilder gleich mit: klein, und ohne sie ist ein
                     // Album nur eine Liste von Namen.
                     if bericht.is_ok() {
-                        for b in &stand.bilder {
+                        for b in &stand.dateien {
                             if let Some(v) = &b.vorschau {
                                 let _ = openany_nahbereich::anruf::projekt_inhalt_holen(
                                     &ident,
@@ -1569,7 +1544,6 @@ pub async fn projekte_nah_abgleichen(
                     neue_mitglieder: b.neue_mitglieder,
                     notizen: b.notizen,
                     dateien: b.dateien,
-                    bilder: b.bilder,
                     entfernt: b.nicht_mehr_mitglied,
                     chat: b.chat,
                     planung: b.planung,
@@ -1582,7 +1556,6 @@ pub async fn projekte_nah_abgleichen(
                     neue_mitglieder: 0,
                     notizen: 0,
                     dateien: 0,
-                    bilder: 0,
                     entfernt: false,
                     chat: 0,
                     planung: 0,

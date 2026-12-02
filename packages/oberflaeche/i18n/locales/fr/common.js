@@ -53,6 +53,7 @@ export default {
     extern: 'Ouvrir avec une autre application',
   },
   kameraFoto: 'Prendre une photo',
+  kameraScan: 'Numériser – avec reconnaissance de texte',
   kameraVideo: 'Filmer une vidéo',
   finden: 'Rechercher',
   aktionen: 'Actions',
@@ -108,7 +109,7 @@ export default {
     keinPlatzVorab: 'Pas assez d’espace sur cet appareil : {gebraucht} nécessaires, {frei} libres.',
     hierAblegen: 'Déposer ici',
     nachAlbum: 'Album « {name} »',
-    nachMediathek: 'Médiathèque',
+    nachMediathek: 'Médias',
     nachOrdner: 'Dossier « {name} »',
     nachDateien: 'Fichiers',
     hinweisAlben: 'Les dossiers deviennent des albums.',
@@ -120,5 +121,16 @@ export default {
       zu_gross: 'Plus de 1 Go.',
       kein_platz: 'Cet appareil n’avait plus d’espace.',
     },
+  },
+  // Willkommen in einem leeren Bereich (base/Willkommen.vue).
+  willkommen: {
+    notizen: 'Écris comme dans un traitement de texte ou avec des raccourcis Markdown, range tes notes dans des dossiers et relie-les par des [[wikiliens]] – le graphe te montre comment tout s’articule. Seuls tes propres appareils peuvent lire tes notes, et d’un geste une note devient un PDF.',
+    kalender: 'Tiens autant d’agendas qu’il te faut – perso, famille, club –, chacun avec sa couleur, et importe ceux que tu as déjà depuis un fichier ICS ou une adresse d’abonnement. Seuls tes propres appareils autorisés peuvent déchiffrer tes rendez-vous. Dans un hub, tu partages un agenda avec d’autres, et seuls les membres le voient.',
+    dateien: 'Pour tout ce qui n’est ni une photo ni un document : des dossiers comme sur l’ordinateur, chiffrés et sur tous tes appareils.',
+    medien: 'Photos, vidéos et enregistrements dans des albums. Reprends les photos de ton téléphone ou laisse les nouvelles arriver toutes seules – si tu veux, seul l’aperçu reste sur l’appareil.',
+    dokumente: 'Des documents dans des dossiers. Photographie une lettre et ton appareil en fait un PDF consultable – la reconnaissance de texte se fait uniquement chez toi, l’image n’est envoyée nulle part.',
+    hubs: 'Un hub est un lieu partagé avec d’autres : vous y partagez notes, agendas, fichiers et albums, dessinez ensemble sur le tableau et écrivez dans le chat – via openany.de ou sans aucun serveur, simplement sur place sur le même Wi-Fi.',
+    adressbuch: 'Un contact note comment joindre quelqu’un : téléphone, e-mail et adresse, mais aussi identifiant Matrix, Meshtastic et nom Openany – et, à l’adresse e-mail, la clé PGP pour les e-mails chiffrés. Ton carnet se synchronise avec celui de ton téléphone Android et, sur l’ordinateur, avec Thunderbird ou Contacts d’Apple, et tu importes un fichier vCard en une étape. Avec le numéro de sécurité, vous vérifiez que personne n’écoute vos messages.',
+    nachrichten: 'Écris directement aux autres, chiffré de bout en bout – le nom Openany suffit comme destinataire. Tes boîtes e-mail, avec OpenPGP si tu veux, et Matrix se retrouvent aussi ici, et sur place les messages passent même sans internet.',
   },
 };

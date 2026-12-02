@@ -112,6 +112,10 @@ export default {
     weekdays: ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'],
     addEventTitle: 'Dodaj termin w tym dniu',
     openDayTitle: 'Przejrzyj ten dzień',
+    moreTitle: 'Pokaż wszystkie terminy tego dnia',
+  },
+  dayList: {
+    empty: 'Brak terminów tego dnia',
   },
   sidebar: {
     ausProjekten: 'Z hubów',

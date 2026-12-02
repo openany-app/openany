@@ -2,8 +2,8 @@
 /*
  * Foto oder Video aufnehmen -- über die Kamera-App des Systems.
  *
- * `<input capture>` öffnet auf Telefon und Tablet direkt die Kamera, in der
- * Webapp wie im Programm (Tauri reicht es an `ACTION_IMAGE_CAPTURE` bzw.
+ * `<input capture>` öffnet auf Telefon und Tablet direkt die Kamera (Tauri
+ * reicht es an `ACTION_IMAGE_CAPTURE` bzw.
  * `ACTION_VIDEO_CAPTURE` weiter). Das Ergebnis kommt als gewöhnliche Datei
  * zurück und geht denselben Weg wie jede hochgeladene: in einer Akte durch
  * die Texterkennung, in der Galerie mit Standbild.
@@ -19,10 +19,11 @@
  */
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Camera, Video } from 'lucide-vue-next';
+import { Camera, ScanText, Video } from 'lucide-vue-next';
 
 const props = defineProps({
-  // 'foto' (Akten) oder 'foto-video' (Galerie)
+  // 'foto', 'scan' (ein Foto, das durch die Texterkennung zum PDF wird:
+  // Akten) oder 'foto-video' (Galerie)
   arten: { type: String, default: 'foto' },
   disabled: { type: Boolean, default: false },
 });
@@ -32,6 +33,9 @@ const { t } = useI18n();
 const beruehrbar = typeof window !== 'undefined'
   && typeof window.matchMedia === 'function'
   && window.matchMedia('(pointer: coarse)').matches;
+
+const scan = props.arten === 'scan';
+const fotoTitel = () => t(scan ? 'common.kameraScan' : 'common.kameraFoto');
 
 const fotoFeld = ref(null);
 const videoFeld = ref(null);
@@ -43,13 +47,13 @@ function genommen(event) {
   if (dateien.length) emit('aufgenommen', dateien);
 }
 
-const knopf = 'flex items-center justify-center h-9 w-9 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-fliess rounded-xl transition-all cursor-pointer disabled:opacity-50';
+const knopf = 'flex items-center justify-center h-8 w-8 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-fliess rounded-xl transition-all cursor-pointer disabled:opacity-50';
 </script>
 
 <template>
   <template v-if="beruehrbar">
-    <button type="button" :class="knopf" :disabled="disabled" :title="t('common.kameraFoto')" :aria-label="t('common.kameraFoto')" @click="fotoFeld.click()">
-      <Camera class="w-4 h-4" />
+    <button type="button" :class="knopf" :disabled="disabled" :title="fotoTitel()" :aria-label="fotoTitel()" @click="fotoFeld.click()">
+      <component :is="scan ? ScanText : Camera" class="w-4 h-4" />
     </button>
     <input ref="fotoFeld" type="file" accept="image/*" capture="environment" class="hidden" @change="genommen" />
 

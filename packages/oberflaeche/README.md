@@ -1,7 +1,8 @@
 # @oberflaeche — die gemeinsame Oberfläche
 
-Was die Webapp (`frontend/`) und das Programm (`app/`) **gleich** haben
-sollen: Grundbausteine, Sprachen, netzfreie Helfer. Plan und Begründung:
+Die Oberfläche der App (`app/`): Grundbausteine, Arbeitsflächen, Sprachen,
+netzfreie Helfer. Die Seiten in `frontend/` (Startseite openany.de,
+Meldeseite) nehmen daraus Aussehen, Formulare und Sprachen. Plan und Begründung:
 [`docs/plan-app-neuaufsatz.md`](../../docs/plan-app-neuaufsatz.md).
 
 ## Die eine Regel
@@ -33,7 +34,7 @@ Drei Stellen, die sonst still brechen:
 | `@source "…/packages/oberflaeche"` im CSS | Klassen, die nur hier vorkommen, fehlen im Bündel. Kein Fehler, nur falsches Aussehen |
 | `server.fs.allow` | Der Entwicklungsserver liefert die Dateien nicht aus |
 
-Im Docker-Entwicklungscontainer der Webapp ist `./packages` zusätzlich nach
+Im Docker-Entwicklungscontainer des Frontends ist `./packages` zusätzlich nach
 `/packages` eingehängt (`docker-compose.yml`).
 
 ## Prüfen

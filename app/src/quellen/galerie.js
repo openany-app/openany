@@ -84,31 +84,28 @@ export function lokaleGalerieQuelle() {
     const quelle = {
         getAlbums: async () => ({ data: await invoke('galerie_alben') }),
         getAlbum: async (id) => ({ data: mitNachziehen(await invoke('galerie_album', { id })) }),
-        createAlbum: async (daten) => ({ data: await invoke('galerie_album_anlegen', { name: daten.name, beschreibung: daten.description || '', eltern: daten.parent_id ?? null }) }),
-        updateAlbum: async (id, daten) => ({ data: await invoke('galerie_album_verschieben', { id, eltern: daten.parent_id ?? null }) }),
-        getAlbumTree: async () => ({ data: await invoke('galerie_albenbaum') }),
-        deleteAlbum: async (id) => ({ data: await invoke('galerie_album_papierkorb', { id }) }),
+        createAlbum: async (daten) => ({ data: await invoke('galerie_album_anlegen', { name: daten.name, eltern: daten.parent_id ?? null }) }),
+        // Alben sind Ordner, Bilder Dateien der Zone `galerie`
+        // (docs/plan-medien-als-dateien.md): Verschieben, Papierkorb und Baum
+        // gehen über die Dateibefehle.
+        updateAlbum: async (id, daten) => ({ data: await invoke('datei_verschieben', { id, ordner: daten.parent_id ?? null }) }),
+        getAlbumTree: async () => ({ data: { albums: (await invoke('dateien_baum', { zone: 'galerie' })).folders } }),
+        deleteAlbum: async (id) => ({ data: await invoke('datei_papierkorb', { id }) }),
         kameraAlbum: (name) => invoke('galerie_kamera_album', { name }),
         uploadMedia: async (album, datei, optionen) => ({ data: await bildSpeichern(album, datei, optionen?.fortschritt) }),
-        deleteMedia: async (_album, id) => ({ data: await invoke('galerie_bild_papierkorb', { id }) }),
-        moveMedia: async (id, album) => ({ data: await invoke('galerie_bild_verschieben', { id, album }) }),
+        deleteMedia: async (_album, id) => ({ data: await invoke('datei_papierkorb', { id }) }),
+        moveMedia: async (id, album) => ({ data: await invoke('datei_verschieben', { id, ordner: album }) }),
         getGalleryMedia: async () => ({ data: mitNachziehen(await invoke('galerie_bilder')) }),
         uploadGalleryMedia: async (datei, optionen) => ({ data: await bildSpeichern(null, datei, optionen?.fortschritt) }),
         uebernahme: uebernahmeQuelle(),
         fotosVomGeraet: fotosVomGeraetQuelle(),
-        deleteGalleryMedia: async (id) => ({ data: await invoke('galerie_bild_papierkorb', { id }) }),
+        deleteGalleryMedia: async (id) => ({ data: await invoke('datei_papierkorb', { id }) }),
 
         bildUrl: (bild) => adresse(bild.pfad || bild.vorschau_pfad),
         // Ohne Vorschau fällt ein BILD aufs Original zurück, ein Video nicht:
         // Die Kachel soll ihr Film-Symbol zeigen, statt ein Video in ein <img>
         // zu laden (siehe bild_anzeige in galeriebefehle.rs).
         vorschauUrl: (bild) => adresse(bild.vorschau_pfad || (istVideo(bild) ? '' : bild.pfad)),
-        titelbildSetzen: async (album, datei) => {
-            const bild = await bildSpeichern(album, datei);
-            await invoke('galerie_titelbild_setzen', { album, id: bild.id });
-        },
-        titelbildEntfernen: (album) => invoke('galerie_titelbild_entfernen', { album }),
-        albumTitelbildUrl: (album) => (album.titelbild_pfad ? adresse(album.titelbild_pfad) : null),
 
         /*
          * VIDEOS SPIELT DER PLAYER DES SYSTEMS (galerie_oeffnen). Liegt der

@@ -1,18 +1,24 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { eintragen, nochOffen, austragen, rahmenOffen, lebt } from '@oberflaeche/composables/verlaufsrahmen';
+import { eintragen, nochOffen, austragen, rahmenOffen, lebt, nachDemSchliessen, zurueckAngekommen } from '@oberflaeche/composables/verlaufsrahmen';
 
-// Ein Verlauf wie im Browser: ein Stapel von Zuständen.
+// Ein Verlauf wie im Browser: ein Stapel von Zuständen. Ein Zurück meldet
+// sich wie dort erst später (`popstate`).
 function verlauf() {
   const zustaende = [null];
   globalThis.history = {
     get state() { return zustaende.at(-1); },
     pushState: (s) => { zustaende.push(s); },
-    back: () => { zustaende.pop(); },
+    back: () => { zustaende.pop(); setTimeout(zurueckAngekommen, 0); },
   };
 }
+const gleich = () => new Promise((r) => setTimeout(r, 0));
 
 describe('verlaufsrahmen', () => {
-  beforeEach(verlauf);
+  beforeEach(async () => {
+    verlauf();
+    // Was ein Test davor zurückgeschickt hat, soll erst ankommen.
+    await gleich();
+  });
 
   it('ein verwaister Eintrag darüber schließt den Rahmen darunter nicht', async () => {
     eintragen('rahmen');
@@ -69,5 +75,25 @@ describe('verlaufsrahmen', () => {
     expect(lebt('rahmen')).toBe(true);
     expect(lebt('dialog')).toBe(false);
     austragen('rahmen');
+  });
+
+  it('wartet nach dem Schließen, bis das Zurück des Dialogs angekommen ist', async () => {
+    eintragen('neu');
+    austragen('neu');
+    let weiter = false;
+    nachDemSchliessen().then(() => { weiter = true; });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(weiter).toBe(false);
+    await gleich();
+    expect(weiter).toBe(true);
+  });
+
+  it('geht gleich weiter, wenn kein Zurück aussteht', async () => {
+    let weiter = false;
+    nachDemSchliessen().then(() => { weiter = true; });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(weiter).toBe(true);
   });
 });

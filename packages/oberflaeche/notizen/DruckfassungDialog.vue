@@ -6,8 +6,8 @@
 // der Druckfassung ihrer Mappe, wenn es eine gibt. Gespeichert wird dann
 // nichts -- die Angaben gehören zur Mappe.
 //
-// Gesetzt wird von der Quelle (`api.druckfassungAlsPdf`), in der Webapp im
-// Browser mit Typst (packages/oberflaeche/druck/). Dieser Dialog weiß davon nichts;
+// Gesetzt wird von der Quelle (`api.druckfassungAlsPdf`), mit Typst
+// (packages/oberflaeche/druck/). Dieser Dialog weiß davon nichts;
 // er sammelt die Angaben, hebt sie an der Mappe auf (`druckfassungSpeichern`)
 // und reicht die Datei weiter. Gibt eine Quelle das nicht her, zeigt
 // NotesWorkspace den Knopf gar nicht.

@@ -1,6 +1,10 @@
 /*
- * Die Galerie (Phase 3, Stufe C) -- dieselben Antworten wie drüben unter
- * /api/albums und /api/gallery, damit `src/quellen/galerie.js` nur umverpackt.
+ * Die Medien -- eine Ansicht auf die Dateien der Zone `galerie`
+ * (docs/plan-medien-als-dateien.md). Ein Album ist ein Ordner dort, ein Bild,
+ * Video oder Ton eine Datei. Anlegen von Ordnern, Verschieben, Papierkorb und
+ * Baum gehen über die Dateibefehle; hier steht nur, was Medien besonders
+ * macht: die Antworten für Raster und Alben, Vorschau und EXIF, Ton,
+ * Standbilder, das Kamera-Album.
  *
  * BILDER KOMMEN ALS PFAD, NICHT ALS BYTES. Die geteilte Arbeitsfläche braucht
  * für jedes Bild sofort eine Adresse (`<img :src>`). Die Oberfläche macht aus
@@ -11,15 +15,18 @@
  *
  * VORSCHAU UND EXIF ENTSTEHEN BEIM SPEICHERN, hier auf dem Gerät: ein JPEG mit
  * langer Seite 480 px, gedreht, wie das Foto es verlangt, und Aufnahmedatum
- * und GPS in derselben Form wie drüben (`custom_properties.exif`).
+ * und GPS (`custom_properties.exif`).
  */
 
 use crate::Zustand;
-use openany_store::{Album, Bild, Protokoll, Speicher};
+use openany_store::{Datei, Protokoll, Speicher};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::io::Cursor;
 use std::sync::Arc;
+
+/// Die Zone der Medien.
+pub(crate) const GALERIE: &str = "galerie";
 
 fn fehler(e: impl ToString) -> String {
     e.to_string()
@@ -50,7 +57,7 @@ pub fn vorschau_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
     Some(aus)
 }
 
-/// Aufnahmedatum und GPS wie drüben: `{"date": "YYYY:MM:DD HH:MM:SS",
+/// Aufnahmedatum und GPS: `{"date": "YYYY:MM:DD HH:MM:SS",
 /// "gps": {"lat": …, "lng": …}}`. Leer, wenn nichts zu lesen ist.
 pub fn exif_json(bytes: &[u8]) -> String {
     use exif::{In, Reader, Tag, Value as EV};
@@ -99,6 +106,14 @@ pub fn exif_json(bytes: &[u8]) -> String {
     }
 }
 
+pub(crate) fn ist_video_mime(mime: &str) -> bool {
+    mime.starts_with("video/") || mime == "application/mp4"
+}
+
+pub(crate) fn ist_ton_mime(mime: &str) -> bool {
+    mime.starts_with("audio/")
+}
+
 /* ── Anzeigen ──────────────────────────────────────────────────────────── */
 
 #[derive(Serialize)]
@@ -126,14 +141,11 @@ pub struct BildAnzeige {
 pub struct AlbumAnzeige {
     id: String,
     name: String,
-    description: String,
     parent_id: Option<String>,
     media_count: usize,
-    titelbild_pfad: Option<String>,
-    /// Hat es ein selbst gewähltes Titelbild?
-    titelbild_eigen: bool,
-    /// Liegt darin nur Ton? Dann zeigt die Kachel ein Musiksymbol.
-    nur_ton: bool,
+    /// Was darin liegt: `bilder`, `videos`, `aufnahmen` (Ton) oder
+    /// `gemischt`. Danach heißt die Anzahl in der Liste.
+    inhalt: &'static str,
     /// Auf diesem Gerät markiert zum Behalten.
     behalten: bool,
     auf_server: bool,
@@ -149,9 +161,9 @@ fn pfad_wenn_da(zustand: &Zustand, abdruck: Option<&str>) -> Option<String> {
         .map(|p| p.to_string_lossy().to_string())
 }
 
-fn bild_anzeige(zustand: &Zustand, b: Bild, server: &crate::aufserver::Gewuenscht) -> BildAnzeige {
+fn bild_anzeige(zustand: &Zustand, b: Datei, server: &crate::aufserver::Gewuenscht) -> BildAnzeige {
     let auf_server = server.eigen(&b.uuid);
-    let auf_server_geerbt = server.geerbt(b.album.as_deref());
+    let auf_server_geerbt = server.geerbt(b.eltern.as_deref());
     let exif = serde_json::from_str::<Value>(&b.exif).unwrap_or(Value::Null);
     let pfad = pfad_wenn_da(zustand, b.abdruck.as_deref());
     let ohne_bild = ist_video_mime(&b.mime) || ist_ton_mime(&b.mime);
@@ -182,11 +194,101 @@ fn bild_anzeige(zustand: &Zustand, b: Bild, server: &crate::aufserver::Gewuensch
             }
         }),
         pfad,
-        created_at: b.geaendert_at,
+        // Wann es zu openany kam -- nicht wann es zuletzt verschoben oder
+        // umbenannt wurde; danach ordnet die Galerie, was kein EXIF-Datum hat.
+        created_at: exif
+            .get(HINZUGEFUEGT)
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .unwrap_or(b.geaendert_at),
     }
 }
 
-fn album_anzeige(zustand: &Zustand, speicher: &Speicher, a: Album) -> Result<AlbumAnzeige, String> {
+/// Die Medien in einem Album (`None`: ohne Album), ohne Unteralben.
+///
+/// Nebenbei bekommt, was noch kein Hinzufuege-Datum traegt, eines
+/// (`hinzugefuegt_sichern`) -- bevor jemand es verschieben kann.
+fn medien_in(speicher: &Speicher, album: Option<&str>) -> Result<Vec<Datei>, String> {
+    Ok(speicher
+        .dateien_im_ordner(GALERIE, album)
+        .map_err(fehler)?
+        .into_iter()
+        .filter(|d| !d.ist_ordner)
+        .map(|d| hinzugefuegt_sichern(speicher, d))
+        .collect())
+}
+
+/// Im `exif`-Feld: wann das Medium zu openany kam (RFC 3339).
+///
+/// Die Datei selbst kennt nur `geaendert_at`, und das springt bei jedem
+/// Verschieben und Umbenennen -- ein Foto ohne EXIF-Datum stand danach unter
+/// dem Monat, in dem man es verschoben hatte. Das Feld geht mit dem Kopf in
+/// den Abgleich; aeltere Fassungen reichen es unveraendert weiter.
+const HINZUGEFUEGT: &str = "hinzugefuegt";
+
+/// `zeit` als Hinzufuege-Datum eintragen, wenn noch keines dasteht.
+pub(crate) fn hinzugefuegt_eintragen(exif: &str, zeit: &str) -> String {
+    let mut aus = serde_json::from_str::<Value>(exif)
+        .ok()
+        .and_then(|w| w.as_object().cloned())
+        .unwrap_or_default();
+    if !aus.contains_key(HINZUGEFUEGT) {
+        aus.insert(HINZUGEFUEGT.into(), zeit.into());
+    }
+    Value::Object(aus).to_string()
+}
+
+fn jetzt() -> String {
+    chrono::Utc::now().to_rfc3339()
+}
+
+fn hat_hinzugefuegt(exif: &str) -> bool {
+    serde_json::from_str::<Value>(exif)
+        .ok()
+        .is_some_and(|w| w.get(HINZUGEFUEGT).is_some())
+}
+
+/// Ein Medium ohne Hinzufuege-Datum bekommt sein jetziges `geaendert_at` --
+/// das Beste, was bekannt ist. Still und mit unveraendertem `geaendert_at`:
+/// Jedes Geraet leitet denselben Wert her, und der Abgleich bekommt das Feld
+/// mit der naechsten echten Aenderung.
+///
+/// Ein Foto mit leerem `exif` bleibt, wie es ist: Leer heisst dort „noch
+/// nicht gelesen“ (`aufnahmedaten_nachziehen`), und das Nachlesen traegt das
+/// Datum selbst mit ein.
+fn hinzugefuegt_sichern(speicher: &Speicher, mut d: Datei) -> Datei {
+    let ungelesen = d.mime.starts_with("image/") && d.exif.is_empty();
+    if ungelesen || hat_hinzugefuegt(&d.exif) || d.geaendert_at.is_empty() {
+        return d;
+    }
+    d.exif = hinzugefuegt_eintragen(&d.exif, &d.geaendert_at);
+    // Geht es nicht, bleibt es beim naechsten Mal offen.
+    let _ = speicher.datei_schreiben(&d, Protokoll::Still);
+    d
+}
+
+/// Die Alben unter einem Album (`None`: oberste Ebene), zuletzt Geändertes
+/// zuerst -- auch wenn sich nur etwas darin geändert hat.
+fn alben_unter(speicher: &Speicher, eltern: Option<&str>) -> Result<Vec<Datei>, String> {
+    let mut alben: Vec<(Option<String>, Datei)> = speicher
+        .dateien_im_ordner(GALERIE, eltern)
+        .map_err(fehler)?
+        .into_iter()
+        .filter(|d| d.ist_ordner)
+        .map(|a| {
+            Ok((
+                speicher
+                    .letzte_aenderung_im_ordner(&a.uuid)
+                    .map_err(fehler)?,
+                a,
+            ))
+        })
+        .collect::<Result<_, String>>()?;
+    alben.sort_by(|(x, _), (y, _)| y.cmp(x));
+    Ok(alben.into_iter().map(|(_, a)| a).collect())
+}
+
+fn album_anzeige(zustand: &Zustand, speicher: &Speicher, a: Datei) -> Result<AlbumAnzeige, String> {
     let (behalten, sichtbar) = zustand
         .einstellungen
         .try_lock()
@@ -196,41 +298,62 @@ fn album_anzeige(zustand: &Zustand, speicher: &Speicher, a: Album) -> Result<Alb
             (e.behalten.contains(&a.uuid), sichtbar)
         })
         .unwrap_or((false, true));
-    let (anzahl, titel) = if sichtbar {
-        speicher.album_kennzahlen(&a.uuid).map_err(fehler)?
+    let medien = if sichtbar {
+        medien_in(speicher, Some(&a.uuid))?
     } else {
-        (0, None)
+        Vec::new()
     };
-    let titelbild_eigen = titel.as_ref().is_some_and(Bild::ist_titelbild);
-    let nur_ton = anzahl > 0 && titel.is_none();
-    let titelbild_pfad = titel.and_then(|b| {
-        pfad_wenn_da(zustand, b.vorschau.as_deref())
-            .or_else(|| pfad_wenn_da(zustand, b.abdruck.as_deref()))
-    });
     let server =
         crate::aufserver::Gewuenscht::lesen(speicher, &Default::default()).map_err(fehler)?;
-    let auf_server = server.eigen(&a.uuid);
-    let auf_server_geerbt = server.geerbt(a.eltern.as_deref());
     Ok(AlbumAnzeige {
+        auf_server: server.eigen(&a.uuid),
+        auf_server_geerbt: server.geerbt(a.eltern.as_deref()),
         id: a.uuid,
         name: a.name,
-        description: a.beschreibung,
         parent_id: a.eltern,
-        media_count: anzahl,
-        titelbild_pfad,
-        titelbild_eigen,
-        nur_ton,
+        media_count: medien.len(),
+        inhalt: inhalt_von(&medien),
         behalten,
-        auf_server,
-        auf_server_geerbt,
     })
 }
 
-pub(crate) fn lebendiges_album(speicher: &Speicher, id: &str) -> Result<Album, String> {
-    match speicher.album(id).map_err(fehler)? {
-        Some(a) if a.papierkorb_at.is_none() => Ok(a),
+/// Was in einem Album liegt -- leer zählt als Bilder.
+fn inhalt_von(medien: &[Datei]) -> &'static str {
+    let art = |b: &Datei| {
+        if ist_ton_mime(&b.mime) {
+            "aufnahmen"
+        } else if ist_video_mime(&b.mime) {
+            "videos"
+        } else {
+            "bilder"
+        }
+    };
+    let mut arten = medien.iter().map(art);
+    match arten.next() {
+        None => "bilder",
+        Some(erste) if arten.all(|a| a == erste) => erste,
+        Some(_) => "gemischt",
+    }
+}
+
+/// Ein Album, das es (außerhalb des Papierkorbs) gibt.
+pub(crate) fn lebendiges_album(speicher: &Speicher, id: &str) -> Result<Datei, String> {
+    match speicher.datei(id).map_err(fehler)? {
+        Some(a) if a.ist_ordner && a.zone == GALERIE && a.papierkorb_at.is_none() => Ok(a),
         _ => Err("This album no longer exists.".into()),
     }
+}
+
+/// Ein Medium, das es gibt -- auch im Papierkorb (zum Abspielen, Holen).
+fn medium(speicher: &Speicher, id: &str) -> Result<Datei, String> {
+    match speicher.datei(id).map_err(fehler)? {
+        Some(b) if !b.ist_ordner && b.zone == GALERIE => Ok(b),
+        _ => Err("This picture no longer exists.".into()),
+    }
+}
+
+fn wuensche(speicher: &Speicher) -> Result<crate::aufserver::Gewuenscht, String> {
+    crate::aufserver::Gewuenscht::lesen(speicher, &Default::default()).map_err(fehler)
 }
 
 /* ── Befehle ───────────────────────────────────────────────────────────── */
@@ -246,9 +369,7 @@ pub async fn galerie_alben(
     zustand: tauri::State<'_, Arc<Zustand>>,
 ) -> Result<Liste<AlbumAnzeige>, String> {
     let speicher = zustand.speicher.lock().await;
-    let items = speicher
-        .alben_nach_aenderung(None)
-        .map_err(fehler)?
+    let items = alben_unter(&speicher, None)?
         .into_iter()
         .map(|a| album_anzeige(&zustand, &speicher, a))
         .collect::<Result<_, _>>()?;
@@ -283,23 +404,22 @@ pub async fn galerie_album(
 ) -> Result<AlbumDetail, String> {
     let speicher = zustand.speicher.lock().await;
     let a = lebendiges_album(&speicher, &id)?;
-    let weg = speicher.albumweg(&id).map_err(fehler)?;
+    // Der Weg bis über dem Album; `ordnerweg` nennt den genannten Ordner mit.
+    let weg = speicher.ordnerweg(a.eltern.as_deref()).map_err(fehler)?;
     let nur_name = {
         let e = zustand.einstellungen.lock().await;
         crate::dateibefehle::sichtbare_bereiche(&e, &speicher).is_some_and(|b| !b.contains(&id))
     };
-    let server =
-        crate::aufserver::Gewuenscht::lesen(&speicher, &Default::default()).map_err(fehler)?;
-    let media = speicher
-        .bilder_im_album(Some(&id))
-        .map_err(fehler)?
-        .into_iter()
-        .filter(|b| !nur_name && !b.ist_titelbild())
-        .map(|b| bild_anzeige(&zustand, b, &server))
-        .collect();
-    let children = speicher
-        .alben_nach_aenderung(Some(&id))
-        .map_err(fehler)?
+    let server = wuensche(&speicher)?;
+    let media = if nur_name {
+        Vec::new()
+    } else {
+        medien_in(&speicher, Some(&id))?
+            .into_iter()
+            .map(|b| bild_anzeige(&zustand, b, &server))
+            .collect()
+    };
+    let children = alben_unter(&speicher, Some(&id))?
         .into_iter()
         .map(|c| album_anzeige(&zustand, &speicher, c))
         .collect::<Result<_, _>>()?;
@@ -323,30 +443,11 @@ pub async fn galerie_album(
 pub async fn galerie_album_anlegen(
     zustand: tauri::State<'_, Arc<Zustand>>,
     name: String,
-    beschreibung: String,
     eltern: Option<String>,
 ) -> Result<AlbumAnzeige, String> {
-    let name = name.trim().to_string();
-    if name.is_empty() {
-        return Err("Please enter a name.".into());
-    }
+    let uuid = crate::dateibefehle::ordner_anlegen(&zustand, GALERIE, eltern, &name).await?;
     let speicher = zustand.speicher.lock().await;
-    if let Some(e) = eltern.as_deref() {
-        lebendiges_album(&speicher, e)?;
-    }
-    let a = Album {
-        uuid: uuid::Uuid::new_v4().to_string(),
-        name,
-        beschreibung: beschreibung.trim().to_string(),
-        eltern,
-        ..Default::default()
-    };
-    speicher
-        .album_schreiben(&a, Protokoll::Merken)
-        .map_err(fehler)?;
-    drop(speicher);
-    crate::dateibefehle::neuen_behaelter_waehlen(&zustand, &a.uuid, a.eltern.as_deref()).await;
-    let speicher = zustand.speicher.lock().await;
+    let a = lebendiges_album(&speicher, &uuid)?;
     album_anzeige(&zustand, &speicher, a)
 }
 
@@ -357,25 +458,18 @@ pub async fn galerie_kamera_album(
     zustand: tauri::State<'_, Arc<Zustand>>,
     name: String,
 ) -> Result<String, String> {
-    let speicher = zustand.speicher.lock().await;
-    let da = speicher
-        .alben_unter(None)
-        .map_err(fehler)?
-        .into_iter()
-        .find(|a| a.name == name);
+    let da = {
+        let speicher = zustand.speicher.lock().await;
+        speicher
+            .dateien_im_ordner(GALERIE, None)
+            .map_err(fehler)?
+            .into_iter()
+            .find(|a| a.ist_ordner && a.name == name)
+            .map(|a| a.uuid)
+    };
     let uuid = match da {
-        Some(a) => a.uuid,
-        None => {
-            let a = Album {
-                uuid: uuid::Uuid::new_v4().to_string(),
-                name,
-                ..Default::default()
-            };
-            speicher
-                .album_schreiben(&a, Protokoll::Merken)
-                .map_err(fehler)?;
-            a.uuid
-        }
+        Some(uuid) => uuid,
+        None => crate::dateibefehle::ordner_anlegen(&zustand, GALERIE, None, &name).await?,
     };
     let mut e = zustand.einstellungen.lock().await;
     if e.regel() != "alles" && !e.behalten.contains(&uuid) {
@@ -385,80 +479,14 @@ pub async fn galerie_kamera_album(
     Ok(uuid)
 }
 
-#[tauri::command]
-pub async fn galerie_album_verschieben(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    id: String,
-    eltern: Option<String>,
-) -> Result<(), String> {
-    let speicher = zustand.speicher.lock().await;
-    let mut a = lebendiges_album(&speicher, &id)?;
-    if let Some(ziel) = eltern.as_deref() {
-        lebendiges_album(&speicher, ziel)?;
-        if speicher.album_liegt_in(ziel, &id).map_err(fehler)? {
-            return Err("An album cannot be inside itself.".into());
-        }
-    }
-    a.eltern = eltern;
-    a.geaendert_at = String::new();
-    speicher
-        .album_schreiben(&a, Protokoll::Merken)
-        .map_err(fehler)
-}
-
-#[derive(Serialize)]
-pub struct Baumalbum {
-    id: String,
-    name: String,
-    parent_id: Option<String>,
-}
-
-#[derive(Serialize)]
-pub struct Albenbaum {
-    albums: Vec<Baumalbum>,
-}
-
-#[tauri::command]
-pub async fn galerie_albenbaum(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-) -> Result<Albenbaum, String> {
-    let speicher = zustand.speicher.lock().await;
-    Ok(Albenbaum {
-        albums: speicher
-            .alle_alben()
-            .map_err(fehler)?
-            .into_iter()
-            .map(|a| Baumalbum {
-                id: a.uuid,
-                name: a.name,
-                parent_id: a.eltern,
-            })
-            .collect(),
-    })
-}
-
-#[tauri::command]
-pub async fn galerie_album_papierkorb(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    id: String,
-) -> Result<(), String> {
-    let speicher = zustand.speicher.lock().await;
-    speicher
-        .album_papierkorb(&id, Protokoll::Merken)
-        .map_err(fehler)?;
-    Ok(())
-}
-
+/// Die Medien ohne Album.
 #[tauri::command]
 pub async fn galerie_bilder(
     zustand: tauri::State<'_, Arc<Zustand>>,
 ) -> Result<Liste<BildAnzeige>, String> {
     let speicher = zustand.speicher.lock().await;
-    let server =
-        crate::aufserver::Gewuenscht::lesen(&speicher, &Default::default()).map_err(fehler)?;
-    let items = speicher
-        .bilder_im_album(None)
-        .map_err(fehler)?
+    let server = wuensche(&speicher)?;
+    let items = medien_in(&speicher, None)?
         .into_iter()
         .map(|b| bild_anzeige(&zustand, b, &server))
         .collect();
@@ -466,40 +494,6 @@ pub async fn galerie_bilder(
         items,
         next_page: None,
     })
-}
-
-#[tauri::command]
-pub async fn galerie_bild_papierkorb(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    id: String,
-) -> Result<(), String> {
-    let speicher = zustand.speicher.lock().await;
-    speicher
-        .bild_papierkorb(&id, Protokoll::Merken)
-        .map_err(fehler)?;
-    Ok(())
-}
-
-/// Ein Bild in ein anderes Album legen; `album = None` heißt: ohne Album.
-#[tauri::command]
-pub async fn galerie_bild_verschieben(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    id: String,
-    album: Option<String>,
-) -> Result<(), String> {
-    let speicher = zustand.speicher.lock().await;
-    if let Some(ziel) = album.as_deref() {
-        lebendiges_album(&speicher, ziel)?;
-    }
-    let mut b = speicher
-        .bild(&id)
-        .map_err(fehler)?
-        .ok_or("This picture no longer exists.")?;
-    // Das Datum bleibt: Ohne Aufnahmedaten ordnet die Galerie das Foto danach ein.
-    b.album = album;
-    speicher
-        .bild_schreiben(&b, Protokoll::Merken)
-        .map_err(fehler)
 }
 
 /// Ein Bild speichern: die Stücke kamen über `datei_hochladen_stueck`
@@ -510,13 +504,10 @@ pub async fn galerie_bild_fertig(
     zustand: tauri::State<'_, Arc<Zustand>>,
     kennzeichen: String,
 ) -> Result<BildAnzeige, String> {
-    let h = crate::dateibefehle::hochladen_nehmen(&zustand, &kennzeichen, "galerie")?;
+    let h = crate::dateibefehle::hochladen_nehmen(&zustand, &kennzeichen, GALERIE)?;
     let (abdruck, groesse) = zustand.inhalte.ablegen(h.ladung).map_err(fehler)?;
     let b = bild_eintragen(&zustand, abdruck, groesse, h.name, h.mime, h.ordner).await?;
-    let server = {
-        let speicher = zustand.speicher.lock().await;
-        crate::aufserver::Gewuenscht::lesen(&speicher, &Default::default()).map_err(fehler)?
-    };
+    let server = wuensche(&*zustand.speicher.lock().await)?;
     Ok(bild_anzeige(&zustand, b, &server))
 }
 
@@ -530,15 +521,14 @@ pub(crate) async fn bild_eintragen(
     name: String,
     mime: String,
     album: Option<String>,
-) -> Result<Bild, String> {
+) -> Result<Datei, String> {
     // Lesen, rechnen, ablegen -- nicht auf dem Laufzeitkern, ein 12-MP-Foto
     // zu dekodieren dauert auf einem Tablet eine Sekunde.
     //
-    // EIN VIDEO ODER TON WIRD HIER NICHT GELESEN. `fs::read` holt die ganze Datei in
-    // den Speicher -- bei einem Foto ein paar MB, bei einem Video ein
-    // Gigabyte, und das Programm fiele auf dem Tablet um. Das `image`-Crate
-    // könnte ohnehin nichts damit anfangen. Das Standbild zieht das
-    // Betriebssystem (`standbilder_nachziehen`, weiter unten in dieser Funktion).
+    // EIN VIDEO ODER TON WIRD HIER NICHT GELESEN. `fs::read` holt die ganze
+    // Datei in den Speicher -- bei einem Video ein Gigabyte, und das Programm
+    // fiele auf dem Tablet um. Das Standbild zieht das Betriebssystem
+    // (`standbilder_nachziehen`, weiter unten in dieser Funktion).
     let ist_video = ist_video_mime(&mime);
     let pfad = zustand
         .inhalte
@@ -551,11 +541,12 @@ pub(crate) async fn bild_eintragen(
             let bytes = std::fs::read(&pfad).unwrap_or_default();
             // HEIC/HEIF kann das `image`-Crate nicht -- dann das System.
             let vorschau = vorschau_jpeg(&bytes).or_else(|| crate::standbild::vorschau(&pfad));
-            (vorschau, exif_json(&bytes))
+            (vorschau, exif_fuer_ablage(&bytes))
         })
         .await
         .map_err(fehler)?
     };
+    let exif = hinzugefuegt_eintragen(&exif, &jetzt());
     let vorschau = match vorschau {
         Some(jpeg) => {
             let mut l = zustand.inhalte.ladung().map_err(fehler)?;
@@ -565,15 +556,10 @@ pub(crate) async fn bild_eintragen(
         None => None,
     };
 
-    {
-        let speicher = zustand.speicher.lock().await;
-        if let Some(a) = album.as_deref() {
-            lebendiges_album(&speicher, a)?;
-        }
-    }
-    let b = Bild {
+    let b = Datei {
         uuid: uuid::Uuid::new_v4().to_string(),
-        album,
+        zone: GALERIE.into(),
+        eltern: album,
         name,
         mime,
         groesse,
@@ -582,31 +568,25 @@ pub(crate) async fn bild_eintragen(
         exif,
         ..Default::default()
     };
-    zustand
-        .speicher
-        .lock()
-        .await
-        .bild_schreiben(&b, Protokoll::Merken)
-        .map_err(fehler)?;
+    {
+        let speicher = zustand.speicher.lock().await;
+        if let Some(a) = b.eltern.as_deref() {
+            lebendiges_album(&speicher, a)?;
+        }
+        speicher
+            .datei_schreiben(&b, Protokoll::Merken)
+            .map_err(fehler)?;
+    }
 
     // Ein Video bekommt sein Standbild gleich -- vom Betriebssystem.
     if ist_video {
         let id = b.uuid.clone();
         standbilder_nachziehen(zustand).await;
-        let speicher = zustand.speicher.lock().await;
-        if let Ok(Some(neu)) = speicher.bild(&id) {
+        if let Ok(Some(neu)) = zustand.speicher.lock().await.datei(&id) {
             return Ok(neu);
         }
     }
     Ok(b)
-}
-
-fn ist_video_mime(mime: &str) -> bool {
-    mime.starts_with("video/") || mime == "application/mp4"
-}
-
-fn ist_ton_mime(mime: &str) -> bool {
-    mime.starts_with("audio/")
 }
 
 /// Die Dauer gehört zum Ton wie das Aufnahmedatum zum Foto: Sie steht im
@@ -628,81 +608,17 @@ pub async fn galerie_ton_dauer(
     dauer: f64,
 ) -> Result<BildAnzeige, String> {
     let speicher = zustand.speicher.lock().await;
-    let mut b = speicher
-        .bild(&id)
-        .map_err(fehler)?
-        .ok_or("This recording no longer exists.")?;
+    let mut b = medium(&speicher, &id)?;
     if !ist_ton_mime(&b.mime) {
         return Err("Only audio has a duration here.".into());
     }
     b.exif = dauer_eintragen(&b.exif, dauer);
     speicher
-        .bild_schreiben(&b, Protokoll::Merken)
+        .datei_schreiben(&b, Protokoll::Merken)
         .map_err(fehler)?;
-    let server =
-        crate::aufserver::Gewuenscht::lesen(&speicher, &Default::default()).map_err(fehler)?;
+    let server = wuensche(&speicher)?;
     drop(speicher);
     Ok(bild_anzeige(&zustand, b, &server))
-}
-
-/// Die eigenen Titelbilder eines Albums löschen, samt Inhalt, wenn ihn nichts
-/// sonst nennt. `ausser`: das Bild, das es bleiben soll.
-fn titelbilder_loeschen(
-    zustand: &Zustand,
-    speicher: &Speicher,
-    album: &str,
-    ausser: Option<&str>,
-) -> Result<(), String> {
-    for b in speicher.bilder_im_album(Some(album)).map_err(fehler)? {
-        if !b.ist_titelbild() || ausser == Some(b.uuid.as_str()) {
-            continue;
-        }
-        for abdruck in speicher
-            .bild_loeschen(&b.uuid, Protokoll::Merken)
-            .map_err(fehler)?
-        {
-            if !speicher.abdruck_benutzt(&abdruck).map_err(fehler)? {
-                let _ = zustand.inhalte.entfernen(&abdruck);
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Ein frisch ins Album gelegtes Bild wird sein Titelbild; ein früheres geht.
-#[tauri::command]
-pub async fn galerie_titelbild_setzen(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    album: String,
-    id: String,
-) -> Result<(), String> {
-    let speicher = zustand.speicher.lock().await;
-    let mut b = speicher
-        .bild(&id)
-        .map_err(fehler)?
-        .ok_or("This picture no longer exists.")?;
-    if b.album.as_deref() != Some(album.as_str()) || !b.mime.starts_with("image/") {
-        return Err("Only a picture in this album can be its cover.".into());
-    }
-    let mut exif = serde_json::from_str::<Value>(&b.exif)
-        .ok()
-        .and_then(|w| w.as_object().cloned())
-        .unwrap_or_default();
-    exif.insert("titelbild".into(), json!(true));
-    b.exif = Value::Object(exif).to_string();
-    speicher
-        .bild_schreiben(&b, Protokoll::Merken)
-        .map_err(fehler)?;
-    titelbilder_loeschen(&zustand, &speicher, &album, Some(&id))
-}
-
-#[tauri::command]
-pub async fn galerie_titelbild_entfernen(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    album: String,
-) -> Result<(), String> {
-    let speicher = zustand.speicher.lock().await;
-    titelbilder_loeschen(&zustand, &speicher, &album, None)
 }
 
 /// Die Bytes einer Tondatei für den Player der Oberfläche.
@@ -716,13 +632,7 @@ pub async fn galerie_inhalt(
     id: String,
 ) -> Result<tauri::ipc::Response, String> {
     const HOECHSTENS: u64 = 64 * 1024 * 1024;
-    let b = {
-        let speicher = zustand.speicher.lock().await;
-        speicher
-            .bild(&id)
-            .map_err(fehler)?
-            .ok_or("This recording no longer exists.")?
-    };
+    let b = medium(&*zustand.speicher.lock().await, &id)?;
     let abdruck = b.abdruck.ok_or("This recording has no content.")?;
     if b.groesse > HOECHSTENS {
         return Err("This file is too large for the player.".into());
@@ -735,7 +645,7 @@ pub async fn galerie_inhalt(
 }
 
 /// Eine fertige Aufnahme des Android-Recorders (`Tonaufnahme.kt`) in die
-/// Mediathek. Der Pfad steht hier fest und kommt nicht von der Seite: So kann
+/// Medien. Der Pfad steht hier fest und kommt nicht von der Seite: So kann
 /// sie keine andere Datei des Programms hineinziehen.
 #[tauri::command]
 pub async fn galerie_aufnahme_ablegen(
@@ -759,36 +669,34 @@ pub async fn galerie_aufnahme_ablegen(
             .await
             .map_err(fehler)?
             .map_err(fehler)?;
-    let speicher = zustand.speicher.lock().await;
-    let b = Bild {
+    let b = Datei {
         uuid: uuid::Uuid::new_v4().to_string(),
-        album,
+        zone: GALERIE.into(),
+        eltern: album,
         name,
         mime: "audio/mp4".into(),
         groesse,
         abdruck: Some(abdruck),
-        exif: dauer.map(|d| dauer_eintragen("", d)).unwrap_or_default(),
+        exif: hinzugefuegt_eintragen(
+            &dauer.map(|d| dauer_eintragen("", d)).unwrap_or_default(),
+            &jetzt(),
+        ),
         ..Default::default()
     };
+    let speicher = zustand.speicher.lock().await;
     speicher
-        .bild_schreiben(&b, Protokoll::Merken)
+        .datei_schreiben(&b, Protokoll::Merken)
         .map_err(fehler)?;
-    let server =
-        crate::aufserver::Gewuenscht::lesen(&speicher, &Default::default()).map_err(fehler)?;
+    let server = wuensche(&speicher)?;
     drop(speicher);
     Ok(bild_anzeige(&zustand, b, &server))
 }
 
-/// Ablegen, eintragen und zum Server schicken.
-///
-/// LOKAL `Still`, NICHT `Merken`: Zum Server geht das Standbild über seinen
-/// eigenen Weg (`media_standbild`), und dessen neu kodierte Fassung kommt beim
-/// nächsten Abgleich als `thumb_hash` zurück. Ein Protokolleintrag schöbe nur
-/// den Eintrag noch einmal durch die Leitung.
 /// Ein Standbild, das die Oberflaeche aus dem Video gezogen hat -- auf dem
 /// Schreibtisch, wo es keinen `MediaMetadataRetriever` gibt
 /// (docs/plan-desktop.md, 1d). Wie aus standbild.rs: hier ablegen und, wenn
-/// verbunden, zum Server schicken.
+/// verbunden, zum Server schicken. Die Dauer kommt mit, wo das System sie
+/// kennt, und steht danach im EXIF.
 #[tauri::command]
 pub async fn galerie_standbild_setzen(
     zustand: tauri::State<'_, Arc<Zustand>>,
@@ -803,73 +711,73 @@ pub async fn galerie_standbild_setzen(
     if jpeg.is_empty() {
         return Err("No still image.".into());
     }
-    standbild_ablegen(&zustand, &id, jpeg, dauer).await?;
-    Ok(())
+    standbild_ablegen(&zustand, &id, jpeg, dauer).await
 }
 
+/// Ablegen, eintragen und zum Server schicken.
+///
+/// LOKAL `Still`, NICHT `Merken`: Zum Server geht das Standbild über seinen
+/// eigenen Weg (`datei_vorschau`); geht es dort an, wird die Datei vorgemerkt,
+/// damit ihr Kopf die Vorschau nennt (`vorschau_hinauf`).
 async fn standbild_ablegen(
     zustand: &Zustand,
     id: &str,
     jpeg: Vec<u8>,
     dauer: Option<f64>,
-) -> Result<(Bild, bool), String> {
+) -> Result<(), String> {
     let mut l = zustand.inhalte.ladung().map_err(fehler)?;
     l.schreiben(&jpeg).map_err(fehler)?;
     let abdruck = zustand.inhalte.ablegen(l).map_err(fehler)?.0;
 
     let b = {
         let speicher = zustand.speicher.lock().await;
-        let mut b = speicher
-            .bild(id)
-            .map_err(fehler)?
-            .ok_or("This video no longer exists.")?;
+        let mut b = medium(&speicher, id)?;
         // Auch Fotos: Der Server rechnet keine Vorschau, die App reicht ihre
         // nach (siehe `standbilder_nachziehen`).
         if !ist_video_mime(&b.mime) && !b.mime.starts_with("image/") {
             return Err("Only a picture or a video gets a preview.".into());
         }
         b.vorschau = Some(abdruck);
+        if let Some(d) = dauer {
+            b.exif = dauer_eintragen(&b.exif, d);
+        }
         speicher
-            .bild_schreiben(&b, Protokoll::Still)
+            .datei_schreiben(&b, Protokoll::Still)
             .map_err(fehler)?;
         b
     };
 
-    let am_server = standbild_hinauf(zustand, &b, jpeg, dauer).await;
-    Ok((b, am_server))
+    vorschau_hinauf(zustand, &b, jpeg).await;
+    Ok(())
 }
 
-/// Fehlende Vorschauen machen: für jedes Video und jedes Foto, dessen Inhalt
-/// auf diesem Gerät liegt und das noch keine Vorschau hat. Beim Video mit dem
-/// Werkzeug des Betriebssystems (`standbild.rs`, auf Android
+/// Fehlende Vorschauen machen: für jedes Video und jedes Foto der Medien,
+/// dessen Inhalt auf diesem Gerät liegt und das noch keine Vorschau hat. Beim
+/// Video mit dem Werkzeug des Betriebssystems (`standbild.rs`, auf Android
 /// `MediaMetadataRetriever`), beim Foto mit `vorschau_jpeg`.
 ///
-/// FOTOS SEIT OKTOBER 2026. Der Server rechnet keine Vorschau mehr. Lädt die
-/// App ein Foto hoch, bringt der Abgleich es drüben OHNE Vorschau zurück, die
-/// lokale fällt damit weg -- und hier entsteht sie neu und geht hinauf. Ein
-/// Foto, das nie zum Server reist, hat seine Vorschau seit dem Speichern und
-/// kommt hier gar nicht vorbei.
+/// Der Server rechnet keine Vorschau. Kommt ein Foto über den Abgleich ohne
+/// Vorschau an, entsteht sie hier neu und geht hinauf. Ein Foto, das nie zum
+/// Server reist, hat seine Vorschau seit dem Speichern und kommt hier gar
+/// nicht vorbei.
 ///
 /// Läuft nach dem Hochladen, nach dem Holen eines Videos und nach jedem
-/// Abgleich, auch im Hintergrund: Holt der Abgleich ein Video, das in Firefox
-/// auf Android ohne Standbild hochgeladen wurde, entsteht es hier und geht
-/// zum Server -- ohne dass jemand die Galerie öffnet. Gibt zurück, wie viele
-/// entstanden sind.
-///
-/// Scheitert das Schicken zum Server (offline, noch nicht angekommen), bleibt
-/// das Standbild hier. Bringt der nächste Abgleich den Eintrag drüben noch
-/// ohne Standbild zurück, fehlt es hier wieder und wird neu gezogen und
-/// geschickt -- so kommt es am Ende an.
+/// Abgleich, auch im Hintergrund. Scheitert das Schicken zum Server (offline,
+/// noch nicht angekommen), bleibt die Vorschau hier; fehlt sie nach dem
+/// nächsten Abgleich wieder, wird sie neu gezogen und geschickt -- so kommt
+/// sie am Ende an. Gibt zurück, wie viele entstanden sind.
 pub(crate) async fn standbilder_nachziehen(zustand: &Zustand) -> usize {
     let offen: Vec<(String, std::path::PathBuf, bool)> = {
         let speicher = zustand.speicher.lock().await;
-        let Ok(bilder) = speicher.lebendige_bilder() else {
+        let Ok(dateien) = speicher.lebendige_dateien() else {
             return 0;
         };
-        bilder
+        dateien
             .into_iter()
             .filter(|b| {
-                (ist_video_mime(&b.mime) || b.mime.starts_with("image/")) && b.vorschau.is_none()
+                b.zone == GALERIE
+                    && (ist_video_mime(&b.mime) || b.mime.starts_with("image/"))
+                    && b.vorschau.is_none()
             })
             .filter_map(|b| {
                 let pfad = zustand.inhalte.pfad(b.abdruck.as_deref()?)?;
@@ -897,43 +805,98 @@ pub(crate) async fn standbilder_nachziehen(zustand: &Zustand) -> usize {
             entstanden += 1;
         }
     }
+    aufnahmedaten_nachziehen(zustand).await;
     entstanden
 }
 
-async fn standbild_hinauf(zustand: &Zustand, b: &Bild, jpeg: Vec<u8>, dauer: Option<f64>) -> bool {
+/// Was ins `exif`-Feld eines Fotos kommt: Aufnahmedatum und Ort, wenn die
+/// Bytes sie tragen, sonst `{}` -- „gelesen, nichts darin“. Ein leeres Feld
+/// heisst dagegen „noch nicht gelesen“.
+fn exif_fuer_ablage(bytes: &[u8]) -> String {
+    let gelesen = exif_json(bytes);
+    if gelesen.is_empty() {
+        "{}".into()
+    } else {
+        gelesen
+    }
+}
+
+/// Aufnahmedatum und Ort fuer Fotos unter Medien nachlesen, die ohne kamen
+/// -- etwa aus „Dateien“ gewechselt (S5, bereichswechsel.rs), wo beim
+/// Hinzufuegen niemand danach fragte. Nur, wenn der Inhalt hier liegt; sonst
+/// beim naechsten Mal. Der Kopf geht danach in den Abgleich, die anderen
+/// Geraete lesen nicht selbst nach.
+pub(crate) async fn aufnahmedaten_nachziehen(zustand: &Zustand) -> usize {
+    let offen: Vec<(String, std::path::PathBuf)> = {
+        let speicher = zustand.speicher.lock().await;
+        let Ok(dateien) = speicher.lebendige_dateien() else {
+            return 0;
+        };
+        dateien
+            .into_iter()
+            .filter(|b| b.zone == GALERIE && b.mime.starts_with("image/") && b.exif.is_empty())
+            .filter_map(|b| {
+                let pfad = zustand.inhalte.pfad(b.abdruck.as_deref()?)?;
+                pfad.is_file().then_some((b.uuid, pfad))
+            })
+            .collect()
+    };
+    let mut gelesen = 0;
+    for (id, pfad) in offen {
+        let exif = tauri::async_runtime::spawn_blocking(move || {
+            std::fs::read(&pfad).ok().map(|b| exif_fuer_ablage(&b))
+        })
+        .await;
+        let Ok(Some(exif)) = exif else {
+            continue;
+        };
+        let speicher = zustand.speicher.lock().await;
+        if let Ok(Some(mut d)) = speicher.datei(&id) {
+            if d.exif.is_empty() {
+                // Hier, nicht beim Anzeigen: siehe `hinzugefuegt_sichern`.
+                d.exif = hinzugefuegt_eintragen(&exif, &d.geaendert_at);
+                if speicher
+                    .datei_schreiben(&d, openany_store::Protokoll::Merken)
+                    .is_ok()
+                {
+                    gelesen += 1;
+                }
+            }
+        }
+    }
+    gelesen
+}
+
+/// Die Vorschau zum Server -- verschlüsselt mit dem Schlüssel der Datei
+/// (docs/plan-dateien-e2e.md, 7b). Nur, wenn die Datei dort schon liegt;
+/// danach wird sie vorgemerkt, damit ihr Kopf die Vorschau nennt.
+async fn vorschau_hinauf(zustand: &Zustand, b: &Datei, jpeg: Vec<u8>) -> bool {
     let id = b.uuid.as_str();
     let e = zustand.einstellungen.lock().await.clone();
     if !e.verbunden() {
         return false;
     }
-    let Ok(Some(schluessel)) = zustand.schluesselablage().lesen() else {
+    let Ok(Some(zugang)) = zustand.schluesselablage().lesen() else {
         return false;
     };
     let Ok(client) =
-        openany_client::OpenanyClient::neu_mit_ca(&e.openany_basis, &schluessel, e.ca().as_deref())
+        openany_client::OpenanyClient::neu_mit_ca(&e.openany_basis, &zugang, e.ca().as_deref())
     else {
         return false;
     };
-    // VERSCHLUESSELT (docs/plan-dateien-e2e.md, 7b): Liegt das Bild drueben
-    // verschluesselt, geht auch die Vorschau mit seinem Schluessel zu -- und
-    // das Bild wird vorgemerkt, damit sein Kopf die Vorschau nennt.
-    let schluessel = {
+    let (schluessel, liegt_dort) = {
         let speicher = zustand.speicher.lock().await;
-        b.abdruck
-            .as_deref()
-            .and_then(|a| speicher.inhaltsschluessel(a).ok().flatten())
+        (
+            b.abdruck
+                .as_deref()
+                .and_then(|a| speicher.inhaltsschluessel(a).ok().flatten()),
+            speicher
+                .sachen_dort(openany_client::OpenanyClient::basis(&client))
+                .is_ok_and(|d| d.contains_key(id)),
+        )
     };
-    let liegt_dort = {
-        let speicher = zustand.speicher.lock().await;
-        speicher
-            .sachen_dort(openany_client::OpenanyClient::basis(&client))
-            .is_ok_and(|d| d.contains_key(id))
-    };
-    if !liegt_dort {
+    let (true, Some(k)) = (liegt_dort, schluessel) else {
         return false;
-    }
-    let Some(k) = schluessel else {
-        return client.media_standbild(id, jpeg, dauer).await.is_ok();
     };
     let Ok(c) = openany_direktpost::dateischloss::bytes_verschluesseln(&k.schluessel, &jpeg) else {
         return false;
@@ -945,7 +908,7 @@ async fn standbild_hinauf(zustand: &Zustand, b: &Bild, jpeg: Vec<u8>, dauer: Opt
             .map(|x| format!("{x:02x}"))
             .collect()
     };
-    if client.media_standbild(id, c, None).await.is_err() {
+    if client.datei_vorschau(id, c).await.is_err() {
         return false;
     }
     if let Some(v) = &b.vorschau {
@@ -956,7 +919,7 @@ async fn standbild_hinauf(zustand: &Zustand, b: &Bild, jpeg: Vec<u8>, dauer: Opt
             chiffrat,
             groesse: 0,
         });
-        let _ = speicher.merken(&openany_client::Art::Medium, id, openany_client::Was::Da);
+        let _ = speicher.merken(&openany_client::Art::Datei, id, openany_client::Was::Da);
     }
     true
 }
@@ -967,13 +930,7 @@ pub async fn galerie_bild_holen(
     zustand: tauri::State<'_, Arc<Zustand>>,
     id: String,
 ) -> Result<String, String> {
-    let b = {
-        let speicher = zustand.speicher.lock().await;
-        speicher
-            .bild(&id)
-            .map_err(fehler)?
-            .ok_or("This picture no longer exists.")?
-    };
+    let b = medium(&*zustand.speicher.lock().await, &id)?;
     let abdruck = b.abdruck.ok_or("This picture has no content.")?;
     crate::dateibefehle::von_geraeten_holen(&zustand, &abdruck, b.groesse).await?;
     if ist_video_mime(&b.mime) {
@@ -989,18 +946,12 @@ pub async fn galerie_bild_aufs_geraet(
     zustand: tauri::State<'_, Arc<Zustand>>,
     id: String,
 ) -> Result<Option<String>, String> {
-    let b = {
-        let speicher = zustand.speicher.lock().await;
-        speicher
-            .bild(&id)
-            .map_err(fehler)?
-            .ok_or("This picture no longer exists.")?
-    };
+    let b = medium(&*zustand.speicher.lock().await, &id)?;
     let abdruck = b.abdruck.ok_or("This picture has no content.")?;
     crate::dateibefehle::original_aufs_geraet(app, &zustand, &abdruck, b.groesse, b.name).await
 }
 
-/// Ein Video der Galerie mit dem Videoplayer des Systems abspielen.
+/// Ein Video mit dem Videoplayer des Systems abspielen.
 ///
 /// WARUM NICHT IN DER WEBANSICHT: Inhalte aus der Ablage kommen dort über
 /// abgefangene Anfragen (`asset:`), und damit spielen Videos nicht
@@ -1014,44 +965,9 @@ pub async fn galerie_oeffnen(
     zustand: tauri::State<'_, Arc<Zustand>>,
     id: String,
 ) -> Result<Option<String>, String> {
-    let b = {
-        let speicher = zustand.speicher.lock().await;
-        speicher
-            .bild(&id)
-            .map_err(fehler)?
-            .ok_or("This video no longer exists.")?
-    };
+    let b = medium(&*zustand.speicher.lock().await, &id)?;
     let abdruck = b.abdruck.ok_or("This video has no content.")?;
     crate::dateibefehle::zum_oeffnen(app, &zustand, &abdruck, &b.name)
-}
-
-/// Vom Papierkorb aus: zurück.
-pub async fn wiederherstellen(zustand: &Zustand, art: &str, id: &str) -> Result<(), String> {
-    let speicher = zustand.speicher.lock().await;
-    if art == "album" {
-        speicher.album_wiederherstellen(id, Protokoll::Merken)
-    } else {
-        speicher.bild_wiederherstellen(id, Protokoll::Merken)
-    }
-    .map_err(fehler)?;
-    Ok(())
-}
-
-/// Vom Papierkorb aus: endgültig, und Inhalte, die niemand mehr nennt, gleich mit.
-pub async fn endgueltig(zustand: &Zustand, art: &str, id: &str) -> Result<(), String> {
-    let speicher = zustand.speicher.lock().await;
-    let frei = if art == "album" {
-        speicher.album_loeschen(id, Protokoll::Merken)
-    } else {
-        speicher.bild_loeschen(id, Protokoll::Merken)
-    }
-    .map_err(fehler)?;
-    for abdruck in frei {
-        if !speicher.abdruck_benutzt(&abdruck).map_err(fehler)? {
-            let _ = zustand.inhalte.entfernen(&abdruck);
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -1070,6 +986,61 @@ mod tests {
     }
 
     #[test]
+    fn hinzugefuegt_kommt_dazu_und_bleibt() {
+        let exif: Value = serde_json::from_str(&hinzugefuegt_eintragen(
+            r#"{"date":"2026:08:15 14:03:00"}"#,
+            "2026-11-08T20:00:00+00:00",
+        ))
+        .expect("JSON");
+        assert_eq!(exif["date"], json!("2026:08:15 14:03:00"));
+        assert_eq!(exif[HINZUGEFUEGT], json!("2026-11-08T20:00:00+00:00"));
+        // Ein zweites Eintragen ueberschreibt nicht.
+        let wieder: Value = serde_json::from_str(&hinzugefuegt_eintragen(
+            &exif.to_string(),
+            "2026-12-01T09:00:00+00:00",
+        ))
+        .expect("JSON");
+        assert_eq!(wieder[HINZUGEFUEGT], json!("2026-11-08T20:00:00+00:00"));
+    }
+
+    #[test]
+    fn verschieben_aendert_das_datum_der_galerie_nicht() {
+        let s = Speicher::im_arbeitsspeicher().unwrap();
+        let bild = |uuid: &str, exif: &str| Datei {
+            uuid: uuid.into(),
+            zone: GALERIE.into(),
+            name: format!("{uuid}.jpg"),
+            mime: "image/jpeg".into(),
+            exif: exif.into(),
+            geaendert_at: "2026-11-08T20:00:00+00:00".into(),
+            ..Default::default()
+        };
+        s.datei_schreiben(&bild("gelesen", "{}"), Protokoll::Still)
+            .unwrap();
+        s.datei_schreiben(&bild("ungelesen", ""), Protokoll::Still)
+            .unwrap();
+
+        let medien = medien_in(&s, None).unwrap();
+        assert_eq!(medien.len(), 2);
+        // Gelesen: bekommt sein Datum, still und ohne neues geaendert_at.
+        let g = s.datei("gelesen").unwrap().unwrap();
+        assert!(hat_hinzugefuegt(&g.exif));
+        assert_eq!(g.geaendert_at, "2026-11-08T20:00:00+00:00");
+        // Noch nicht gelesen: bleibt leer, sonst liest es niemand nach.
+        assert_eq!(s.datei("ungelesen").unwrap().unwrap().exif, "");
+
+        // Verschoben: geaendert_at springt, das Hinzufuege-Datum bleibt.
+        let mut v = g.clone();
+        v.name = "umbenannt.jpg".into();
+        v.geaendert_at = String::new();
+        s.datei_schreiben(&v, Protokoll::Still).unwrap();
+        let nachher = s.datei("gelesen").unwrap().unwrap();
+        assert_ne!(nachher.geaendert_at, "2026-11-08T20:00:00+00:00");
+        let exif: Value = serde_json::from_str(&nachher.exif).unwrap();
+        assert_eq!(exif[HINZUGEFUEGT], json!("2026-11-08T20:00:00+00:00"));
+    }
+
+    #[test]
     fn dauer_steht_neben_den_fotodaten() {
         let exif: Value =
             serde_json::from_str(&dauer_eintragen(r#"{"date":"2026:08:15 14:03:00"}"#, 75.26))
@@ -1081,8 +1052,54 @@ mod tests {
     }
 
     #[test]
+    fn nachgelesen_wird_das_datum_oder_ein_leeres_objekt() {
+        // Ein JPEG aus SOI, einem APP1 mit TIFF (IFD0: DateTime) und EOI.
+        let mut tiff = b"II*\0\x08\0\0\0".to_vec();
+        tiff.extend([1, 0]); // ein Eintrag
+        tiff.extend([0x32, 0x01, 2, 0, 20, 0, 0, 0, 26, 0, 0, 0]); // DateTime, ASCII, 20, @26
+        tiff.extend([0, 0, 0, 0]); // kein weiteres IFD
+        tiff.extend(b"2026:08:15 14:03:00\0");
+        let mut app1 = b"Exif\0\0".to_vec();
+        app1.extend(&tiff);
+        let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE1];
+        jpeg.extend(((app1.len() + 2) as u16).to_be_bytes());
+        jpeg.extend(&app1);
+        jpeg.extend([0xFF, 0xD9]);
+
+        let mit: Value = serde_json::from_str(&exif_fuer_ablage(&jpeg)).expect("JSON");
+        assert_eq!(mit["date"], json!("2026:08:15 14:03:00"));
+        assert_eq!(exif_fuer_ablage(b"kein Bild"), "{}");
+    }
+
+    #[test]
     fn kein_bild_keine_vorschau_und_kein_exif() {
         assert!(vorschau_jpeg(b"kein Bild").is_none());
         assert_eq!(exif_json(b"kein Bild"), "");
+    }
+
+    fn mit(mime: &str) -> Datei {
+        Datei {
+            mime: mime.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn benennt_den_inhalt_eines_albums() {
+        assert_eq!(inhalt_von(&[]), "bilder");
+        assert_eq!(inhalt_von(&[mit("image/jpeg"), mit("image/png")]), "bilder");
+        assert_eq!(inhalt_von(&[mit("video/mp4")]), "videos");
+        assert_eq!(
+            inhalt_von(&[mit("image/jpeg"), mit("video/mp4")]),
+            "gemischt"
+        );
+        assert_eq!(
+            inhalt_von(&[mit("audio/mp4"), mit("audio/mpeg")]),
+            "aufnahmen"
+        );
+        assert_eq!(
+            inhalt_von(&[mit("image/png"), mit("audio/mp4")]),
+            "gemischt"
+        );
     }
 }

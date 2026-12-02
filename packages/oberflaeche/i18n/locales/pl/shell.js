@@ -1,12 +1,12 @@
 export default {
   modules: {
-    calendar: { label: 'Kalendarz', description: 'Terminy, wydarzenia cykliczne, import i eksport ICS.' },
-    notes: { label: 'Notatki', description: 'Notatki w teczkach z edytorem Markdown i pobieraniem jako PDF.' },
-    albums: { label: 'Mediateka', description: 'Albumy ze zdjęciami, filmami i dźwiękiem – część obszaru Dysk.' },
-    files: { label: 'Dysk', description: 'Zarządzanie plikami i folderami – razem z mediateką.' },
-    messages: { label: 'Wiadomości', description: 'Powiadomienia z hubów i o twoich urządzeniach; wiadomości bezpośrednie w aplikacji. Z licznikiem nieprzeczytanych.' },
-    contacts: { label: 'Książka adresowa', description: 'Kto i jak się z nim skontaktować – identyfikatory Matrix i Meshtastic.' },
-    projects: { label: 'Huby', description: 'Wspólne przestrzenie robocze z czatem i udostępnieniami.' },
+    calendar: { label: 'Kalendarz' },
+    notes: { label: 'Notatki' },
+    albums: { label: 'Multimedia' },
+    files: { label: 'Dysk' },
+    messages: { label: 'Wiadomości' },
+    contacts: { label: 'Książka adresowa' },
+    projects: { label: 'Huby' },
   },
   header: {
     greeting: 'Cześć, {name}',

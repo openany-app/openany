@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { vcardLesen, vcardSchreiben, zusammenfuehren } from './vcard';
+import { schluesselBase64, vcardLesen, vcardSchreiben, zusammenfuehren } from './vcard';
 
 const karte = (...zeilen) => ['BEGIN:VCARD', 'VERSION:3.0', ...zeilen, 'END:VCARD', ''].join('\r\n');
 
@@ -78,6 +78,28 @@ describe('vCard schreiben', () => {
     expect(k.display_name).toBe('Beispiel; Person');
     expect(k.foto).toBe('QUJD');
     expect(k.channels).toEqual(wege);
+  });
+
+  it('schreibt den PGP-Schlüssel einer Adresse als KEY und liest ihn roh zurück', () => {
+    const armored = [
+      '-----BEGIN PGP PUBLIC KEY BLOCK-----',
+      'Comment: Beispiel',
+      '',
+      'xjMEZQAAABYJKwYBBAHaRw8BAQdA',
+      'AQIDBA==',
+      '=AbCd',
+      '-----END PGP PUBLIC KEY BLOCK-----',
+    ].join('\n');
+    expect(schluesselBase64(armored)).toBe('xjMEZQAAABYJKwYBBAHaRw8BAQdAAQIDBA==');
+    expect(schluesselBase64('kein Schlüssel')).toBe('');
+
+    const wege = [{ kind: 'email', label: null, value: 'a@beispiel.test', pgp: { fingerprint: 'AB', key: armored } }];
+    const text = vcardSchreiben([{ id: '11111111-2222-4333-8444-555555555555', display_name: 'A', channels: wege }]);
+    expect(text).toContain('KEY;TYPE=PGP;ENCODING=b:xjMEZQAAABYJKwYBBAHaRw8BAQdAAQIDBA==');
+    const [k] = vcardLesen(text);
+    expect(k.schluessel).toEqual(['xjMEZQAAABYJKwYBBAHaRw8BAQdAAQIDBA==']);
+    // Der Weg selbst kommt ohne Schlüssel an, KEY wird nicht durchgereicht.
+    expect(k.channels).toEqual([{ kind: 'email', label: null, value: 'a@beispiel.test' }]);
   });
 
   it('faltet lange Zeilen nach 75 Oktetten, ohne ein Zeichen zu zerschneiden', () => {

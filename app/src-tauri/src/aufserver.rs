@@ -45,7 +45,6 @@ impl Gewuenscht {
         let mut bereiche = BTreeSet::new();
         for id in &eigene {
             bereiche.extend(speicher.ordner_mit_inhalt(id)?);
-            bereiche.extend(speicher.album_mit_unteralben(id)?);
         }
         let mut pflicht: BTreeSet<String> = freigegeben.keys().cloned().collect();
         pflicht.extend(speicher.anhaenge_alle()?.into_iter().map(|a| a.ziel_uuid));
@@ -103,19 +102,6 @@ fn ueberzaehlig(
                 art: "file_node",
                 abdruck,
                 groesse: d.groesse,
-            });
-        }
-    }
-    for b in speicher.lebendige_bilder()? {
-        if !trifft(&b.uuid, b.album.as_deref()) {
-            continue;
-        }
-        if let Some(abdruck) = b.abdruck {
-            aus.push(Oben {
-                uuid: b.uuid,
-                art: "media",
-                abdruck,
-                groesse: b.groesse,
             });
         }
     }
@@ -203,21 +189,14 @@ pub async fn auf_server_setzen(
     let zustand = zustand.inner().clone();
     let bereich: BTreeSet<String> = {
         let speicher = zustand.speicher.lock().await;
-        let art = if speicher.datei(&id).map_err(fehler)?.is_some() {
-            Art::Datei
-        } else if speicher.album(&id).map_err(fehler)?.is_some() {
-            Art::Album
-        } else if speicher.bild(&id).map_err(fehler)?.is_some() {
-            Art::Medium
-        } else {
+        if speicher.datei(&id).map_err(fehler)?.is_none() {
             return Err("Not found.".into());
-        };
+        }
         speicher
-            .auf_server_setzen(&art, &id, an, Protokoll::Merken)
+            .auf_server_setzen(&Art::Datei, &id, an, Protokoll::Merken)
             .map_err(fehler)?;
         let mut b = BTreeSet::from([id.clone()]);
         b.extend(speicher.ordner_mit_inhalt(&id).map_err(fehler)?);
-        b.extend(speicher.album_mit_unteralben(&id).map_err(fehler)?);
         b
     };
 
@@ -342,7 +321,7 @@ pub async fn server_reste_nehmen(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use openany_store::{Album, Bild};
+    use openany_store::Datei;
 
     fn speicher() -> Speicher {
         Speicher::im_arbeitsspeicher().unwrap()
@@ -356,9 +335,11 @@ mod tests {
             ("strand", Some("urlaub")),
             ("garten", None),
         ] {
-            s.album_schreiben(
-                &Album {
+            s.datei_schreiben(
+                &Datei {
                     uuid: uuid.into(),
+                    zone: "galerie".into(),
+                    ist_ordner: true,
                     name: uuid.into(),
                     eltern: eltern.map(Into::into),
                     ..Default::default()
@@ -367,10 +348,11 @@ mod tests {
             )
             .unwrap();
         }
-        s.bild_schreiben(
-            &Bild {
+        s.datei_schreiben(
+            &Datei {
                 uuid: "foto".into(),
-                album: Some("garten".into()),
+                zone: "galerie".into(),
+                eltern: Some("garten".into()),
                 name: "foto.jpg".into(),
                 ..Default::default()
             },
@@ -381,9 +363,9 @@ mod tests {
         let keiner = Gewuenscht::lesen(&s, &HashMap::new()).unwrap();
         assert!(!keiner.soll("foto", Some("garten")));
 
-        s.auf_server_setzen(&Art::Album, "urlaub", true, Protokoll::Merken)
+        s.auf_server_setzen(&Art::Datei, "urlaub", true, Protokoll::Merken)
             .unwrap();
-        s.auf_server_setzen(&Art::Medium, "foto", true, Protokoll::Merken)
+        s.auf_server_setzen(&Art::Datei, "foto", true, Protokoll::Merken)
             .unwrap();
         let g = Gewuenscht::lesen(&s, &HashMap::new()).unwrap();
         assert!(g.soll("x", Some("strand")), "gilt auch im Unteralbum");
@@ -400,10 +382,11 @@ mod tests {
         let s = speicher();
         let basis = "https://openany.test";
         for uuid in ["oben", "gewuenscht", "nur-hier"] {
-            s.bild_schreiben(
-                &Bild {
+            s.datei_schreiben(
+                &Datei {
                     uuid: uuid.into(),
-                    album: Some("a".into()),
+                    zone: "galerie".into(),
+                    eltern: Some("a".into()),
                     name: uuid.into(),
                     abdruck: Some(format!("abdruck-{uuid}")),
                     ..Default::default()
@@ -415,7 +398,7 @@ mod tests {
         s.sache_dort_merken(basis, "oben", "abdruck-oben").unwrap();
         s.sache_dort_merken(basis, "gewuenscht", "abdruck-gewuenscht")
             .unwrap();
-        s.auf_server_setzen(&Art::Medium, "gewuenscht", true, Protokoll::Merken)
+        s.auf_server_setzen(&Art::Datei, "gewuenscht", true, Protokoll::Merken)
             .unwrap();
 
         let liste = ueberzaehlig(&s, basis, &HashMap::new(), None).unwrap();

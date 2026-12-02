@@ -30,9 +30,7 @@ Because your account has no password, a backup file is the only way back if you 
 
 ### The home page
 
-The home page shows compact tiles of the modules you selected: today’s events, the address book with search, the three most recently edited notes, the three latest files with the storage used, and your hubs. Each tile leads into its module; which ones appear is configured in the settings under "Modules on the homepage".
-
-At first all tiles are selected. If you deselect all of them, the welcome overview appears instead: it introduces all features and lets you assemble your tiles right away. The selection hides nothing – every area remains reachable through the bar and the menu.
+The home page shows compact tiles of all modules: today’s events, the address book with search, the three most recently edited notes, the three latest files with the storage used, and your hubs. Each tile leads into its module.
 
 ### Menu and layout
 
@@ -66,9 +64,9 @@ You assign tags right in the text with a hash in front of the word; a suggestion
 
 ### Inserting images and files
 
-The paperclip button in the toolbar inserts a file from your device into a note. Images appear as a compact preview right in the note (the full resolution is in the media library), other files as a link to open.
+The paperclip button in the toolbar inserts a file from your device into a note. Images appear as a compact preview right in the note (the full resolution is in Media), other files as a link to open.
 
-Inserted content is filed automatically: images into a media library album, text and office files into a document dossier, everything else into a file folder – each in a dedicated area for notes.
+Inserted content is filed automatically: images into an album in Media, text and office files into a document dossier, everything else into a file folder – each in a dedicated area for notes.
 
 ### Citations and references
 
@@ -106,15 +104,19 @@ Your notes, folders, print-version details and source lists are stored on openan
 
 ### Notes as files (Zettlr)
 
-In the app on your computer you can connect one of your folders to a directory: open the folder, choose “Connect to folder …” in the “…” menu and pick the directory. Each note lives there as a file “Id Title.md”, subfolders as subdirectories – the way Zettlr or Obsidian expect it. Whatever you change, rename, move or create there is picked up by the app while it is running; if both sides changed, a conflict copy is created. If you delete a file, the note goes to the trash. The directory is stored unencrypted on your computer; “Disconnect folder” leaves the files in place. Images in notes sit next to the note, under the name used in the text; a new image there that a note links to is taken into the app (media library, album “Notizen: …”).
+In the app on your computer you can connect one of your folders to a directory: open the folder, choose “Connect to folder …” in the “…” menu and pick the directory. Each note lives there as a file “Id Title.md”, subfolders as subdirectories – the way Zettlr or Obsidian expect it. Whatever you change, rename, move or create there is picked up by the app while it is running; if both sides changed, a conflict copy is created. If you delete a file, the note goes to the trash. The directory is stored unencrypted on your computer; “Disconnect folder” leaves the files in place. Images in notes sit next to the note, under the name used in the text; a new image there that a note links to is taken into the app (Media, album “Notizen: …”).
 
 ## Storage
 
-### Media library, files, documents
+### Files, media, documents
 
-Storage is split into three tabs at the top of the page: the media library for photos and videos, Files for anything at all, and Documents for paperwork in dossiers. When you switch tabs, the other area stays as you left it – open folders and loaded lists are not lost.
+Storage has three areas: Files for anything at all, Media for photos, videos and audio, and Documents for paperwork in dossiers. When you open Storage you see all three one below the other with their folders, albums and dossiers, and below them whatever is in none of them. Tapping a tab at the top shows only that area; tapping it again, or the symbol on the left, takes you back to the overview. When you switch tabs, the other area stays as you left it.
 
-Which tab opens first when you open storage is set in the settings under "Storage start"; as long as you have not chosen, it is Documents.
+In the overview each area has “Add”, Media also the camera and audio recording, Documents scanning with text recognition. What you add there goes to the top level of the area, and afterwards you are in that area.
+
+### Folders that fit better elsewhere
+
+If a folder at the top of Files contains only photos, videos and audio, a notice in it asks once whether it should move to Media as an album; if it holds only PDFs and Office files, whether it should move to Documents as a file. Nothing is moved silently. “Leave it here” is remembered on this device, and folders shared in hubs do not ask.
 
 ### Document filing
 
@@ -126,7 +128,7 @@ Dossiers can be nested as deeply as you like. Dossiers and individual documents 
 
 Photograph a piece of paper and file it in a dossier – with the camera button or as a photo from your picture collection – and it becomes a PDF with an invisible text layer automatically. The document looks like your photo, but can be searched, selected, copied and read aloud. Recognition runs on your own device – the image is not sent anywhere for it.
 
-If you file several photos at once, you are asked whether they should become one multi-page document – the pages of a letter, say – or separate ones. The photo itself is not kept as well; if you want the image, put it in the media library. The first run takes longer because text recognition is downloaded once and then kept.
+If you file several photos at once, you are asked whether they should become one multi-page document – the pages of a letter, say – or separate ones. The photo itself is not kept as well; if you want the image, put it in Media. The first run takes longer because text recognition is downloaded once and then kept.
 
 If a scanned PDF is already sitting in a dossier, you can apply recognition to it afterwards: "Recognise text" reads the document page by page. If the paper is cleanly white the pages stay unchanged and only the text is added. If they are grey or unevenly lit – as with a photographed sheet – they are brightened as well; the message at the end tells you which happened. If the PDF was already searchable, it is left alone.
 
@@ -138,7 +140,7 @@ You can see how much you use on the home page tile. How much of it stays on this
 
 ### Searching
 
-The magnifying glass in Files and Documents opens a search field that searches all folders or dossiers at once, not just the one currently open. Clicking a result opens the file; next to it you see where it lives, and clicking that takes you to the folder.
+The magnifying glass to the right of the Files, Media and Documents tabs opens a search field that searches all three areas at once – every folder, album and dossier, not just the one currently open. Clicking a result opens the file, folder or album; a picture opens its album. Next to it you see where it lives, and clicking that takes you there. Media are found by their name.
 
 Search finds files not only by name but also by their text: in PDFs, Word and OpenDocument texts, and text, CSV and Markdown files up to 50 MB. Openany reads this text bit by bit in the background while storage is open; until everything has been read, the search tells you how many files can for now only be found by name. For a match in the text, the list shows the passage with the search word highlighted. Scanned PDFs without a text layer only turn up once you have applied "Recognise text" to them.
 
@@ -150,29 +152,29 @@ You fill in PDF forms directly. "Edit" also brings up a toolbar: "Highlight" mar
 
 You can attach comments to highlights and strokes: choose "Comments" and tap the spot; the same view lists all comments in the document. Everything is saved as ordinary PDF annotations that other programs show too. On the first save Openany moves the previous version to the trash, so you can go back to the original; if you leave the PDF with unsaved changes, it asks first.
 
-### Media library and albums
+### Media and albums
 
-The "Media library" tab holds your photos and videos – in albums with preview tiles or, without an album, below them under "Media". Albums can be nested – for instance one album per trip with a sub-album per day – and moved at any time. The lightbox flips through all pictures of an album. You move a photo in the large view; press and hold one in the grid to select several and move or delete them together. What you can do with the open album is under “…” on the right of the path bar.
+The "Media" tab holds your photos, videos and audio files – in albums with preview tiles or, without an album, below them under "No album". Albums can be nested – for instance one album per trip with a sub-album per day – and moved at any time. The lightbox flips through all pictures of an album. You move a photo in the large view; press and hold one in the grid to select several and move or delete them together. What you can do with the open album is under “…” on the right of the path bar.
 
 The newest shot comes first, grouped by month with a heading for each month. What counts is the capture date from the photo data; if there is none – screenshots or edited pictures, say – the upload day counts.
 
-In the large view you download a photo or video as the original file: to the Download folder on the phone, to a place of your choice on the computer. Albums can be shared with a hub under “Items”. The originals stay with you. Use "Actions" in an album to upload your own cover image; it does not count as an item.
+In the large view you download a photo or video as the original file: to the Download folder on the phone, to a place of your choice on the computer. Albums can be shared with a hub under “Items”. The originals stay with you.
 
 ### Photos from this device
 
-On Android, in the media library, “Add” → “Add photos from this device” brings in photos and videos already on the device: all of them, only certain device albums, or from a date onwards. Device albums become albums of the same name in openany; beforehand you see whether there is enough space, and what was already added is skipped. If the device is connected to openany.de, you choose once how the photos come in: on openany.de, so only the preview stays on the device and nothing needs space twice – or as a copy on this device.
+On Android, in Media, “Add” → “Add photos from this device” brings in photos and videos already on the device: all of them, only certain device albums, or from a date onwards. Device albums become albums of the same name in openany; beforehand you see whether there is enough space, and what was already added is skipped. If the device is connected to openany.de, you choose once how the photos come in: on openany.de, so only the preview stays on the device and nothing needs space twice – or as a copy on this device.
 
-With “Add new photos automatically” – in the media library under “Add” or under Settings → Storage and backup – whatever the camera takes from now on goes into the media library by itself, even when openany isn’t open: from the device albums you choose, starting when you turn it on. Optionally only on Wi-Fi or only while charging. Android throttles background work, so the photos arrive with some delay. On openany.de they count towards your storage. If you use Google Photos, turn off its backup – otherwise both upload.
+With “Add new photos automatically” – in Media under “Add” or under Settings → Storage and backup – whatever the camera takes from now on goes into Media by itself, even when openany isn’t open: from the device albums you choose, starting when you turn it on. Optionally only on Wi-Fi or only while charging. Android throttles background work, so the photos arrive with some delay. On openany.de they count towards your storage. If you use Google Photos, turn off its backup – otherwise both upload.
 
 ### Videos and camera
 
-Besides photos, the media library also takes videos. They appear as a tile with a still image; tapping one opens it with your device’s video app.
+Besides photos, Media also holds videos. They appear as a tile with a still image; tapping one opens it with your device’s video app.
 
-On phones and tablets the media library and every album have two camera buttons: one for a photo, one for a video. The recording lands directly wherever is currently open. On a computer the buttons are not there; you upload as usual.
+On phones and tablets Media and every album have two camera buttons: one for a photo, one for a video. The recording lands directly wherever is currently open. On a computer the buttons are not there; you upload as usual.
 
 ### Audio recordings and music
 
-The media library also holds audio files such as MP3 or M4A. They appear as a tile with name and duration; a tap plays them right in the app. Audio files coming from outside are filed here too.
+Media also holds audio files such as MP3 or M4A. They appear as a tile with name and duration; a tap plays them right in the app. Audio files coming from outside are filed here too.
 
 The microphone button records directly, with pause, discard and save. The recording goes into the open album, otherwise into the album "Recordings". On Android it keeps running with the screen off, as the notification shows. There is no such button on Linux.
 
@@ -194,7 +196,7 @@ Your files, dossiers, photos and albums are stored on openany.de only in encrypt
 
 ### Multiple calendars
 
-You can keep as many calendars side by side as you like – say private, family, club – each with its own colour. A click shows or hides a calendar. At the top you switch between month, week and day; week and day show events by time, and past events are subtly greyed out. On phone and tablet you page by swiping: up and down in the month, sideways in week and day. On the computer there are arrows for this.
+You can keep as many calendars side by side as you like – say private, family, club – each with its own colour. A click shows or hides a calendar. At the top you switch between month, week and day; week and day show events by time, and past events are subtly greyed out. On phone and tablet you page by swiping sideways, on the computer with the arrows. In the month, swiping up compresses the month and shows the events of the selected day below; you page through this list sideways as well, and swiping down brings back the full month. If not all of a day’s events fit into its cell, “+N” shows how many are missing; tapping it shows the whole day.
 
 ### Creating events
 
@@ -308,7 +310,7 @@ Email attachments may be up to 20 MB. Received attachments go into your files wi
 
 You can encrypt mails end to end with OpenPGP. Each mailbox needs a key of its own: in the settings at the mailbox you create it with "Create key" – or, if you already use the mailbox with PGP, in Thunderbird for instance, you import the existing one with "Import key" so both programs read the same mails. The secret key lives only on this device. "Save backup copy" puts it, locked with a passphrase, into the download folder; "Save public key" gives you the file you send to others.
 
-The app collects your contacts' public keys under "Contacts' keys" by itself from mails that carry them. If one is missing, you search for it by address – optionally also at keys.openpgp.org, which then learns whom you are asking about – or import it from a file. Best compare the fingerprint once with the other person; if a key changes, the app points it out.
+The public keys of the people you write to sit at their contact in the address book, at the email address they belong to – end-to-end encrypted on all your devices. They come on their own from emails that carry them and from the other person’s mail provider; if one is missing, you search for it at the contact (if you like also at keys.openpgp.org, which then learns whom you are asking about) or import it from a file. If you write encrypted to an address that is in no contact, the app creates a contact named like the address. If a key changes, the app does not silently replace the old one but points it out at the contact.
 
 When writing you switch on "Send encrypted"; below it you see whether the recipient's key is known. When you reply to an encrypted mail, the switch is already on. In the timeline mails carry the mark "encrypted" and, if they are signed, "signed" – or a warning if the signature does not match.
 
@@ -336,7 +338,7 @@ Your address book is end-to-end encrypted with the same key as your direct messa
 
 ### Save and read vCard files
 
-Under Settings → Address book you save all contacts as a vCard file or read one from another program. Reading only adds: anyone already there is recognised by their identifier or name and keeps what they have. The file itself is not encrypted – keep it accordingly.
+Under Settings → Address book you save all contacts as a vCard file or read one from another program. Reading only adds: anyone already there is recognised by their identifier or name and keeps what they have. The file itself is not encrypted – keep it accordingly. PGP keys travel along; when reading in, they only add and never replace a different one.
 
 ### In the phone’s contacts
 
@@ -350,11 +352,11 @@ On a computer, Thunderbird or Apple Contacts, for example, read and write your a
 
 The safety number lets you check that nobody is reading along in between – not even openany.de. Open it in the contact under “Security” or in your messages after opening a conversation from “By contact”. Compare the twelve groups of digits on both of your devices; if they match, tap “It matches”. Messages from this person then carry a check mark next to the lock. If their key changes later, for example after a lost device, the check mark disappears and a notice asks you to compare again.
 
+### PGP keys
+
+Each email address of a contact can carry the contact’s public PGP key; with it you encrypt emails to them. If someone in your address book sends their key along in an email, it comes to the contact on its own. Under “PGP keys” you see the fingerprint; compare it once, for example on the phone, and tap “It matches”. For an email from someone without a contact, “Add as contact” creates one – including the key if the email brought one.
+
 ## Settings and account
-
-### Modules on the homepage
-
-Here you choose which modules appear as tiles on the home page – Notes, Calendar, Storage, Hubs and Address book. The selection hides nothing; all modules remain reachable. Without a selection, the home page shows the welcome overview.
 
 ### Appearance and language
 
@@ -392,11 +394,11 @@ Under "Storage on this device" you decide what is kept here. "Keep everything" f
 
 Notes, calendars, contacts, messages and the names of albums, dossiers and folders go to the server. Photos and files only go there if they are shared in a hub, attached to a note, or if you choose "Put on server", individually or for a whole album, dossier or folder. Everything else is synced directly between your devices. "Remove from server" deletes nothing: your devices keep their copies, and the last copy always stays.
 
-Under "Storage on this device" you also see how much is on the server, split into messages, notes, media library, files and documents.
+Under "Storage on this device" you also see how much is on the server, split into messages, notes, media, files and documents.
 
 ### Backup in one file
 
-Under "Backup", "Create backup" makes an encrypted file with everything Openany has on this device: notes, calendar, contacts, files, media library, hubs, messages and your mailboxes including password and your own OpenPGP key. The app suggests a passphrase of six words; write it down and keep it apart from the file. Without it the file cannot be opened – not even by us.
+Under "Backup", "Create backup" makes an encrypted file with everything Openany has on this device: notes, calendar, contacts, files, media, hubs, messages and your mailboxes including password and your own OpenPGP key. The app suggests a passphrase of six words; write it down and keep it apart from the file. Without it the file cannot be opened – not even by us.
 
 "Restore backup" opens such a file on another device. It replaces everything that was there; afterwards the connection to openany.de is removed, and you pair nearby devices again. What identifies a device is not included.
 

@@ -209,6 +209,10 @@ pub struct NachrichtAnzeige {
     /// Vor Ort: Die Person ist keine bekannte (kein gemeinsames Projekt).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     unbekannt: bool,
+    /// E-Mail von jemandem ohne Kontakt: Die Ansicht bietet „Als Kontakt
+    /// anlegen“ an (docs/plan-pgp-am-kontakt.md, F2).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    ohne_kontakt: bool,
     /// Vor Ort: eine Anfrage -- von jemandem, der weder bekannt noch
     /// angenommen ist. Die Ansicht legt sie in den Anfragen-Ordner.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -295,6 +299,7 @@ fn anzeige(n: Nachricht) -> NachrichtAnzeige {
         von_mir: n.von_mir,
         peer: n.gegenueber,
         unbekannt: false,
+        ohne_kontakt: false,
         anfrage: false,
         wartet: false,
         fehler: None,
@@ -322,6 +327,7 @@ fn wartend_anzeige(w: crate::postausgang::Wartend) -> NachrichtAnzeige {
         projekt: None,
         signatur: None,
         unbekannt: false,
+        ohne_kontakt: false,
         anfrage: false,
         wartet: w.fehler.is_none(),
         fehler: w.fehler,
@@ -357,6 +363,7 @@ fn nah_anzeige(n: Nachricht, g: &crate::NahGastgeber) -> NachrichtAnzeige {
         konto: None,
         antwort_an,
         unbekannt,
+        ohne_kontakt: false,
         anfrage,
         wartet,
         fehler,
@@ -1524,6 +1531,7 @@ fn mail_anzeige(
             groesse: a.groesse,
         })
         .collect();
+    let ohne_kontakt = !m.von_mir && !m.gegenueber.is_empty() && !namen.contains_key(&m.gegenueber);
     let peer = namen
         .get(&m.gegenueber)
         .cloned()
@@ -1553,6 +1561,7 @@ fn mail_anzeige(
         projekt: None,
         signatur: m.signatur,
         unbekannt: false,
+        ohne_kontakt,
         anfrage: false,
         wartet: false,
         fehler: None,
@@ -1625,6 +1634,7 @@ fn server_zeile(z: &serde_json::Value) -> Option<NachrichtAnzeige> {
         projekt: text("projekt"),
         signatur: None,
         unbekannt: false,
+        ohne_kontakt: false,
         anfrage: false,
         wartet: false,
         fehler: None,
