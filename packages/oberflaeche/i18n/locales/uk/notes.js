@@ -215,4 +215,17 @@ export default {
       misc: 'Інше',
     },
   },
+  // Boards unter den Notizen (notizen/NotizBoard.vue).
+  board: {
+    neu: 'Дошка',
+    neuTitel: 'Нова дошка',
+    umbenennenTitel: 'Перейменувати дошку',
+    name: 'Назва',
+    namePlatzhalter: 'напр. План проєкту',
+    anlegen: 'Створити',
+    anlegenFehler: 'Не вдалося створити дошку.',
+    einbindenTitel: 'Додати нотатку',
+    keineNotizen: 'У цій теці ще немає інших нотаток.',
+    einbindenHinweis: 'Додавати можна нотатки з тієї самої теки – тож вони потраплять у хаб разом із нею, коли ти її поділиш.',
+  },
 };

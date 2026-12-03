@@ -54,8 +54,9 @@ import { useConfirm } from '../composables/useConfirm';
 
 const props = defineProps({
   dataSource: { type: Object, required: true },
-  // Gleich hierhin: { album } -- das Album aufschlagen, ohne Album die
-  // oberste Ebene. Etwa ein Treffer der Suche.
+  // Gleich hierhin: { album, bild? } -- das Album aufschlagen, ohne Album
+  // die oberste Ebene; mit `bild` dort gleich dieses Bild. Etwa ein Treffer
+  // der Suche oder ein Eintrag auf der Startseite.
   oeffnen: { type: Object, default: null },
   teilen: { type: Boolean, default: false },
   // (album, neuLaden) => weitere Kachel-Aktionen (Programm: „behalten").
@@ -81,12 +82,6 @@ const currentAlbumId = ref(null);
 const openAlbum = (id) => { currentAlbumId.value = id; };
 const closeAlbum = () => { currentAlbumId.value = null; fetchRoot(); };
 watch(currentAlbumId, (id) => emit('album', id));
-watch(() => props.oeffnen, (ziel) => {
-  if (!ziel) return;
-  if (ziel.album) openAlbum(ziel.album);
-  else closeAlbum();
-  emit('geoeffnet');
-});
 
 const albumsNextPage = ref(null);
 const galleryNextPage = ref(null);
@@ -139,7 +134,27 @@ const loadMoreRootImages = async () => {
 
 const fetchRoot = () => Promise.all([fetchAlbums(), fetchRootImages()]);
 
-onMounted(fetchRoot);
+// Mit einem Ziel lädt das Ziel (unten), sonst hier.
+onMounted(() => { if (!props.oeffnen) fetchRoot(); });
+
+// Das Bild, das nach dem Aufschlagen gleich groß erscheinen soll.
+const startBild = ref(null);
+const wurzelRaster = ref(null);
+watch(() => props.oeffnen, async (ziel) => {
+  if (!ziel) return;
+  startBild.value = ziel.bild ?? null;
+  if (ziel.album) openAlbum(ziel.album);
+  else {
+    currentAlbumId.value = null;
+    await fetchRoot();
+    if (startBild.value) {
+      await nextTick();
+      wurzelRaster.value?.openImage(startBild.value);
+      startBild.value = null;
+    }
+  }
+  emit('geoeffnet');
+}, { immediate: true });
 
 const rootMediaUrl = (image) => quelle.bildUrl(image, null);
 const rootThumbUrl = (image) => quelle.vorschauUrl(image, null);
@@ -199,6 +214,7 @@ async function obenAus(aktion) {
 defineExpose({
   neuLaden: fetchRoot,
   hinzufuegen: () => obenAus(triggerUpload),
+  neuesAlbum: () => obenAus(() => { isCreateModalOpen.value = true; }),
   // Unter Android ein Menü (Fotos vom Gerät …), sonst `null`.
   hinzufuegenMenue: computed(() => (quelle.fotosVomGeraet
     ? hinzufuegenMenue.value.map((a) => ({ ...a, onClick: () => obenAus(a.onClick) }))
@@ -271,6 +287,8 @@ const submitNewAlbum = async () => {
     :hinzufuegen-text="hinzufuegenText"
     :album-aktionen="albumAktionen"
     :bild-aktion="bildAktion"
+    :bild="startBild"
+    @bild-gezeigt="startBild = null"
     @open="openAlbum"
     @root="closeAlbum"
     @teilen="(a) => emit('teilen', a)"
@@ -325,6 +343,7 @@ const submitNewAlbum = async () => {
       <div v-if="rootImages.length > 0" class="space-y-3">
         <h3 v-if="albums.length > 0" class="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-1">{{ t('albums.albums.rootImages') }}</h3>
         <MediaGrid
+          ref="wurzelRaster"
           :images="rootImages"
           :media-url="rootMediaUrl"
           :thumb-url="rootThumbUrl"

@@ -215,4 +215,17 @@ export default {
       misc: 'Inne',
     },
   },
+  // Boards unter den Notizen (notizen/NotizBoard.vue).
+  board: {
+    neu: 'Board',
+    neuTitel: 'Nowy board',
+    umbenennenTitel: 'Zmień nazwę boardu',
+    name: 'Nazwa',
+    namePlatzhalter: 'np. Plan projektu',
+    anlegen: 'Utwórz',
+    anlegenFehler: 'Nie udało się utworzyć boardu.',
+    einbindenTitel: 'Dodaj notatkę',
+    keineNotizen: 'W tej teczce nie ma jeszcze innych notatek.',
+    einbindenHinweis: 'Możesz dodać notatki z tej samej teczki – wtedy trafią do huba razem z nią, gdy ją udostępnisz.',
+  },
 };

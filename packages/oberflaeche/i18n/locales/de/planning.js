@@ -42,7 +42,7 @@ export default {
     laedt: 'Zeichenfläche wird geladen …',
     einbinden: 'Einbinden',
     alleFreigaben: 'Alle Freigaben',
-    keineFreigaben: 'In diesem Hub ist noch nichts geteilt. Teilen geht unter „Freigaben“.',
+    keineFreigaben: 'In diesem Hub ist noch nichts geteilt. Teilen geht unter „Elemente“.',
     leer: 'Hier liegt nichts, das sich einbinden lässt.',
     nichtMehrGeteilt: 'Nicht mehr geteilt',
     karteNotiz: 'Notiz',

@@ -23,7 +23,7 @@ export default {
         },
         startseite: {
           title: 'A página inicial',
-          p1: 'A página inicial mostra mosaicos compactos de todos os módulos: os compromissos de hoje, os contactos com pesquisa, as três notas editadas mais recentemente, os três últimos ficheiros com o espaço ocupado e os teus hubs. Cada mosaico leva ao seu módulo.',
+          p1: 'A página inicial mostra mosaicos compactos de todos os módulos: os compromissos de hoje, os contactos com pesquisa, as três notas editadas mais recentemente, os três últimos ficheiros com o espaço ocupado e os teus hubs. Tocar numa entrada abre-a diretamente – o evento, a nota, o ficheiro ou o hub; «Ver tudo» leva ao módulo. No livro de endereços, a pesquisa mostra os contactos correspondentes enquanto escreves.',
         },
         navigation: {
           title: 'Menu e estrutura',
@@ -66,9 +66,14 @@ export default {
         },
         graph: {
           title: 'Vista de grafo',
-          p1: 'A vista de grafo desenha as tuas notas como uma rede: cada nota é um ponto, cada wikilink uma ligação. Os pontos são coloridos pela pasta de nível superior, de modo que as áreas relacionadas se reconhecem pela cor; pontos ocos são notas sem qualquer ligação, e quanto mais ligações uma nota tiver, maior é o seu ponto.',
+          p1: 'A vista de grafo desenha as tuas notas como uma rede: cada nota é um ponto, cada wikilink uma ligação. Os pontos são coloridos pela pasta de nível superior, de modo que as áreas relacionadas se reconhecem pela cor; pontos ocos são notas sem qualquer ligação, e quanto mais ligações uma nota tiver, maior é o seu ponto. Os boards aparecem como quadrados arredondados, ligados às notas que estão neles.',
           p2: 'Cada pasta de primeiro nível é um nível. Se houver vários, escolhes um ou mais na legenda por baixo do grafo – «Todos os níveis» escolhe todos, «Nenhum» limpa a seleção. Em vez de um nível, também uma etiqueta pode ser a entrada: a barra por baixo lista as etiquetas com o seu número, e uma etiqueta escolhida mostra todas as notas que a têm, com a etiqueta como losango cinzento. Com níveis escolhidos, a barra só lista as etiquetas que neles aparecem. Até escolheres algo, o grafo fica vazio, para que coleções grandes não sejam construídas de uma vez; «Mostrar todas as etiquetas» traz todas as etiquetas da barra de uma vez.',
           p3: 'No computador fazes zoom com os botões mais/menos em cima à direita ou com a roda do rato e deslocas a vista com o botão premido; no telemóvel fazes zoom com dois dedos e deslocas com um. Outro botão repõe a vista. Um clique num ponto (sem arrastar) abre a nota. Um clique numa etiqueta filtra a lista de notas por ela.',
+        },
+        boards: {
+          title: 'Boards',
+          p1: 'Ao lado de «+ Nota» está «+ Board»: uma tela de desenho com as mesmas ferramentas que o board de um hub. Um board fica numa pasta como uma nota, tem um ícone próprio na lista e aí pode ser renomeado, movido e eliminado; guarda-se sozinho, pouco depois de cada alteração. Com «Adicionar» colocas notas da mesma pasta no board como cartões; tocar num cartão abre a nota por cima. «Exportar imagem» no menu guarda o desenho como PNG ou SVG no álbum «Boards» em Multimédia.',
+          p2: 'As notas adicionadas ficam ligadas ao board: no grafo aparece como um quadrado arredondado com linhas até elas, e as notas indicam-no nas suas ligações de retorno. A pesquisa também encontra os textos do board. Se dois dispositivos alteraram o mesmo board, a app junta as duas versões – cada elemento fica com a versão mais recente e o que foi eliminado continua eliminado. Se partilhares a pasta num hub, o board vai com ela; com «editar», os membros também desenham. Os boards não entram na versão para impressão.',
         },
         export: {
           title: 'Exportar para PDF',
@@ -99,8 +104,8 @@ export default {
       subs: {
         aufbau: {
           title: 'Multimédia, ficheiros, documentos',
-          p1: 'O Disco divide-se em três separadores no topo da página: a secção Multimédia para fotografias e vídeos, Ficheiros para tudo o resto e Documentos para papéis em dossiês. Ao mudares de separador, a outra área fica como a deixaste – pastas abertas e listas carregadas não se perdem.',
-          p2: 'Qual o separador que abre primeiro quando entras no Disco defines nas definições, em «Início do disco»; enquanto não escolheres, são os Documentos.',
+          p1: 'O Disco tem três áreas: Ficheiros para tudo e mais alguma coisa, Multimédia para fotografias, vídeos e som, e Documentos para papéis em processos. Ao abrires o Disco vês as três umas por baixo das outras com as suas pastas, álbuns e processos e, por baixo, o que não está em nenhum deles. Tocar num separador em cima mostra só essa área; tocar outra vez, ou no símbolo à esquerda, leva-te de volta à vista geral. Ao mudares de separador, a outra área fica como a deixaste.',
+          p2: 'Na vista geral cada área tem «Adicionar»; a Multimédia também a câmara e a gravação de som, os Documentos a digitalização com reconhecimento de texto. O que adicionas aí vai para o primeiro nível da área, e a seguir ficas nessa área. Ao lado, «Nova pasta», «Novo álbum» ou «Novo dossiê» cria de imediato um novo contentor nessa área.',
         },
         wechsel: {
           title: 'Pastas que ficam melhor noutro lado',
@@ -109,7 +114,7 @@ export default {
         dokumente: {
           title: 'Arquivo de documentos',
           p1: 'No separador «Documentos» organizas ficheiros PDF, Office e de texto em dossiês. Carregas com o botão ou simplesmente arrastando os ficheiros para o dossiê aberto. No telemóvel e no tablet há ao lado um botão de câmara: fotografa um papel e guarda-o logo como documento no dossiê.',
-          p2: 'Os processos podem aninhar-se sem limite. Podes mudar o nome e mover processos e documentos; processos inteiros também se podem partilhar com um hub em «Partilhas». Ao lado de cada processo vês quando algo nele mudou pela última vez, incluindo subprocessos.',
+          p2: 'Os processos podem aninhar-se sem limite. Podes mudar o nome e mover processos e documentos; processos inteiros também se podem partilhar com um hub em «Elementos». Ao lado de cada processo vês quando algo nele mudou pela última vez, incluindo subprocessos.',
         },
         texterkennung: {
           title: 'Documentos pesquisáveis',
@@ -119,7 +124,7 @@ export default {
         },
         dateien: {
           title: 'Gerir ficheiros',
-          p1: 'No separador «Ficheiros» crias pastas e carregas ficheiros de qualquer tipo – um a um ou vários de uma vez. Tocar num ficheiro abre-o com uma aplicação adequada do teu dispositivo. O ícone de transferência guarda uma cópia na pasta Download ou, no computador, onde escolheres; nos PDF está no visualizador. Pastas e ficheiros podem mudar de nome e ser movidos; as pastas também se podem partilhar com um hub em «Partilhas». O que podes fazer com uma pasta ou um processo aberto está em «…», à direita da barra de caminho. Sobes pelo caminho ou com a tecla Retroceder, que sobe um nível.',
+          p1: 'No separador «Ficheiros» crias pastas e carregas ficheiros de qualquer tipo – um a um ou vários de uma vez. Tocar num ficheiro abre-o com uma aplicação adequada do teu dispositivo. O ícone de transferência guarda uma cópia na pasta Download ou, no computador, onde escolheres; nos PDF está no visualizador. Pastas e ficheiros podem mudar de nome e ser movidos; as pastas também se podem partilhar com um hub em «Elementos». O que podes fazer com uma pasta ou um processo aberto está em «…», à direita da barra de caminho. Sobes pelo caminho ou com a tecla Retroceder, que sobe um nível.',
           p2: 'Quanto ocupas vê-se no mosaico da página inicial. Quanto fica neste dispositivo defines nas definições, em «Armazenamento neste dispositivo».',
         },
         suche: {
@@ -137,7 +142,7 @@ export default {
           title: 'Multimédia e álbuns',
           p1: 'No separador «Multimédia» estão as tuas fotografias e vídeos – em álbuns com miniaturas ou, sem álbum, por baixo, em «Multimédia». Os álbuns podem aninhar-se – por exemplo um álbum por viagem com um subálbum por dia – e mover-se a qualquer momento. O visualizador percorre todas as imagens de um álbum. Moves uma fotografia na vista grande; mantendo-a premida na grelha, selecionas várias e moves ou eliminas em conjunto. O que podes fazer com o álbum aberto está em «…», à direita da barra de caminho.',
           p2: 'A captura mais recente fica em cima, agrupada por meses com um título para cada mês. Conta a data de captura dos dados da fotografia; se faltar – por exemplo em capturas de ecrã ou imagens editadas –, conta o dia do carregamento.',
-          p3: 'Na vista grande transferes uma fotografia ou um vídeo como ficheiro original: no telemóvel para a pasta Download, no computador para onde escolheres. Os álbuns podem ser partilhados com um hub em «Partilhas». Os originais ficam contigo.',
+          p3: 'Na vista grande transferes uma fotografia ou um vídeo como ficheiro original: no telemóvel para a pasta Download, no computador para onde escolheres. Os álbuns podem ser partilhados com um hub em «Elementos». Os originais ficam contigo.',
         },
         fotosVomGeraet: {
           title: "Fotos do dispositivo",
@@ -211,7 +216,7 @@ export default {
         grundlagen: {
           title: 'Hubs e membros',
           p1: 'Um hub é um espaço partilhado com outras pessoas: partilham notas, calendários, ficheiros e imagens, desenham no board e escrevem no chat. Convidas membros pelo nome openany ou, no local, mesmo sem conta – então os dois dispositivos mostram 6 dígitos e vocês confirmam-nos. O proprietário do hub gere os membros e pode também passar o hub a outro membro.',
-          p2: 'Cada hub tem quatro separadores: Partilhas, Board, Membros e Chat. Abre nas Partilhas. Os números nos separadores mostram mensagens de chat por ler ou quanto contêm.',
+          p2: 'Cada hub tem quatro separadores: Elementos, Board, Membros e Chat. Abre nos Elementos. Os números nos separadores mostram mensagens de chat por ler ou quanto contêm.',
         },
         chat: {
           title: 'Chat do hub',
@@ -222,23 +227,23 @@ export default {
         },
         board: {
           title: 'Board',
-          p1: 'Cada hub tem exatamente um board – uma tela de desenho partilhada, criada juntamente com o hub. Tocar em «Board» abre-o; «Voltar» regressa ao separador de onde vieste. Todos os membros desenham, escrevem e organizam nele; guarda-se sozinho, pouco depois de cada alteração. Com «Inserir» colocas no board imagens, notas e ficheiros partilhados do hub como cartão. As ferramentas estão na barra por baixo de «Board», com «Inserir» à direita. O cadeado no canto superior direito mantém uma ferramenta ativa até a libertares.',
+          p1: 'Cada hub tem exatamente um board – uma tela de desenho partilhada, criada juntamente com o hub. Tocar em «Board» abre-o; «Voltar» regressa ao separador de onde vieste. Todos os membros desenham, escrevem e organizam nele; guarda-se sozinho, pouco depois de cada alteração. Com «Inserir» colocas no board imagens, notas e ficheiros partilhados do hub como cartão. As ferramentas estão na barra por baixo de «Board», com «Inserir» à direita. O cadeado no canto superior direito mantém uma ferramenta ativa até a libertares. «Exportar imagem» no menu guarda o desenho como PNG ou SVG no álbum «Boards» em Multimédia.',
           p2: 'Se várias pessoas desenham ao mesmo tempo, a app junta as alterações: cada elemento fica com a versão mais recente, e o que foi apagado continua apagado. Com membros por perto desenham juntos em direto e veem os ponteiros uns dos outros; caso contrário, as alterações chegam na sincronização seguinte. O board é encriptado de ponta a ponta.',
         },
         geteilteKalender: {
           title: 'Partilhar calendários',
-          p1: 'Em «Partilhas», com «Partilhar» (por perto: «Partilhar algo») partilhas também um dos teus calendários com o hub. Aparece então na lista em «Calendários»; um toque abre-o no calendário – para os membros em «De hubs». Com «ver» só o leem; com «editar» criam, alteram e apagam eventos. O calendário em si só tu o alteras. Se duas pessoas alterarem o mesmo evento ao mesmo tempo, a segunda versão fica ao lado como cópia, com «Conflito», data e hora no título. Tudo é encriptado com uma chave própria. O X junto ao calendário termina a partilha; o teu calendário fica. Sem openany.de, os membros recebem-no assim que sincronizam por perto – aí só leitura; os calendários subscritos só se partilham assim.',
+          p1: 'Em «Elementos», com «Partilhar» (por perto: «Partilhar algo») partilhas também um dos teus calendários com o hub. Aparece então na lista em «Calendários»; um toque abre-o no calendário – para os membros em «De hubs». Com «ver» só o leem; com «editar» criam, alteram e apagam eventos. O calendário em si só tu o alteras. Se duas pessoas alterarem o mesmo evento ao mesmo tempo, a segunda versão fica ao lado como cópia, com «Conflito», data e hora no título. Tudo é encriptado com uma chave própria. O X junto ao calendário termina a partilha; o teu calendário fica. Sem openany.de, os membros recebem-no assim que sincronizam por perto – aí só leitura; os calendários subscritos só se partilham assim.',
         },
         freigaben: {
           title: 'Partilhar conteúdos',
-          p1: 'No separador «Partilhas», «Partilhar» partilha com o hub uma pasta de notas, um álbum ou uma pasta (ou processo): primeiro escolhes o tipo, depois qual. Tudo continua cifrado ponta a ponta – com uma chave própria por partilha, que muda quando deixas de partilhar ou alguém sai do hub. O conteúdo fica contigo; quando a partilha termina, guardas tudo.',
+          p1: 'No separador «Elementos», «Partilhar» partilha com o hub uma pasta de notas, um álbum ou uma pasta (ou processo): primeiro escolhes o tipo, depois qual. Tudo continua cifrado ponta a ponta – com uma chave própria por partilha, que muda quando deixas de partilhar ou alguém sai do hub. O conteúdo fica contigo; quando a partilha termina, guardas tudo.',
           p2: 'Os álbuns e pastas são partilhados só para ver: os membros abrem-nos no hub, veem subálbuns e subpastas, abrem imagens e PDF e, com «Copiar para mim», guardam uma cópia no seu próprio armazenamento em «De hubs». Só tu os podes alterar.',
-          p3: 'As pastas de notas partilham-se com o nível «ver» ou «editar». Os membros abrem-nas no editor de notas habitual e veem também as imagens; com «editar» alteram notas e criam novas. Por agora, só quem é dono da pasta pode inserir imagens.',
+          p3: 'As pastas de notas partilham-se com o nível «ver» ou «editar». Os membros abrem-nas no editor de notas habitual e veem também as imagens; com «editar» alteram notas e criam novas. Por agora, só quem é dono da pasta pode inserir imagens. Os boards da pasta vão com ela; com «editar», os membros também desenham neles.',
         },
         lokal: {
           title: 'No openany.de ou só presencialmente',
           p1: 'Com «+ Hub» crias um hub neste dispositivo. Se o dispositivo estiver ligado ao openany.de, vai logo também para lá – na lista leva então uma pequena nuvem. Quem fundou um hub ativa-o e desativa-o em Definições → Sincronização → «Hubs no openany.de». Desativado, só sincroniza presencialmente; no openany.de são apagados o hub, o chat, o planeamento e as partilhas. Com nuvem, convidas os membros pelo nome no openany (só proprietários, e só quem já tenha sincronizado a app com o openany.de alguma vez). Sem nuvem, convidas em «Convidar um membro por perto»: no outro dispositivo o Openany tem de estar aberto, na mesma rede Wi-Fi ou hotspot, e ambos mostram os mesmos seis dígitos, que comparam e confirmam. O hub é gerido pelos dispositivos do proprietário; se houver só um, a app avisa – emparelha antes um segundo dispositivo teu. Quando eliminas um hub, isso fica primeiro assinado na sua lista de membros; só assim os dispositivos dos outros sabem que ele deixou de existir. Se o openany.de indicar um hub como eliminado sem esse registo, ele fica no teu dispositivo e continua a sincronizar por perto.',
-          p2: 'Os membros partilham as suas próprias pastas de notas, pastas e álbuns no hub em «Partilhar algo», de início só para leitura. As pastas de notas também se podem partilhar para edição: aí só uma pessoa edita uma nota de cada vez, e guarda-se no dispositivo da pessoa a quem a pasta pertence – se esse não estiver por perto, a nota fica só de leitura. O chat chega logo a todos os que estão por perto, e aos restantes na sincronização seguinte. O board viaja da mesma forma.',
+          p2: 'Os membros partilham as suas próprias pastas de notas, pastas e álbuns no hub em «Partilhar algo», de início só para leitura. As pastas de notas também se podem partilhar para edição: aí só uma pessoa edita uma nota de cada vez, e guarda-se no dispositivo da pessoa a quem a pasta pertence – se esse não estiver por perto, a nota fica só de leitura. O chat chega logo a todos os que estão por perto, e aos restantes na sincronização seguinte. O board viaja da mesma forma. O mesmo vale para os boards de uma pasta assim; aí desenham ao mesmo tempo todos os que estão por perto.',
           p3: 'O resto sincronizas com «Sincronizar» assim que houver um membro por perto. O proprietário pode remover membros; quem quiser sair fá-lo com «Sair», o que só funciona se outro membro estiver por perto para ficar a saber. O que quem saiu tinha partilhado desaparece para os outros; o que já tinham fica nos seus dispositivos.',
         },
       },
@@ -248,7 +253,7 @@ export default {
       subs: {
         direkt: {
           title: 'Mensagens diretas',
-          p1: 'Abres as mensagens a partir do menu. Com «Mensagem» em cima à direita escreves diretamente a qualquer outro utilizador – basta o nome dele no Openany. As ligações nas mensagens são clicáveis.',
+          p1: 'Abres as mensagens a partir do menu. Com «Mensagem» em cima à direita escreves diretamente a qualquer outro utilizador – basta o nome dele no Openany. As ligações nas mensagens são clicáveis. Em cima estão também «Livro de endereços» e «Definições»; este último leva diretamente às definições das mensagens, onde ligas o Matrix e o e-mail.',
           p2: 'Por baixo de cada mensagem recebida, «Responder» abre o editor com o remetente já preenchido, pelo mesmo canal por onde a mensagem chegou. As mensagens longas aparecem recolhidas; «Ler mais» mostra-as por inteiro. O contador de não lidas no botão de menu mostra se há algo novo.',
           p3: 'As mensagens diretas são encriptadas de ponta a ponta: o openany.de só guarda dados ilegíveis e só os teus dispositivos as podem ler. Todos os teus dispositivos partilham uma chave. Um dispositivo novo mostra 6 dígitos; introduze-los noutro já configurado e ele fica com sessão iniciada e com a chave. A chave também está no teu ficheiro de cópia de segurança. Se perderes um dispositivo, retira-o nas definições em «Os meus dispositivos»; a chave muda nessa altura. Podes escrever a qualquer pessoa que tenha aberto a app pelo menos uma vez.',
         },
@@ -374,6 +379,10 @@ export default {
         tresor: {
           title: 'Credenciais e chaves no cofre',
           p1: 'Aquilo com que este dispositivo se identifica perante o Openany e outros dispositivos fica fechado no dispositivo; a chave fica no porta-chaves do sistema – o Keystore no Android e, no computador, o porta-chaves do macOS, o gestor de credenciais do Windows ou o Secret Service no Linux. Aí ficam também as palavras-passe das tuas caixas de correio e as tuas chaves OpenPGP secretas. «Desligar» só remove as credenciais aqui – um dispositivo é revogado de vez em «Os meus dispositivos».',
+        },
+        aktualisierung: {
+          title: 'Nova versão',
+          p1: 'Quando há uma nova versão do Openany, aparece no topo das Definições o cartão «Nova versão»: no computador, «Atualizar agora» atualiza a app de imediato e reinicia-a; no telemóvel, «Transferir» abre a nova versão no navegador. Além disso, chega às Mensagens uma mensagem curta do openany, uma vez por versão – mesmo sem conta, porque é criada na própria app e fica no dispositivo.',
         },
       },
     },

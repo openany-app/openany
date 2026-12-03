@@ -259,7 +259,18 @@ export default {
     keine: 'Du hast die neueste Fassung.',
     suchen: 'Nach Aktualisierung suchen',
     fehler: 'Nachsehen ging nicht – vielleicht kein Netz.',
-    toast: 'Version {version} von openany ist da – unter Einstellungen → Aktualisierung.',
+    toast: 'Version {version} von openany ist da – oben in den Einstellungen.',
+  },
+  neueVersion: {
+    titel: 'Neue Version',
+    text: 'Version {version} von openany ist da. Du hast {aktuell}.',
+    installieren: 'Jetzt aktualisieren',
+    herunterladen: 'Zum Download',
+    herunterladenHinweis: 'Der Download öffnet sich im Browser. Danach die Datei öffnen und installieren.',
+    installierenHinweis: 'openany lädt die neue Fassung, prüft ihre Signatur und startet danach neu.',
+  },
+  hinweise: {
+    neue_version: 'Version {version} von openany ist da. Oben in den Einstellungen kannst du sie gleich holen.',
   },
   projekte: {
     ortServer: 'Auf openany.de',
@@ -389,8 +400,6 @@ export default {
     verschoben: 'In den Posteingang verschoben. Die Mail steht jetzt im Verlauf.',
   },
   nachrichten: {
-    wegeEinrichten: 'Matrix-Konto und E-Mail-Postfächer verbindest du in den Einstellungen. Dann schreibst du auch über diese Wege, alles in einem Verlauf.',
-    einstellungen: 'Einstellungen',
     nurHier: 'Nur der Verlauf auf diesem Gerät (Matrix, E-Mail): {fehler}',
   },
   freigabe: {
@@ -421,20 +430,9 @@ export default {
     aufnahmen: 'keine Aufnahmen | 1 Aufnahme | {count} Aufnahmen',
     videos: 'keine Videos | 1 Video | {count} Videos',
     neu: {
-      knopf: 'Neu',
-      titel: 'Neu anlegen',
-      name: 'Name',
-      dateienWaehlen: 'Dateien wählen',
-      gewaehlt: 'keine Dateien gewählt | 1 Datei gewählt | {count} Dateien gewählt',
-      abwaehlen: 'Auswahl aufheben',
-      wirdLeer: 'Ohne Dateien entsteht ein leerer Ordner unter Dateien.',
-      wird: {
-        files: 'Daraus wird ein Ordner unter Dateien.',
-        gallery: 'Daraus wird ein Album unter Medien.',
-        documents: 'Daraus wird eine Akte unter Dokumente.',
-      },
-      anlegen: 'Anlegen',
-      fehler: 'Konnte nicht angelegt werden: {grund}',
+      ordner: 'Neuer Ordner',
+      album: 'Neues Album',
+      akte: 'Neue Akte',
     },
     elemente: 'keine Elemente | 1 Element | {count} Elemente',
     wirdGeholt: 'Wird von einem anderen Gerät geholt …',
@@ -611,11 +609,11 @@ export default {
     leer: 'Hier liegt nichts.',
     // Überschriften der Freigaben-Liste, in dieser Reihenfolge.
     gruppe: {
-      mappe: 'Mappen',
+      mappe: 'Mappen (Notizen & Boards)',
       kalender: 'Kalender',
-      album: 'Alben',
-      ordner: 'Ordner',
-      akte: 'Akten',
+      album: 'Alben (Medien)',
+      ordner: 'Ordner (Dateien)',
+      akte: 'Akten (Dokumente)',
     },
   },
   mappe: {

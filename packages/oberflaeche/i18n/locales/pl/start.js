@@ -2,8 +2,8 @@
 // Achtung vue-i18n: kein rohes @, | oder { in den Texten (außer Platzhaltern).
 export default {
   seitentitel: 'openany – prywatnie, szyfrowane, najpierw na twoim urządzeniu',
-  kopf: 'Twoje notatki, terminy, pliki i wiadomości – w jednym miejscu.',
-  unterzeile: 'Prywatnie, z szyfrowaniem end-to-end i najpierw na twoim urządzeniu. Za darmo, bez reklam, bez hasła.',
+  kopf: 'Twoje notatki, terminy i pliki. Tylko u ciebie.',
+  unterzeile: 'Wszystko należy do ciebie, tylko ty możesz to przeczytać – i działa nawet bez serwera i bez hasła. Bez śledzenia, bez profili.',
   ladenFuer: 'Pobierz na {system}',
   alleDownloads: 'Wszystkie pliki',
   iosFolgt: 'openany na iPhone’a i iPada jest w przygotowaniu.',
@@ -14,23 +14,32 @@ export default {
     },
     geraet: {
       titel: 'Najpierw na twoim urządzeniu',
-      text: 'openany działa bez internetu i bez konta. Synchronizacja przez openany.de to możliwość, nie obowiązek.',
+      text: 'openany działa bez internetu i bez konta. Twoje urządzenia synchronizują się bezpośrednio w tej samej sieci Wi-Fi, zupełnie bez serwera. Synchronizacja przez openany.de to propozycja, nie obowiązek.',
     },
     alles: {
       titel: 'Wszystko w jednym miejscu',
-      text: 'Notatki, kalendarz, kontakty, pliki, zdjęcia, filmy i wiadomości – w jednej aplikacji zamiast dziesięciu.',
+      text: 'Połączone notatki, kalendarz, kontakty, pliki, zdjęcia i dokumenty – do tego wiadomości przez openany, Matrix i twoją własną skrzynkę pocztową, w razie potrzeby z PGP. W jednej aplikacji zamiast dziesięciu.',
     },
     hubs: {
       titel: 'Razem w hubach',
-      text: 'Udostępniaj foldery, kalendarze i albumy innym, rysujcie razem na tablicy i piszcie na czacie.',
+      text: 'Chroniona przestrzeń dla rodziny, stowarzyszenia, zespołu albo projektu dla klienta: udostępniajcie teczki, kalendarze, albumy, foldery i akta, rysujcie razem na tablicy i piszcie na czacie – przez openany.de albo bezpośrednio na miejscu.',
     },
     sparsam: {
       titel: 'Bez hasła, bez adresu e-mail',
-      text: 'Konto zakładasz bezpośrednio w aplikacji i jest ono związane z twoimi urządzeniami. Nie przechowujemy adresów e-mail ani adresów IP.',
+      text: 'Konto zakładasz w aplikacji i jest ono związane z twoimi urządzeniami: nowe urządzenie odblokowujesz 6 cyframi na tym, które już masz. Nie przechowujemy ani adresów e-mail, ani adresów IP. Konta pocztowe i Matrix konfigurujesz na urządzeniu; ono samo łączy się z ich serwerami.',
+    },
+    beweglich: {
+      titel: 'Twoje dane możesz zabrać',
+      text: 'Kalendarze jako ICS, kontakty jako vCard, notatki na komputerze jako folder Markdown dla Obsidian albo Zettlr. Do tego zaszyfrowany plik zabezpiecza wszystko naraz. Możesz odejść w każdej chwili i zabrać wszystko ze sobą.',
+    },
+    quellcode: {
+      titel: 'Kod źródłowy do wglądu',
+      text: 'Kod aplikacji jest dostępny na GitHubie na licencji Elastic License 2.0. Każda wersja ma sumę kontrolną, żebyś widział, że plik jest prawdziwy.',
+      link: 'Zobacz kod źródłowy',
     },
     frei: {
-      titel: 'Za darmo i bez reklam',
-      text: 'Bez abonamentu, bez reklam, bez sprzedaży danych. Każde konto dostaje na start 100 MB miejsca na openany.de.',
+      titel: 'Twoje dane to nie nasz interes',
+      text: 'Bez śledzenia, bez profili, bez sprzedaży danych. Na start każde konto ma 100 MB miejsca na openany.de.',
     },
   },
   downloadsTitel: 'openany na twoje urządzenie',
@@ -76,7 +85,7 @@ export default {
     kalender: 'Kalendarz',
     hubs: 'Huby',
     nachrichten: 'Wiadomości',
-    mediathek: 'Multimedia',
+    mediathek: 'Pamięć',
     dokumente: 'Dokumenty',
     downloads: 'Pobieranie',
   },
@@ -125,6 +134,7 @@ export default {
             '„Dzisiaj” od razu na ekranie startowym',
             'Zaszyfrowane jak wszystko inne',
             'Powtórzenia, np. „co 2 tygodnie we wtorek, 5 razy”',
+            'Na telefonie: przesuń w bok, aby zmienić miesiąc; przesuń w górę, aby zobaczyć wydarzenia dnia',
           ],
           alt: [
             'Widok miesiąca z przykładowymi terminami',
@@ -159,7 +169,7 @@ export default {
         {
           titel: 'Miejsce dla twojej grupy',
           absaetze: [
-            'Hub należy do stowarzyszenia, wspólnego mieszkania, rodziny albo projektu. Członków zapraszasz po ich nazwie w openany. Nazwa i czat są szyfrowane end-to-end.',
+            'Hub należy do stowarzyszenia, wspólnego mieszkania, rodziny albo projektu. Członków zapraszasz po ich nazwie w openany – na miejscu nawet bez konta: oba urządzenia pokazują 6 cyfr, a wy je potwierdzacie. Nazwa i czat są szyfrowane end-to-end.',
           ],
           punkte: [
             'Udostępniaj teczki, kalendarze, albumy i akta',
@@ -176,7 +186,7 @@ export default {
           ],
           punkte: [
             'Kształty, strzałki, tekst i pióro',
-            'Wstawianie obrazów',
+            'Udostępnione obrazy, notatki i pliki jako karty',
             'Równoczesne zmiany są scalane',
           ],
           alt: [
@@ -235,7 +245,7 @@ export default {
           titel: 'E-mail, na życzenie z PGP',
           absaetze: [
             'Twoja dotychczasowa skrzynka staje się trzecim kanałem na liście. Urządzenie samo łączy się z serwerem poczty.',
-            'Publiczne klucze OpenPGP twoich kontaktów przychodzą same z ich e-mailami – nimi szyfrujesz swoje odpowiedzi.',
+            'Publiczne klucze OpenPGP są przypisane do kontaktu: przychodzą same z e-mailami i przenoszą się z vCard i CardDAV. Gdy piszesz zaszyfrowaną wiadomość na nowy adres, openany od razu zakłada kontakt.',
           ],
           alt: [
             'Ustawienia: połączenie skrzynki e-mail',
@@ -245,9 +255,23 @@ export default {
       ],
     },
     mediathek: {
-      augenbraue: 'Multimedia',
-      titel: 'Twoje zdjęcia, filmy i nagrania',
+      augenbraue: 'Pamięć',
+      titel: 'Pliki, obrazy i nagrania w jednym miejscu',
       abschnitte: [
+        {
+          titel: 'Jedna pamięć, trzy obszary',
+          absaetze: [
+            'Pliki, multimedia i dokumenty widać jeden pod drugim w jednym przeglądzie. Jedno wyszukiwanie znajduje wszystko naraz, nawet słowa w plikach PDF.',
+          ],
+          punkte: [
+            'Nowe foldery, albumy i akta tworzysz od razu w przeglądzie, obok „Dodaj”',
+            'Jeśli w folderze są same zdjęcia, aplikacja proponuje przeniesienie go do Multimediów jako album – tylko jeśli się zgodzisz',
+            'Dla każdego folderu decydujesz, co zostaje tylko na jednym urządzeniu',
+          ],
+          alt: [
+            'Przegląd pamięci z plikami, multimediami i dokumentami, jedna nazwa rozmyta',
+          ],
+        },
         {
           titel: 'Zdjęcia, filmy i dźwięk w albumach',
           absaetze: [
@@ -327,7 +351,29 @@ export default {
   versprechen: {
     augenbraue: 'Obietnica',
     titel: 'Tylko ty możesz to przeczytać.',
-    text: 'Wszystko jest szyfrowane na twoim urządzeniu, zanim trafi na serwer. Hosting w Niemczech, bez reklam i bez śledzenia.',
+    text: 'Wszystko jest szyfrowane na twoim urządzeniu, zanim trafi na serwer. Hosting w Niemczech, bez śledzenia i bez handlu danymi.',
+  },
+  fragen: {
+    augenbraue: 'Częste pytania',
+    titel: 'Dobrze wiedzieć',
+    liste: [
+      {
+        frage: 'Co się stanie, jeśli zgubię urządzenie?',
+        antwort: 'Jeśli masz drugie urządzenie, odłączasz tam zgubione, a klucz się zmienia. Jeśli masz tylko jedno, jedyną drogą powrotu jest plik kopii zapasowej: ponieważ nie ma hasła, nawet my nie możemy przywrócić twojego konta. Aplikacja proponuje kopię zaraz po założeniu konta.',
+      },
+      {
+        frage: 'Czy potrzebuję openany.de?',
+        antwort: 'Nie. Bez konta wszystko zostaje na twoim urządzeniu, a twoje urządzenia synchronizują się bezpośrednio w tej samej sieci Wi-Fi. Z kontem dochodzi synchronizacja w drodze i huby z ludźmi w innych miejscach.',
+      },
+      {
+        frage: 'Co openany.de widzi o mnie?',
+        antwort: 'Zaszyfrowane treści, które mogą odczytać tylko twoje urządzenia, i ile miejsca zajmują. Żadnego adresu e-mail, żadnego adresu IP, żadnych danych logowania do skrzynki pocztowej ani konta Matrix.',
+      },
+      {
+        frage: 'Czy openany to open source?',
+        antwort: 'Kod źródłowy jest jawny, ale na licencji Elastic License 2.0. Licencja pozwala go czytać, sprawdzać i zmieniać, ale nie oferować openany jako własnej usługi. Według ścisłej definicji nie jest to więc open source.',
+      },
+    ],
   },
   downloadsAugenbraue: 'Pobieranie',
   ios: {

@@ -23,7 +23,7 @@ export default {
         },
         startseite: {
           title: 'La página de inicio',
-          p1: 'La página de inicio muestra mosaicos compactos de todos los módulos: las citas de hoy, la agenda con búsqueda, las tres notas editadas más recientemente, los tres últimos archivos con el espacio ocupado y tus hubs. Cada mosaico lleva a su módulo.',
+          p1: 'La página de inicio muestra mosaicos compactos de todos los módulos: las citas de hoy, la agenda con búsqueda, las tres notas editadas más recientemente, los tres últimos archivos con el espacio ocupado y tus hubs. Al tocar una entrada se abre directamente: la cita, la nota, el archivo o el hub; «Ver todo» lleva al módulo. En la libreta de direcciones, la búsqueda muestra los contactos que coinciden mientras escribes.',
         },
         navigation: {
           title: 'Menú y estructura',
@@ -66,9 +66,14 @@ export default {
         },
         graph: {
           title: 'Vista de grafo',
-          p1: 'La vista de grafo dibuja tus notas como una red: cada nota es un punto y cada wikilink, una conexión. Los puntos se colorean según la carpeta superior, de modo que las áreas relacionadas se reconocen por el color; los puntos huecos son notas sin ninguna conexión y, cuantas más conexiones tiene una nota, más grande es su punto.',
+          p1: 'La vista de grafo dibuja tus notas como una red: cada nota es un punto y cada wikilink, una conexión. Los puntos se colorean según la carpeta superior, de modo que las áreas relacionadas se reconocen por el color; los puntos huecos son notas sin ninguna conexión y, cuantas más conexiones tiene una nota, más grande es su punto. Los boards aparecen como cuadrados redondeados, unidos a las notas que tienen encima.',
           p2: 'Cada carpeta de primer nivel es un nivel. Si hay varios, eliges uno o más en la leyenda bajo el grafo: «Todos los niveles» los toma todos, «Ninguno» vacía la selección. En lugar de un nivel, también una etiqueta puede ser la entrada: la barra de debajo enumera las etiquetas con su número, y una etiqueta elegida muestra todas las notas que la llevan, con la etiqueta como rombo gris. Si hay niveles elegidos, la barra solo muestra las etiquetas que aparecen en ellos. Hasta que eliges algo, el grafo queda vacío, para que las colecciones grandes no se construyan de golpe; «Mostrar todas las etiquetas» incorpora todas las de la barra a la vez.',
           p3: 'En el ordenador haces zoom con los botones más/menos de arriba a la derecha o con la rueda del ratón y desplazas la vista manteniendo pulsado el botón; en el móvil haces zoom con dos dedos y desplazas con uno. Otro botón restablece la vista. Un clic en un punto (sin arrastrar) abre la nota. Un clic en una etiqueta filtra la lista de notas por ella.',
+        },
+        boards: {
+          title: 'Boards',
+          p1: 'Junto a «+ Nota» está «+ Board»: un lienzo de dibujo con las mismas herramientas que el board de un hub. Un board está en una carpeta como una nota, tiene su propio icono en la lista y allí se puede renombrar, mover y eliminar; se guarda solo, poco después de cada cambio. Con «Añadir» colocas notas de la misma carpeta en el board como tarjetas; al tocar una tarjeta se abre la nota encima. «Exportar imagen» en el menú guarda el dibujo como PNG o SVG en el álbum «Boards» de Medios.',
+          p2: 'Las notas añadidas quedan enlazadas con el board: en el grafo aparece como un cuadrado redondeado con líneas hacia ellas, y las notas lo muestran entre sus retroenlaces. La búsqueda también encuentra los textos del board. Si dos dispositivos cambiaron el mismo board, la app une ambos: cada elemento toma su versión más reciente y lo eliminado sigue eliminado. Si compartes la carpeta en un hub, el board va con ella; con «editar», los miembros también dibujan. Los boards no entran en la versión para imprimir.',
         },
         export: {
           title: 'Exportar a PDF',
@@ -99,8 +104,8 @@ export default {
       subs: {
         aufbau: {
           title: 'Medios, archivos, documentos',
-          p1: 'Disco se divide en tres pestañas en la parte superior: la sección Medios para fotos y vídeos, Archivos para todo lo demás y Documentos para papeles en expedientes. Al cambiar de pestaña, la otra zona queda como la dejaste: las carpetas abiertas y las listas cargadas no se pierden.',
-          p2: 'Qué pestaña se abre primero al entrar en Disco lo decides en los ajustes, en «Inicio del disco»; mientras no elijas nada, es Documentos.',
+          p1: 'Disco tiene tres áreas: Archivos para cualquier cosa, Medios para fotos, vídeos y audio, y Documentos para escritos en expedientes. Al abrir Disco ves las tres una debajo de otra con sus carpetas, álbumes y expedientes, y debajo lo que no está en ninguno de ellos. Al tocar una pestaña arriba solo se muestra esa área; si la vuelves a tocar, o tocas el símbolo de la izquierda, vuelves a la vista general. Al cambiar de pestaña, la otra área queda como la dejaste.',
+          p2: 'En la vista general cada área tiene «Añadir»; Medios, además, la cámara y la grabación de audio, y Documentos el escaneo con reconocimiento de texto. Lo que añades ahí va al primer nivel del área, y después estás en esa área. Al lado, «Nueva carpeta», «Nuevo álbum» o «Nuevo expediente» crea al momento un contenedor nuevo en esa área.',
         },
         wechsel: {
           title: 'Carpetas que encajan mejor en otro sitio',
@@ -109,7 +114,7 @@ export default {
         dokumente: {
           title: 'Archivo de documentos',
           p1: 'En la pestaña «Documentos» organizas archivos PDF, de Office y de texto en expedientes. Se suben con el botón o simplemente arrastrando los archivos al expediente abierto. En móviles y tabletas hay al lado un botón de cámara: fotografía un papel y lo guarda directamente como documento en el expediente.',
-          p2: 'Los expedientes se pueden anidar sin límite. Puedes renombrar y mover expedientes y documentos; los expedientes enteros también se pueden compartir con un hub en «Comparticiones». Junto a cada expediente ves cuándo cambió algo en él por última vez, también en sus subexpedientes.',
+          p2: 'Los expedientes se pueden anidar sin límite. Puedes renombrar y mover expedientes y documentos; los expedientes enteros también se pueden compartir con un hub en «Elementos». Junto a cada expediente ves cuándo cambió algo en él por última vez, también en sus subexpedientes.',
         },
         texterkennung: {
           title: 'Documentos con búsqueda',
@@ -119,7 +124,7 @@ export default {
         },
         dateien: {
           title: 'Gestionar archivos',
-          p1: 'En la pestaña «Archivos» creas carpetas y subes archivos de cualquier tipo, uno a uno o varios a la vez. Al tocar un archivo se abre con un programa adecuado de tu dispositivo. El icono de descarga guarda una copia en la carpeta Download o, en el ordenador, donde elijas; en los PDF está en el visor. Carpetas y archivos se pueden renombrar y mover; las carpetas también se pueden compartir con un hub en «Comparticiones». Lo que puedes hacer con una carpeta o un expediente abierto está en «…», a la derecha de la barra de ruta. Subes por la ruta o con la tecla Atrás, que sube un nivel.',
+          p1: 'En la pestaña «Archivos» creas carpetas y subes archivos de cualquier tipo, uno a uno o varios a la vez. Al tocar un archivo se abre con un programa adecuado de tu dispositivo. El icono de descarga guarda una copia en la carpeta Download o, en el ordenador, donde elijas; en los PDF está en el visor. Carpetas y archivos se pueden renombrar y mover; las carpetas también se pueden compartir con un hub en «Elementos». Lo que puedes hacer con una carpeta o un expediente abierto está en «…», a la derecha de la barra de ruta. Subes por la ruta o con la tecla Atrás, que sube un nivel.',
           p2: 'Cuánto ocupas lo ves en el mosaico de la página de inicio. Cuánto se queda en este dispositivo lo decides en los ajustes, en «Almacenamiento en este dispositivo».',
         },
         suche: {
@@ -137,7 +142,7 @@ export default {
           title: 'Medios y álbumes',
           p1: 'En la pestaña «Medios» están tus fotos y vídeos: en álbumes con miniaturas o, sin álbum, debajo, en «Medios». Los álbumes se pueden anidar –por ejemplo un álbum por viaje con un subálbum por día– y mover en cualquier momento. El visor recorre todas las imágenes de un álbum. Una foto se mueve desde la vista grande; si la mantienes pulsada en la cuadrícula, seleccionas varias y las mueves o eliminas juntas. Lo que puedes hacer con el álbum abierto está en «…», a la derecha de la barra de ruta.',
           p2: 'La toma más reciente aparece arriba, agrupada por meses con un encabezado para cada mes. Cuenta la fecha de captura de los datos de la foto; si falta –por ejemplo en capturas de pantalla o imágenes editadas–, cuenta el día en que se subió.',
-          p3: 'En la vista grande descargas una foto o un vídeo como archivo original: en el móvil a la carpeta Download, en el ordenador donde elijas. Los álbumes se pueden compartir con un hub en «Comparticiones». Los originales siguen siendo tuyos.',
+          p3: 'En la vista grande descargas una foto o un vídeo como archivo original: en el móvil a la carpeta Download, en el ordenador donde elijas. Los álbumes se pueden compartir con un hub en «Elementos». Los originales siguen siendo tuyos.',
         },
         fotosVomGeraet: {
           title: "Fotos del dispositivo",
@@ -211,7 +216,7 @@ export default {
         grundlagen: {
           title: 'Hubs y miembros',
           p1: 'Un hub es un espacio compartido con otras personas: compartís notas, calendarios, archivos e imágenes, dibujáis en el board y escribís en el chat. Invitas a miembros por su nombre de openany o, en persona, incluso sin cuenta: entonces ambos dispositivos muestran 6 cifras y las confirmáis. El propietario del hub gestiona a los miembros y también puede ceder el hub a otro miembro.',
-          p2: 'Cada hub tiene cuatro pestañas: Comparticiones, Board, Miembros y Chat. Se abre en Comparticiones. Los números de las pestañas indican los mensajes de chat no leídos o cuánto contienen.',
+          p2: 'Cada hub tiene cuatro pestañas: Elementos, Board, Miembros y Chat. Se abre en Elementos. Los números de las pestañas indican los mensajes de chat no leídos o cuánto contienen.',
         },
         chat: {
           title: 'Chat del hub',
@@ -222,23 +227,23 @@ export default {
         },
         board: {
           title: 'Board',
-          p1: 'Cada hub tiene exactamente un board: un lienzo compartido que se crea junto con el hub. Al tocar «Board» se abre; «Atrás» vuelve a la pestaña de la que venías. Todos los miembros dibujan, escriben y ordenan en él; se guarda solo, poco después de cada cambio. Con «Insertar» colocas en el board imágenes, notas y archivos compartidos del hub como tarjeta. Las herramientas están en la barra bajo «Board», con «Insertar» a la derecha del todo. El candado arriba a la derecha mantiene una herramienta activa hasta que lo sueltes.',
+          p1: 'Cada hub tiene exactamente un board: un lienzo compartido que se crea junto con el hub. Al tocar «Board» se abre; «Atrás» vuelve a la pestaña de la que venías. Todos los miembros dibujan, escriben y ordenan en él; se guarda solo, poco después de cada cambio. Con «Insertar» colocas en el board imágenes, notas y archivos compartidos del hub como tarjeta. Las herramientas están en la barra bajo «Board», con «Insertar» a la derecha del todo. El candado arriba a la derecha mantiene una herramienta activa hasta que lo sueltes. «Exportar imagen» en el menú guarda el dibujo como PNG o SVG en el álbum «Boards» de Medios.',
           p2: 'Si varias personas dibujan a la vez, la app une sus cambios: cada elemento toma su versión más reciente, y lo borrado sigue borrado. Con miembros cerca dibujáis juntos en directo y veis los punteros de los demás; si no, los cambios llegan con la próxima sincronización. El board está cifrado de extremo a extremo.',
         },
         geteilteKalender: {
           title: 'Compartir calendarios',
-          p1: 'En «Comparticiones», con «Compartir» (en persona: «Compartir algo») compartes también uno de tus calendarios con el hub. Aparece entonces en la lista bajo «Calendarios»; al tocarlo se abre en el calendario – para los miembros en «De hubs». Con «ver» solo lo leen; con «editar» crean, cambian y borran citas. El calendario en sí solo lo cambias tú. Si dos personas cambian la misma cita a la vez, la segunda versión queda al lado como copia, con «Conflicto», fecha y hora en el título. Todo está cifrado con una clave propia. Con la X junto al calendario dejas de compartirlo; tu calendario se queda. Sin openany.de, los miembros lo reciben en cuanto sincronizan cerca – allí solo para leer; los calendarios suscritos solo se comparten así.',
+          p1: 'En «Elementos», con «Compartir» (en persona: «Compartir algo») compartes también uno de tus calendarios con el hub. Aparece entonces en la lista bajo «Calendarios»; al tocarlo se abre en el calendario – para los miembros en «De hubs». Con «ver» solo lo leen; con «editar» crean, cambian y borran citas. El calendario en sí solo lo cambias tú. Si dos personas cambian la misma cita a la vez, la segunda versión queda al lado como copia, con «Conflicto», fecha y hora en el título. Todo está cifrado con una clave propia. Con la X junto al calendario dejas de compartirlo; tu calendario se queda. Sin openany.de, los miembros lo reciben en cuanto sincronizan cerca – allí solo para leer; los calendarios suscritos solo se comparten así.',
         },
         freigaben: {
           title: 'Compartir contenido',
-          p1: 'En la pestaña «Comparticiones», «Compartir» comparte con el hub una carpeta de notas, un álbum o una carpeta (o expediente): primero eliges el tipo y luego cuál. Todo sigue cifrado de extremo a extremo, con una clave propia por cada compartición que cambia cuando dejas de compartir o alguien sale del hub. El contenido sigue siendo tuyo; si dejas de compartir, lo conservas todo.',
+          p1: 'En la pestaña «Elementos», «Compartir» comparte con el hub una carpeta de notas, un álbum o una carpeta (o expediente): primero eliges el tipo y luego cuál. Todo sigue cifrado de extremo a extremo, con una clave propia por cada compartición que cambia cuando dejas de compartir o alguien sale del hub. El contenido sigue siendo tuyo; si dejas de compartir, lo conservas todo.',
           p2: 'Los álbumes y carpetas se comparten solo para ver: los miembros los abren en el hub, ven subálbumes y subcarpetas, abren imágenes y PDF y con «Copiar a lo mío» guardan una copia en su propio almacenamiento, en «De hubs». Solo tú puedes cambiarlos.',
-          p3: 'Las carpetas de notas se comparten con el nivel «ver» o «editar». Los miembros las abren en el editor de notas habitual y ven también sus imágenes; con «editar» cambian notas y crean otras nuevas. De momento, solo quien es dueño de la carpeta puede insertar imágenes.',
+          p3: 'Las carpetas de notas se comparten con el nivel «ver» o «editar». Los miembros las abren en el editor de notas habitual y ven también sus imágenes; con «editar» cambian notas y crean otras nuevas. De momento, solo quien es dueño de la carpeta puede insertar imágenes. Los boards de la carpeta van con ella; con «editar», los miembros también dibujan en ellos.',
         },
         lokal: {
           title: 'En openany.de o solo en persona',
           p1: 'Con «+ Hub» creas un hub en este dispositivo. Si el dispositivo está conectado a openany.de, va también allí enseguida; en la lista lleva entonces una pequeña nube. Quien fundó un hub lo activa y desactiva en Ajustes → Sincronización → «Hubs en openany.de». Desactivado, solo se sincroniza en persona; en openany.de se borran el hub, el chat, la planificación y lo compartido. Con nube, invitas a los miembros por su nombre de openany (solo propietarios, y solo a quien ya haya sincronizado la app con openany.de alguna vez). Sin nube, invitas en «Invitar a un miembro cercano»: en el otro dispositivo debe estar abierto Openany, en la misma wifi o punto de acceso, y ambos muestran los mismos seis dígitos, que comparáis y confirmáis. El hub lo gestionan los dispositivos del propietario; si solo hay uno, la app avisa: empareja antes un segundo dispositivo propio. Cuando eliminas un hub, primero queda firmado en su lista de miembros; solo así saben los dispositivos de los demás que ya no existe. Si openany.de indica que un hub se eliminó sin esa constancia, se queda en tu dispositivo y sigue sincronizando cerca.',
-          p2: 'Los miembros comparten sus propias carpetas de notas, carpetas y álbumes en el hub con «Compartir algo», al principio solo para leer. Las carpetas de notas también se pueden compartir para editar: entonces solo una persona edita una nota a la vez, y se guarda en el dispositivo de la persona a la que pertenece la carpeta; si ese dispositivo no está cerca, la nota queda solo de lectura. El chat llega al instante a todos los que están cerca, y a los demás en la siguiente sincronización. El board viaja de la misma manera.',
+          p2: 'Los miembros comparten sus propias carpetas de notas, carpetas y álbumes en el hub con «Compartir algo», al principio solo para leer. Las carpetas de notas también se pueden compartir para editar: entonces solo una persona edita una nota a la vez, y se guarda en el dispositivo de la persona a la que pertenece la carpeta; si ese dispositivo no está cerca, la nota queda solo de lectura. El chat llega al instante a todos los que están cerca, y a los demás en la siguiente sincronización. El board viaja de la misma manera. Lo mismo vale para los boards de una carpeta así; allí dibujan a la vez todos los que están cerca.',
           p3: 'El resto lo sincronizas con «Sincronizar» en cuanto haya un miembro cerca. El propietario puede quitar miembros; quien quiera irse sale con «Salir», y eso solo funciona si otro miembro está cerca para enterarse. Lo que habían compartido quienes se van desaparece para los demás; lo que ellos ya tenían se queda en sus dispositivos.',
         },
       },
@@ -248,7 +253,7 @@ export default {
       subs: {
         direkt: {
           title: 'Mensajes directos',
-          p1: 'Abres tus mensajes desde el menú. Con «Mensaje» arriba a la derecha escribes directamente a cualquier otro usuario – basta con su nombre de Openany. Los enlaces de los mensajes se pueden pulsar.',
+          p1: 'Abres tus mensajes desde el menú. Con «Mensaje» arriba a la derecha escribes directamente a cualquier otro usuario – basta con su nombre de Openany. Los enlaces de los mensajes se pueden pulsar. Arriba están también «Libreta de direcciones» y «Ajustes»; este último lleva directamente a los ajustes de mensajes, donde conectas Matrix y el correo.',
           p2: 'Debajo de cada mensaje recibido, «Responder» abre el editor con el remitente ya puesto, por el mismo canal por el que llegó el mensaje. Los mensajes largos aparecen plegados; «Leer más» los muestra enteros. El contador de no leídos en el botón de menú indica si hay algo nuevo.',
           p3: 'Los mensajes directos están cifrados de extremo a extremo: openany.de solo guarda datos ilegibles y solo tus dispositivos pueden leerlos. Todos tus dispositivos comparten una clave. Un dispositivo nuevo muestra 6 dígitos; los introduces en otro ya configurado y queda conectado y con la clave. La clave también está en tu archivo de copia de seguridad. Si pierdes un dispositivo, lo retiras en los ajustes en «Mis dispositivos»; al hacerlo, la clave cambia. Puedes escribir a cualquiera que haya abierto la app al menos una vez.',
         },
@@ -374,6 +379,10 @@ export default {
         tresor: {
           title: 'Credenciales y claves en la caja fuerte',
           p1: 'Aquello con lo que este dispositivo se identifica ante Openany y otros dispositivos se guarda cerrado en el dispositivo; la clave queda en el llavero del sistema: el Keystore en Android y, en el ordenador, el llavero de macOS, el administrador de credenciales de Windows o el Secret Service en Linux. Ahí también están las contraseñas de tus buzones y tus claves OpenPGP secretas. «Desconectar» solo quita las credenciales aquí; un dispositivo se revoca definitivamente en «Mis dispositivos».',
+        },
+        aktualisierung: {
+          title: 'Nueva versión',
+          p1: 'Cuando hay una nueva versión de Openany, aparece arriba del todo en Ajustes el recuadro «Nueva versión»: en el ordenador, «Actualizar ahora» actualiza la app al momento y la reinicia; en el móvil, «Descargar» abre la nueva versión en el navegador. Además, llega a Mensajes un breve mensaje de openany, una vez por versión, incluso sin cuenta, porque se crea en la propia app y se queda en el dispositivo.',
         },
       },
     },

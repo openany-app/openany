@@ -78,7 +78,8 @@ export function lokaleNotizenQuelle() {
         // Gemeinsam schreiben (docs/plan-gemeinsam-schreiben.md): jede geöffnete
         // eigene Notiz tritt ihrer Sitzung bei -- hier oder bei einem eigenen
         // Gerät in der Nähe, das sie schon offen hat.
-        sitzungOeffnen: (note) => sitzungOeffnen({ id: note.id }),
+        // Ein Board bringt mit `ausgangstext` mit, wie es eine leere Sitzung anlegt.
+        sitzungOeffnen: (note, extra = {}) => sitzungOeffnen({ id: note.id, ausgangstext: extra.ausgangstext ?? null }),
         createNote: (daten) => rufe(async () => antwort(
             await invoke('notizbuch_anlegen', { titel: daten.title ?? '', inhalt: daten.content ?? '', mappe: daten.note_folder_id ?? null }))),
         updateNote: (id, daten) => rufe(async () => antwort(

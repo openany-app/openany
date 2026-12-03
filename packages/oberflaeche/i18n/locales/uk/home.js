@@ -19,6 +19,7 @@ export default {
     unknownSender: 'Невідомо',
     contactsTitle: 'Адресна книга',
     noContacts: 'Контактів ще немає.',
+    moreContacts: 'Показати ще {count}',
     contactsTotal: '{count} контакт | {count} контакти | {count} контактів',
     newContact: 'Контакт',
   },

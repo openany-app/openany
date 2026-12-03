@@ -255,7 +255,18 @@ export default {
     keine: 'Masz najnowszą wersję.',
     suchen: 'Sprawdź aktualizacje',
     fehler: 'Nie udało się sprawdzić – może brak połączenia.',
-    toast: 'Dostępna jest wersja {version} openany – w Ustawienia → Aktualizacja.',
+    toast: 'Dostępna jest wersja {version} openany – na górze Ustawień.',
+  },
+  neueVersion: {
+    titel: 'Nowa wersja',
+    text: 'Dostępna jest wersja {version} openany. Masz {aktuell}.',
+    installieren: 'Zaktualizuj teraz',
+    herunterladen: 'Pobierz',
+    herunterladenHinweis: 'Pobieranie otworzy się w przeglądarce. Potem otwórz plik i zainstaluj go.',
+    installierenHinweis: 'openany pobiera nową wersję, sprawdza jej podpis i uruchamia się ponownie.',
+  },
+  hinweise: {
+    neue_version: 'Dostępna jest wersja {version} openany. Możesz ją od razu pobrać na górze Ustawień.',
   },
   projekte: {
     ortServer: 'Na openany.de',
@@ -296,7 +307,7 @@ export default {
     vonMitglied: 'od członka',
     stufeEdit: 'odczyt i edycja',
     stufeLesen: 'tylko odczyt',
-    keineFreigaben: 'Jeszcze nic nie udostępniono.',
+    keineFreigaben: 'Jeszcze brak elementów.',
     zuruecknehmen: 'Wycofaj',
     nurLesen: 'Tylko odczyt',
     bearbeitenErlauben: 'Zezwól na edycję',
@@ -385,8 +396,6 @@ export default {
     verschoben: 'Przeniesiono do skrzynki odbiorczej. Mail jest teraz w historii.',
   },
   nachrichten: {
-    wegeEinrichten: 'Konto Matrix i skrzynki e-mail łączysz w ustawieniach. Potem piszesz też tymi drogami, wszystko w jednej historii.',
-    einstellungen: 'Ustawienia',
     nurHier: 'Tylko historia na tym urządzeniu (Matrix, e-mail): {fehler}',
   },
   freigabe: {
@@ -417,20 +426,9 @@ export default {
     aufnahmen: 'brak nagrań | 1 nagranie | {count} nagrań',
     videos: 'brak filmów | 1 film | {count} filmów',
     neu: {
-      knopf: 'Nowy',
-      titel: 'Utwórz nowy',
-      name: 'Nazwa',
-      dateienWaehlen: 'Wybierz pliki',
-      gewaehlt: 'nie wybrano plików | wybrano 1 plik | wybrano plików: {count}',
-      abwaehlen: 'Wyczyść wybór',
-      wirdLeer: 'Bez plików powstanie pusty folder w Plikach.',
-      wird: {
-        files: 'Powstanie folder w Plikach.',
-        gallery: 'Powstanie album w Multimediach.',
-        documents: 'Powstanie segregator w Dokumentach.',
-      },
-      anlegen: 'Utwórz',
-      fehler: 'Nie udało się utworzyć: {grund}',
+      ordner: 'Nowy folder',
+      album: 'Nowy album',
+      akte: 'Nowy segregator',
     },
     elemente: 'brak elementów | 1 element | {count} elementów',
     wirdGeholt: 'Pobieranie z innego urządzenia …',
@@ -602,11 +600,11 @@ export default {
     leer: 'Nic tu nie ma.',
     // Überschriften der Freigaben-Liste, in dieser Reihenfolge.
     gruppe: {
-      mappe: 'Teczki notatek',
+      mappe: 'Teczki (Notatki & Boardy)',
       kalender: 'Kalendarze',
-      album: 'Albumy',
-      ordner: 'Foldery',
-      akte: 'Akta',
+      album: 'Albumy (Multimedia)',
+      ordner: 'Foldery (Pliki)',
+      akte: 'Akta (Dokumenty)',
     },
   },
   mappe: {

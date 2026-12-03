@@ -161,11 +161,34 @@ fn pfad_wenn_da(zustand: &Zustand, abdruck: Option<&str>) -> Option<String> {
         .map(|p| p.to_string_lossy().to_string())
 }
 
+/// Der Pfad, unter dem die Webansicht ein Medium zeigen kann.
+///
+/// SVG BRAUCHT SEINE ENDUNG. Die Inhalte liegen unter ihrem Abdruck, ohne
+/// Endung; das Asset-Protokoll raet den Typ dann aus den ersten Bytes, und
+/// SVG erkennt es so nicht -- ein `<img>` zeigte nichts. Deshalb liegt fuer
+/// SVG eine Kopie mit `.svg` in `ansicht/` (im Asset-Bereich freigegeben,
+/// tauri.conf.json). Klappt das nicht, bleibt es beim Original.
+fn anzeigepfad(zustand: &Zustand, abdruck: Option<&str>, mime: &str) -> Option<String> {
+    let pfad = pfad_wenn_da(zustand, abdruck)?;
+    if !mime.eq_ignore_ascii_case("image/svg+xml") {
+        return Some(pfad);
+    }
+    let kopie = abdruck.and_then(|a| {
+        let ziel = zustand.ordner.join("ansicht").join(format!("{a}.svg"));
+        if !ziel.is_file() {
+            std::fs::create_dir_all(ziel.parent()?).ok()?;
+            std::fs::copy(&pfad, &ziel).ok()?;
+        }
+        Some(ziel.to_string_lossy().to_string())
+    });
+    Some(kopie.unwrap_or(pfad))
+}
+
 fn bild_anzeige(zustand: &Zustand, b: Datei, server: &crate::aufserver::Gewuenscht) -> BildAnzeige {
     let auf_server = server.eigen(&b.uuid);
     let auf_server_geerbt = server.geerbt(b.eltern.as_deref());
     let exif = serde_json::from_str::<Value>(&b.exif).unwrap_or(Value::Null);
-    let pfad = pfad_wenn_da(zustand, b.abdruck.as_deref());
+    let pfad = anzeigepfad(zustand, b.abdruck.as_deref(), &b.mime);
     let ohne_bild = ist_video_mime(&b.mime) || ist_ton_mime(&b.mime);
     let dauer = exif.get("dauer").cloned();
     BildAnzeige {
@@ -936,7 +959,8 @@ pub async fn galerie_bild_holen(
     if ist_video_mime(&b.mime) {
         standbilder_nachziehen(&zustand).await;
     }
-    pfad_wenn_da(&zustand, Some(&abdruck)).ok_or_else(|| "The picture did not arrive.".into())
+    anzeigepfad(&zustand, Some(&abdruck), &b.mime)
+        .ok_or_else(|| "The picture did not arrive.".into())
 }
 
 /// Ein Bild aufs Gerät legen; siehe `dateibefehle::original_aufs_geraet`.

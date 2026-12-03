@@ -217,4 +217,17 @@ export default {
       misc: 'Sonstiges',
     },
   },
+  // Boards unter den Notizen (notizen/NotizBoard.vue).
+  board: {
+    neu: 'Board',
+    neuTitel: 'Neues Board',
+    umbenennenTitel: 'Board umbenennen',
+    name: 'Name',
+    namePlatzhalter: 'z. B. Projektplan',
+    anlegen: 'Anlegen',
+    anlegenFehler: 'Das Board ließ sich nicht anlegen.',
+    einbindenTitel: 'Notiz einbinden',
+    keineNotizen: 'In dieser Mappe gibt es noch keine anderen Notizen.',
+    einbindenHinweis: 'Eingebunden werden Notizen derselben Mappe – so reisen sie mit, wenn du die Mappe in einem Hub teilst.',
+  },
 };

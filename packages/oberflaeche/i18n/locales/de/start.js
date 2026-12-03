@@ -2,8 +2,8 @@
 // Achtung vue-i18n: kein rohes @, | oder { in den Texten (außer Platzhaltern).
 export default {
   seitentitel: 'openany – privat, verschlüsselt, zuerst auf deinem Gerät',
-  kopf: 'Deine Notizen, Termine, Dateien und Nachrichten – an einem Ort.',
-  unterzeile: 'Privat, Ende-zu-Ende verschlüsselt und zuerst auf deinem Gerät. Kostenlos, ohne Werbung, ohne Passwort.',
+  kopf: 'Deine Notizen, Termine und Dateien. Nur bei dir.',
+  unterzeile: 'Alles gehört dir, nur du kannst es lesen – und es läuft auch ohne Server und ohne Passwort. Ohne Tracking, ohne Profile.',
   ladenFuer: 'Für {system} laden',
   alleDownloads: 'Alle Downloads',
   iosFolgt: 'openany für iPhone und iPad ist in Arbeit.',
@@ -14,23 +14,32 @@ export default {
     },
     geraet: {
       titel: 'Zuerst auf deinem Gerät',
-      text: 'openany funktioniert ohne Internet und ohne Konto. Der Abgleich über openany.de ist ein Angebot, keine Pflicht.',
+      text: 'openany funktioniert ohne Internet und ohne Konto. Deine Geräte gleichen sich im selben WLAN direkt ab, ganz ohne Server. Der Abgleich über openany.de ist ein Angebot, keine Pflicht.',
     },
     alles: {
       titel: 'Alles an einem Ort',
-      text: 'Notizen, Kalender, Kontakte, Dateien, Fotos, Videos und Nachrichten – in einer App statt in zehn.',
+      text: 'Verknüpfte Notizen, Kalender, Kontakte, Dateien, Fotos und Dokumente – dazu deine Nachrichten über openany, Matrix und dein eigenes E-Mail-Postfach, auf Wunsch mit PGP. In einer App statt in zehn.',
     },
     hubs: {
       titel: 'Gemeinsam in Hubs',
-      text: 'Teile Mappen, Kalender und Alben mit anderen, zeichnet zusammen auf einem Board und schreibt euch im Chat.',
+      text: 'Ein geschützter Raum für Familie, Verein, Team oder Kundenprojekt: Teilt Mappen, Kalender, Alben, Ordner und Akten, zeichnet zusammen auf dem Board und schreibt euch im Chat – über openany.de oder direkt vor Ort.',
     },
     sparsam: {
       titel: 'Kein Passwort, keine E-Mail-Adresse',
-      text: 'Dein Konto legst du direkt in der App an, und es hängt an deinen Geräten. Wir speichern weder E-Mail-Adressen noch IP-Adressen.',
+      text: 'Dein Konto legst du in der App an, und es hängt an deinen Geräten: Ein neues Gerät schaltest du mit 6 Ziffern auf einem vorhandenen frei. Wir speichern weder E-Mail- noch IP-Adressen. Mail- und Matrix-Zugänge richtest du auf dem Gerät ein; es spricht selbst mit deren Servern.',
+    },
+    beweglich: {
+      titel: 'Deine Daten bleiben beweglich',
+      text: 'Kalender als ICS, Kontakte als vCard, Notizen am Computer als Markdown-Ordner für Obsidian oder Zettlr. Dazu sichert eine verschlüsselte Datei alles auf einmal. Du kannst jederzeit gehen und nimmst alles mit.',
+    },
+    quellcode: {
+      titel: 'Quellcode einsehbar',
+      text: 'Der Code der App liegt offen bei GitHub, unter der Elastic License 2.0. Jede Version kommt mit Prüfsumme, damit du siehst, dass die Datei echt ist.',
+      link: 'Zum Quellcode',
     },
     frei: {
-      titel: 'Kostenlos und ohne Werbung',
-      text: 'Kein Abo, keine Anzeigen, kein Verkauf von Daten. Zum Start bekommt jedes Konto 100 MB Speicher auf openany.de.',
+      titel: 'Deine Daten sind nicht unser Geschäft',
+      text: 'Kein Tracking, keine Profile, kein Verkauf von Daten. Zum Start sind 100 MB Speicher auf openany.de für jedes Konto dabei.',
     },
   },
   downloadsTitel: 'openany für dein Gerät',
@@ -76,7 +85,7 @@ export default {
     kalender: 'Kalender',
     hubs: 'Hubs',
     nachrichten: 'Nachrichten',
-    mediathek: 'Medien',
+    mediathek: 'Speicher',
     dokumente: 'Dokumente',
     downloads: 'Downloads',
   },
@@ -125,6 +134,7 @@ export default {
             '„Heute“ gleich auf der Startübersicht',
             'Verschlüsselt wie alles andere',
             'Wiederholungen wie „alle 2 Wochen dienstags, 5 Mal“',
+            'Am Telefon: Monat zur Seite wischen, hochwischen zeigt die Termine des Tages',
           ],
           alt: [
             'Monatsansicht mit Beispielterminen',
@@ -159,7 +169,7 @@ export default {
         {
           titel: 'Ein Ort für eure Gruppe',
           absaetze: [
-            'Ein Hub gehört einem Verein, einer WG, einer Familie oder einem Projekt. Mitglieder lädst du über ihren openany-Namen ein. Name und Chat sind Ende-zu-Ende verschlüsselt.',
+            'Ein Hub gehört einem Verein, einer WG, einer Familie oder einem Projekt. Mitglieder lädst du über ihren openany-Namen ein, vor Ort auch ohne Konto: Beide Geräte zeigen 6 Ziffern, und ihr bestätigt sie. Name und Chat sind Ende-zu-Ende verschlüsselt.',
           ],
           punkte: [
             'Mappen, Kalender, Alben, Ordner und Akten teilen',
@@ -176,7 +186,7 @@ export default {
           ],
           punkte: [
             'Formen, Pfeile, Text und Stift',
-            'Bilder einfügen',
+            'Geteilte Bilder, Notizen und Dateien als Karte einbinden',
             'Gleichzeitige Änderungen werden zusammengeführt',
           ],
           alt: [
@@ -235,7 +245,7 @@ export default {
           titel: 'E-Mail, auf Wunsch mit PGP',
           absaetze: [
             'Dein vorhandenes Postfach wird zum dritten Weg im Verlauf. Das Gerät spricht selbst mit dem Mailserver.',
-            'Öffentliche OpenPGP-Schlüssel deiner Kontakte kommen von selbst aus ihren Mails – damit verschlüsselst du deine Antworten.',
+            'Öffentliche OpenPGP-Schlüssel hängen am Kontakt: Sie kommen von selbst aus Mails und reisen mit vCard und CardDAV mit. Schreibst du verschlüsselt an eine neue Adresse, legt openany den Kontakt gleich an.',
           ],
           alt: [
             'Einstellungen: E-Mail-Postfach verbinden',
@@ -245,9 +255,23 @@ export default {
       ],
     },
     mediathek: {
-      augenbraue: 'Medien',
-      titel: 'Deine Bilder, Videos und Aufnahmen',
+      augenbraue: 'Speicher',
+      titel: 'Dateien, Bilder und Aufnahmen an einem Ort',
       abschnitte: [
+        {
+          titel: 'Ein Speicher, drei Bereiche',
+          absaetze: [
+            'Dateien, Medien und Dokumente stehen in einer Übersicht untereinander. Eine Suche findet alles auf einmal, auch Wörter in PDFs.',
+          ],
+          punkte: [
+            'Neue Ordner, Alben und Akten legst du direkt in der Übersicht an, neben „Hinzufügen“',
+            'Liegen in einem Ordner nur Fotos, schlägt die App vor, ihn als Album zu den Medien zu verschieben – nur wenn du zustimmst',
+            'Was nur auf einem Gerät liegen soll, entscheidest du je Ordner',
+          ],
+          alt: [
+            'Speicher-Übersicht mit Dateien, Medien und Dokumenten, ein Name verwischt',
+          ],
+        },
         {
           titel: 'Fotos, Videos und Ton in Alben',
           absaetze: [
@@ -327,7 +351,29 @@ export default {
   versprechen: {
     augenbraue: 'Das Versprechen',
     titel: 'Nur du kannst es lesen.',
-    text: 'Alles wird auf deinem Gerät verschlüsselt, bevor es den Server erreicht. Gehostet in Deutschland, ohne Werbung und ohne Tracking.',
+    text: 'Alles wird auf deinem Gerät verschlüsselt, bevor es den Server erreicht. Gehostet in Deutschland, ohne Tracking und ohne Datenhandel.',
+  },
+  fragen: {
+    augenbraue: 'Häufige Fragen',
+    titel: 'Gut zu wissen',
+    liste: [
+      {
+        frage: 'Was passiert, wenn ich mein Gerät verliere?',
+        antwort: 'Hast du ein zweites Gerät, ziehst du das verlorene dort zurück, und der Schlüssel wechselt. Hast du nur eins, ist die Sicherungsdatei der einzige Weg zurück: Weil es kein Passwort gibt, können auch wir dein Konto nicht wiederherstellen. Die App bietet dir die Sicherung gleich beim Anlegen an.',
+      },
+      {
+        frage: 'Brauche ich openany.de?',
+        antwort: 'Nein. Ohne Konto bleibt alles auf deinem Gerät, und deine Geräte gleichen sich im selben WLAN direkt ab. Mit Konto kommen der Abgleich von unterwegs und Hubs mit Menschen an anderen Orten dazu.',
+      },
+      {
+        frage: 'Was sieht openany.de von mir?',
+        antwort: 'Verschlüsselte Inhalte, die nur deine Geräte lesen können, und wie viel Speicher sie belegen. Keine E-Mail-Adresse, keine IP-Adresse, keine Zugangsdaten zu deinem Postfach oder Matrix-Konto.',
+      },
+      {
+        frage: 'Ist openany Open Source?',
+        antwort: 'Der Quellcode ist einsehbar, aber unter der Elastic License 2.0. Die Lizenz erlaubt Lesen, Prüfen und Verändern, aber nicht, openany als eigenen Dienst anzubieten. Nach der strengen Definition ist das darum nicht Open Source.',
+      },
+    ],
   },
   downloadsAugenbraue: 'Downloads',
   ios: {

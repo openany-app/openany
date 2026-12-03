@@ -15,6 +15,7 @@
  */
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { sitzungOeffnen } from '../sitzung';
+import { istBoard, durchsuchbar } from '@oberflaeche/notizen/boardnotiz';
 import { i18n } from '@oberflaeche/i18n';
 
 const { t } = i18n.global;
@@ -49,7 +50,7 @@ export function geteilteMappeQuelle(projekt, freigabe, { beiKonflikt, stufe = nu
   }
   const bereit = async () => stand ?? laden();
 
-  const kurz = (n) => ({ id: n.zk_id, title: n.title, note_folder_id: mappeId(n.folder ?? stand.pfad), updated_at: n.updated_at ?? '', access: zugriff() });
+  const kurz = (n) => ({ id: n.zk_id, title: n.title, note_folder_id: mappeId(n.folder ?? stand.pfad), updated_at: n.updated_at ?? '', access: zugriff(), board: istBoard(n.content) });
   const voll = (n) => ({ ...kurz(n), content: n.content });
 
   async function speichern(id, titel, inhalt, mappe) {
@@ -72,10 +73,17 @@ export function geteilteMappeQuelle(projekt, freigabe, { beiKonflikt, stufe = nu
       const suche = (q ?? '').toLowerCase();
       const items = stand.notizen
         .filter((n) => (n.folder ?? stand.pfad) === pfad)
-        .filter((n) => !suche || n.title.toLowerCase().includes(suche) || n.content.toLowerCase().includes(suche))
+        .filter((n) => !suche || n.title.toLowerCase().includes(suche) || durchsuchbar(n.content).toLowerCase().includes(suche))
         .filter((n) => !tag || [...n.content.matchAll(TAG)].some((m) => m[1] === tag))
         .map(kurz);
       return antwort({ items, next_page: null });
+    },
+    // Vor dem Speichern eines Boards: den Stand vom Server, nicht den gemerkten.
+    getNoteFrisch: async (id) => {
+      await laden();
+      const n = stand.notizen.find((x) => x.zk_id === id);
+      if (!n) throw alsFehler(t('app.mappe.gibtEsNicht'));
+      return antwort(voll(n));
     },
     getNote: async (id) => {
       await bereit();
@@ -95,7 +103,7 @@ export function geteilteMappeQuelle(projekt, freigabe, { beiKonflikt, stufe = nu
     // die Mappe zum Bearbeiten geteilt ist. Ist das Gerät, das sie teilt,
     // nicht in der Nähe, schlägt das fehl -- dann speichert die Arbeitsfläche
     // wie bisher über den Server.
-    ...(stufe === 'edit' ? { sitzungOeffnen: (note) => sitzungOeffnen({ projekt, id: note.id, freigabe }) } : {}),
+    ...(stufe === 'edit' ? { sitzungOeffnen: (note, extra = {}) => sitzungOeffnen({ projekt, id: note.id, freigabe, ausgangstext: extra.ausgangstext ?? null }) } : {}),
 
     getNoteFolders: async () => {
       await bereit();

@@ -255,7 +255,18 @@ export default {
     keine: 'You have the latest version.',
     suchen: 'Check for updates',
     fehler: 'Could not check – maybe no connection.',
-    toast: 'Version {version} of openany is available – see Settings → Updates.',
+    toast: 'Version {version} of openany is available – see the top of Settings.',
+  },
+  neueVersion: {
+    titel: 'New version',
+    text: 'Version {version} of openany is available. You have {aktuell}.',
+    installieren: 'Update now',
+    herunterladen: 'Download',
+    herunterladenHinweis: 'The download opens in your browser. Then open the file and install it.',
+    installierenHinweis: 'openany downloads the new version, checks its signature and then restarts.',
+  },
+  hinweise: {
+    neue_version: 'Version {version} of openany is available. You can get it right away at the top of Settings.',
   },
   projekte: {
     ortServer: 'On openany.de',
@@ -385,8 +396,6 @@ export default {
     verschoben: 'Moved to the inbox. The mail is now in the timeline.',
   },
   nachrichten: {
-    wegeEinrichten: 'You connect a Matrix account and email mailboxes in the settings. Then you also write via these channels, all in one timeline.',
-    einstellungen: 'Settings',
     nurHier: 'Only the timeline on this device (Matrix, email): {fehler}',
   },
   freigabe: {
@@ -417,20 +426,9 @@ export default {
     aufnahmen: 'no recordings | 1 recording | {count} recordings',
     videos: 'no videos | 1 video | {count} videos',
     neu: {
-      knopf: 'New',
-      titel: 'Create new',
-      name: 'Name',
-      dateienWaehlen: 'Choose files',
-      gewaehlt: 'no files chosen | 1 file chosen | {count} files chosen',
-      abwaehlen: 'Clear selection',
-      wirdLeer: 'Without files, an empty folder is created under Files.',
-      wird: {
-        files: 'This becomes a folder under Files.',
-        gallery: 'This becomes an album under Media.',
-        documents: 'This becomes a dossier under Documents.',
-      },
-      anlegen: 'Create',
-      fehler: 'Could not be created: {grund}',
+      ordner: 'New folder',
+      album: 'New album',
+      akte: 'New dossier',
     },
     elemente: 'no items | 1 item | {count} items',
     wirdGeholt: 'Being fetched from another device …',
@@ -602,11 +600,11 @@ export default {
     leer: 'Nothing here.',
     // Überschriften der Freigaben-Liste, in dieser Reihenfolge.
     gruppe: {
-      mappe: 'Notes folders',
+      mappe: 'Folders (Notes & Boards)',
       kalender: 'Calendars',
-      album: 'Albums',
-      ordner: 'Folders',
-      akte: 'Records',
+      album: 'Albums (Media)',
+      ordner: 'Folders (Files)',
+      akte: 'Records (Documents)',
     },
   },
   mappe: {

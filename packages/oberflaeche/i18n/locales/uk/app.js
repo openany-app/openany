@@ -255,7 +255,18 @@ export default {
     keine: 'У тебе найновіша версія.',
     suchen: 'Перевірити оновлення',
     fehler: 'Не вдалося перевірити – можливо, немає мережі.',
-    toast: 'Доступна версія {version} openany – у Налаштування → Оновлення.',
+    toast: 'Доступна версія {version} openany – угорі в Налаштуваннях.',
+  },
+  neueVersion: {
+    titel: 'Нова версія',
+    text: 'Доступна версія {version} openany. У тебе {aktuell}.',
+    installieren: 'Оновити зараз',
+    herunterladen: 'Завантажити',
+    herunterladenHinweis: 'Завантаження відкриється в браузері. Потім відкрий файл і встанови його.',
+    installierenHinweis: 'openany завантажує нову версію, перевіряє її підпис і перезапускається.',
+  },
+  hinweise: {
+    neue_version: 'Доступна версія {version} openany. Отримати її можна одразу вгорі в Налаштуваннях.',
   },
   projekte: {
     ortServer: 'На openany.de',
@@ -296,7 +307,7 @@ export default {
     vonMitglied: 'від учасника',
     stufeEdit: 'читання й редагування',
     stufeLesen: 'лише читання',
-    keineFreigaben: 'Ще нічого не надано.',
+    keineFreigaben: 'Ще немає елементів.',
     zuruecknehmen: 'Відкликати',
     nurLesen: 'Лише читання',
     bearbeitenErlauben: 'Дозволити редагування',
@@ -385,8 +396,6 @@ export default {
     verschoben: 'Переміщено у вхідні. Лист тепер у стрічці.',
   },
   nachrichten: {
-    wegeEinrichten: 'Обліковий запис Matrix і поштові скриньки під’єднуєш у налаштуваннях. Тоді пишеш і цими шляхами, усе в одній стрічці.',
-    einstellungen: 'Налаштування',
     nurHier: 'Лише стрічка на цьому пристрої (Matrix, пошта): {fehler}',
   },
   freigabe: {
@@ -417,20 +426,9 @@ export default {
     aufnahmen: 'немає записів | 1 запис | {count} записів',
     videos: 'немає відео | 1 відео | {count} відео',
     neu: {
-      knopf: 'Новий',
-      titel: 'Створити',
-      name: 'Назва',
-      dateienWaehlen: 'Вибрати файли',
-      gewaehlt: 'файлів не вибрано | вибрано 1 файл | вибрано файлів: {count}',
-      abwaehlen: 'Скасувати вибір',
-      wirdLeer: 'Без файлів з’явиться порожня папка у Файлах.',
-      wird: {
-        files: 'Це буде папка у Файлах.',
-        gallery: 'Це буде альбом у Медіа.',
-        documents: 'Це буде справа в Документах.',
-      },
-      anlegen: 'Створити',
-      fehler: 'Не вдалося створити: {grund}',
+      ordner: 'Нова папка',
+      album: 'Новий альбом',
+      akte: 'Нова тека',
     },
     elemente: 'немає елементів | 1 елемент | {count} елементів',
     wirdGeholt: 'Отримується з іншого пристрою …',
@@ -602,11 +600,11 @@ export default {
     leer: 'Тут нічого немає.',
     // Überschriften der Freigaben-Liste, in dieser Reihenfolge.
     gruppe: {
-      mappe: 'Теки нотаток',
+      mappe: 'Теки (Нотатки & Дошки)',
       kalender: 'Календарі',
-      album: 'Альбоми',
-      ordner: 'Папки',
-      akte: 'Справи',
+      album: 'Альбоми (Медіа)',
+      ordner: 'Папки (Файли)',
+      akte: 'Справи (Документи)',
     },
   },
   mappe: {

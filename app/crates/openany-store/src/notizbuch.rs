@@ -311,7 +311,8 @@ impl Speicher {
             })
             .filter(|n| {
                 suche.as_ref().is_none_or(|s| {
-                    n.titel.to_lowercase().contains(s) || n.inhalt.to_lowercase().contains(s)
+                    n.titel.to_lowercase().contains(s)
+                        || n.durchsuchbar().to_lowercase().contains(s)
                 })
             })
             .filter(|n| {
@@ -597,6 +598,28 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(s.notizliste(&in_mappe, 1).unwrap().notizen.len(), 1);
+    }
+
+    #[test]
+    fn die_suche_findet_ein_board_ueber_seine_texte_nicht_ueber_die_zeichendaten() {
+        let s = speicher();
+        let board = "---\nopenany: board\n---\n\nBeete im Fruehjahr\n\n%% openany-board\n```json\n{\"elements\":[{\"type\":\"rectangle\"}]}\n```\n";
+        notiz(&s, "20260101000003", "Garten", board, None);
+        let finden = |q: &str| {
+            s.notizliste(
+                &Filter {
+                    suche: Some(q.into()),
+                    ..Default::default()
+                },
+                1,
+            )
+            .unwrap()
+            .notizen
+            .len()
+        };
+        assert_eq!(finden("fruehjahr"), 1);
+        assert_eq!(finden("rectangle"), 0);
+        assert_eq!(finden("elements"), 0);
     }
 
     #[test]

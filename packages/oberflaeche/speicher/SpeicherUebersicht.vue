@@ -7,13 +7,12 @@
  * obersten Ebene, zuletzt, was in keinem davon liegt.
  *
  * Ein Klick meldet `oeffnen` mit dem Ziel: `{ tab, ordner }` bzw.
- * `{ tab, album }`, `null` für die oberste Ebene. „+ Neu“ oben rechts --
- * wo im Hub „+ Teilen“ steht -- meldet `neu`.
+ * `{ tab, album }`, `null` für die oberste Ebene. Neue Ordner, Alben und
+ * Akten legt der Knopf in der Kopfzeile ihres Bereichs an (Slot).
  */
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Archive, FileText, Folder, Image as ImageIcon, Images, Loader2, Plus } from 'lucide-vue-next';
-import BaseButton from '../base/BaseButton.vue';
+import { Archive, FileText, Folder, Image as ImageIcon, Images, Loader2 } from 'lucide-vue-next';
 import Willkommen from '../base/Willkommen.vue';
 import BehaelterZeile from '../container/BehaelterZeile.vue';
 import { albumZeile } from '../galerie/albumZeile';
@@ -23,7 +22,7 @@ const props = defineProps({
   dateien: { type: Object, required: true },
   galerie: { type: Object, required: true },
 });
-const emit = defineEmits(['oeffnen', 'neu']);
+const emit = defineEmits(['oeffnen']);
 const { t } = useI18n();
 
 const inhalt = ref(null); // { files, gallery, documents }: je { behaelter, lose }
@@ -86,12 +85,6 @@ const BEREICHE = [
 
 <template>
   <div class="space-y-4 sm:space-y-6">
-    <div class="flex justify-end px-3 sm:px-1 md:px-6 lg:px-8 pt-2">
-      <BaseButton groesse="kopf" @click="emit('neu')">
-        <Plus class="w-4 h-4" /> {{ t('app.speicherAnsicht.neu.knopf') }}
-      </BaseButton>
-    </div>
-
     <section v-for="b in BEREICHE" :key="b.id" class="space-y-2">
       <div class="flex items-center gap-2 px-3 sm:px-1 md:px-6 lg:px-8 pt-2">
         <component :is="b.icon" class="w-4 h-4 text-marke shrink-0" />

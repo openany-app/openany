@@ -32,6 +32,7 @@
 
 mod abo;
 mod auskunft;
+mod board;
 mod entscheidung;
 mod gegenstelle;
 mod hinaus;

@@ -508,8 +508,17 @@ onBeforeUnmount(() => { if (raf) cancelAnimationFrame(raf); });
           class="fill-slate-400 dark:fill-slate-500 hover:fill-slate-600 dark:hover:fill-slate-300 transition-opacity cursor-pointer"
           :style="{ opacity: nodeActive(n) ? 1 : 0.12 }" />
 
+        <!-- Boards (boardnotiz.js): abgerundete Quadrate in der Farbe ihrer Mappe. -->
+        <rect v-for="n in shownNoteNodes.filter((x) => x.board)" :key="'bs' + n.id"
+          :x="n.x - noteRadius(n)" :y="n.y - noteRadius(n)" :width="noteRadius(n) * 2" :height="noteRadius(n) * 2" :rx="noteRadius(n) * 0.35"
+          @click="onNodeOpen(n)" @mouseenter="onEnter(n)" @mouseleave="onLeave"
+          class="transition-opacity cursor-pointer hover:opacity-80"
+          :class="n.linked ? '' : 'fill-white dark:fill-slate-900'"
+          :style="[n.linked ? `fill:${nodeColor(n)}` : `stroke:${nodeColor(n)}`, { opacity: nodeActive(n) ? 1 : 0.12 }]"
+          :stroke-width="n.linked ? 0 : 1.5" />
+
         <!-- Notiz-Knoten (Farbe nach oberster Mappe; gefüllt = verlinkt, hohl = Waise) -->
-        <circle v-for="n in shownNoteNodes" :key="'ns' + n.id" :cx="n.x" :cy="n.y" :r="noteRadius(n)"
+        <circle v-for="n in shownNoteNodes.filter((x) => !x.board)" :key="'ns' + n.id" :cx="n.x" :cy="n.y" :r="noteRadius(n)"
           @click="onNodeOpen(n)" @mouseenter="onEnter(n)" @mouseleave="onLeave"
           class="transition-opacity cursor-pointer hover:opacity-80"
           :class="n.linked ? '' : 'fill-white dark:fill-slate-900'"

@@ -23,7 +23,7 @@ export default {
         },
         startseite: {
           title: 'L’accueil',
-          p1: 'L’accueil affiche des tuiles compactes de tous les modules : les rendez-vous du jour, le carnet d’adresses avec recherche, les trois notes modifiées le plus récemment, les trois derniers fichiers avec l’espace occupé et tes hubs. Chaque tuile mène à son module.',
+          p1: 'L’accueil affiche des tuiles compactes de tous les modules : les rendez-vous du jour, le carnet d’adresses avec recherche, les trois notes modifiées le plus récemment, les trois derniers fichiers avec l’espace occupé et tes hubs. Toucher une entrée l’ouvre directement – le rendez-vous, la note, le fichier ou le hub ; « Tout afficher » mène au module. Dans le carnet d’adresses, la recherche affiche les contacts correspondants dès la saisie.',
         },
         navigation: {
           title: 'Menu et structure',
@@ -66,9 +66,14 @@ export default {
         },
         graph: {
           title: 'Vue graphe',
-          p1: 'La vue graphe dessine tes notes comme un réseau : chaque note est un point, chaque wikilien une connexion. Les points sont colorés selon le classeur de niveau supérieur, si bien que les ensembles liés se reconnaissent à la couleur ; les points creux représentent des notes sans aucun lien, et plus une note a de liens, plus son point est gros.',
+          p1: 'La vue graphe dessine tes notes comme un réseau : chaque note est un point, chaque wikilien une connexion. Les points sont colorés selon le classeur de niveau supérieur, si bien que les ensembles liés se reconnaissent à la couleur ; les points creux représentent des notes sans aucun lien, et plus une note a de liens, plus son point est gros. Les boards apparaissent comme des carrés arrondis, reliés aux notes posées dessus.',
           p2: 'Chaque classeur de premier niveau est un niveau. S’il y en a plusieurs, tu en choisis un ou plusieurs dans la légende sous le graphe – « Tous les niveaux » les prend tous, « Aucun » vide la sélection. Au lieu d’un niveau, un tag peut aussi servir d’entrée : la barre en dessous liste les tags avec leur nombre, et un tag choisi montre toutes les notes qui le portent, avec le tag en losange gris. Dès que des niveaux sont choisis, la barre ne liste plus que les tags qui y figurent. Tant que tu ne choisis rien, le graphe reste vide, afin que les grandes collections ne soient pas construites d’un coup ; « Afficher tous les tags » ajoute d’un coup tous les tags de la barre.',
           p3: 'Sur ordinateur, tu zoomes avec les boutons plus/moins en haut à droite ou la molette, et tu déplaces la vue en maintenant le bouton de la souris ; sur mobile, tu zoomes à deux doigts et déplaces avec un seul. Un autre bouton réinitialise la vue. Un clic sur un point (sans glisser) ouvre la note. Un clic sur un tag filtre la liste des notes en conséquence.',
+        },
+        boards: {
+          title: 'Boards',
+          p1: 'À côté de « + Note » se trouve « + Board » : une surface de dessin avec les mêmes outils que le board d’un hub. Un board se range dans un dossier comme une note, a sa propre icône dans la liste et peut y être renommé, déplacé et supprimé ; il s’enregistre tout seul, peu après chaque modification. Avec « Ajouter », tu poses des notes du même dossier sur le board sous forme de cartes ; toucher une carte ouvre la note par-dessus. « Exporter l’image » dans le menu range le dessin en PNG ou SVG dans l’album « Boards » sous Médias.',
+          p2: 'Les notes ajoutées sont liées au board : dans le graphe, il apparaît comme un carré arrondi relié à elles, et les notes le citent parmi leurs rétroliens. La recherche trouve aussi les textes du board. Si deux appareils ont modifié le même board, l’app fusionne les deux – chaque élément prend sa version la plus récente, et ce qui a été supprimé le reste. Quand tu partages le dossier dans un hub, le board suit ; avec « modifier », les membres dessinent aussi. Les boards ne figurent pas dans la version imprimable.',
         },
         export: {
           title: 'Export PDF',
@@ -99,8 +104,8 @@ export default {
       subs: {
         aufbau: {
           title: 'Médias, fichiers, documents',
-          p1: 'Le stockage se divise en trois onglets en haut de la page : la section Médias pour les photos et vidéos, Fichiers pour tout le reste et Documents pour les papiers rangés en classeurs. Quand tu changes d’onglet, l’autre espace reste tel que tu l’as laissé – dossiers ouverts et listes chargées ne sont pas perdus.',
-          p2: 'L’onglet qui s’ouvre en premier quand tu ouvres le stockage se règle dans les paramètres, sous « Démarrage du stockage » ; tant que tu n’as rien choisi, ce sont les Documents.',
+          p1: 'Le stockage a trois domaines : Fichiers pour tout et n’importe quoi, Médias pour les photos, vidéos et sons, et Documents pour les écrits rangés en classeurs. En ouvrant le stockage, tu vois les trois l’un sous l’autre avec leurs dossiers, albums et classeurs, et en dessous ce qui n’est dans aucun d’eux. Toucher un onglet en haut n’affiche que ce domaine ; le toucher à nouveau, ou toucher le symbole à gauche, te ramène à l’aperçu. Quand tu changes d’onglet, l’autre domaine reste tel que tu l’as laissé.',
+          p2: 'Dans l’aperçu, chaque domaine propose « Ajouter », les Médias en plus l’appareil photo et l’enregistrement audio, les Documents la numérisation avec reconnaissance de texte. Ce que tu y ajoutes arrive au premier niveau du domaine, et tu te retrouves ensuite dans ce domaine. À côté, « Nouveau dossier », « Nouvel album » ou « Nouveau classeur » crée tout de suite un nouveau contenant dans ce domaine.',
         },
         wechsel: {
           title: 'Dossiers mieux placés ailleurs',
@@ -109,7 +114,7 @@ export default {
         dokumente: {
           title: 'Archivage de documents',
           p1: 'Dans l’onglet « Documents », tu ranges fichiers PDF, Office et texte dans des classeurs. Le téléversement se fait par bouton ou en glissant simplement les fichiers dans le classeur ouvert. Sur téléphone et tablette, un bouton appareil photo se trouve à côté : il photographie un papier et le range aussitôt comme document dans le classeur.',
-          p2: 'Les classeurs s’imbriquent à volonté. Tu peux renommer et déplacer classeurs et documents ; des classeurs entiers peuvent aussi être partagés avec un hub sous « Partages ». À côté de chaque classeur, tu vois quand quelque chose y a changé pour la dernière fois, sous-classeurs compris.',
+          p2: 'Les classeurs s’imbriquent à volonté. Tu peux renommer et déplacer classeurs et documents ; des classeurs entiers peuvent aussi être partagés avec un hub sous « Éléments ». À côté de chaque classeur, tu vois quand quelque chose y a changé pour la dernière fois, sous-classeurs compris.',
         },
         texterkennung: {
           title: 'Documents interrogeables',
@@ -119,7 +124,7 @@ export default {
         },
         dateien: {
           title: 'Gérer les fichiers',
-          p1: 'Dans l’onglet « Fichiers », tu crées des dossiers et téléverses des fichiers de tout type – un par un ou plusieurs à la fois. Toucher un fichier l’ouvre avec une application adaptée de ton appareil. L’icône de téléchargement enregistre une copie dans le dossier Download ou, sur ordinateur, à l’endroit de ton choix ; pour les PDF, elle se trouve dans la visionneuse. Dossiers et fichiers se renomment et se déplacent ; les dossiers peuvent aussi être partagés avec un hub sous « Partages ». Ce que tu peux faire avec un dossier ou un classeur ouvert se trouve sous « … », à droite de la barre de chemin. Tu remontes par le chemin ou avec la touche Retour, qui monte d’un niveau.',
+          p1: 'Dans l’onglet « Fichiers », tu crées des dossiers et téléverses des fichiers de tout type – un par un ou plusieurs à la fois. Toucher un fichier l’ouvre avec une application adaptée de ton appareil. L’icône de téléchargement enregistre une copie dans le dossier Download ou, sur ordinateur, à l’endroit de ton choix ; pour les PDF, elle se trouve dans la visionneuse. Dossiers et fichiers se renomment et se déplacent ; les dossiers peuvent aussi être partagés avec un hub sous « Éléments ». Ce que tu peux faire avec un dossier ou un classeur ouvert se trouve sous « … », à droite de la barre de chemin. Tu remontes par le chemin ou avec la touche Retour, qui monte d’un niveau.',
           p2: 'Tu vois combien tu occupes sur la tuile de l’accueil. Ce qui reste sur cet appareil se règle dans les paramètres sous « Stockage sur cet appareil ».',
         },
         suche: {
@@ -137,7 +142,7 @@ export default {
           title: 'Médias et albums',
           p1: 'L’onglet « Médias » contient tes photos et vidéos – dans des albums avec vignettes ou, sans album, en dessous sous « Médias ». Les albums s’imbriquent – par exemple un album par voyage avec un sous-album par jour – et se déplacent à tout moment. La visionneuse fait défiler toutes les images d’un album. Tu déplaces une photo depuis la grande vue ; un appui long dans la grille en sélectionne plusieurs, à déplacer ou supprimer ensemble. Ce que tu peux faire avec l’album ouvert se trouve sous « … », à droite de la barre de chemin.',
           p2: 'La prise de vue la plus récente est en haut, regroupée par mois avec un titre pour chaque mois. C’est la date de prise de vue des données de la photo qui compte ; si elle manque – captures d’écran ou images retouchées, par exemple –, c’est le jour du téléversement.',
-          p3: 'Dans la grande vue, tu télécharges une photo ou une vidéo en fichier original : dans le dossier Download sur mobile, à l’endroit de ton choix sur ordinateur. Les albums peuvent être partagés avec un hub sous « Partages ». Les originaux restent chez toi.',
+          p3: 'Dans la grande vue, tu télécharges une photo ou une vidéo en fichier original : dans le dossier Download sur mobile, à l’endroit de ton choix sur ordinateur. Les albums peuvent être partagés avec un hub sous « Éléments ». Les originaux restent chez toi.',
         },
         fotosVomGeraet: {
           title: "Photos de l’appareil",
@@ -211,7 +216,7 @@ export default {
         grundlagen: {
           title: 'Hubs et membres',
           p1: 'Un hub est un espace partagé avec d’autres : vous y partagez des notes, des calendriers, des fichiers et des images, dessinez sur le board et écrivez dans le chat. Tu invites des membres par leur nom openany, ou sur place même sans compte – les deux appareils affichent alors 6 chiffres, et vous les confirmez. Le propriétaire du hub gère les membres et peut aussi transmettre le hub à un autre membre.',
-          p2: 'Chaque hub a quatre onglets : Partages, Board, Membres et Chat. Il s’ouvre sur Partages. Les chiffres sur les onglets indiquent les messages de chat non lus ou le nombre d’éléments qu’ils contiennent.',
+          p2: 'Chaque hub a quatre onglets : Éléments, Board, Membres et Chat. Il s’ouvre sur Éléments. Les chiffres sur les onglets indiquent les messages de chat non lus ou le nombre d’éléments qu’ils contiennent.',
         },
         chat: {
           title: 'Chat du hub',
@@ -222,23 +227,23 @@ export default {
         },
         board: {
           title: 'Board',
-          p1: 'Chaque hub a exactement un board – une surface de dessin commune, créée avec le hub. Un appui sur « Board » l’ouvre ; « Retour » ramène à l’onglet d’où tu venais. Tous les membres y dessinent, écrivent et organisent ; l’enregistrement se fait tout seul, peu après chaque modification. Avec « Intégrer », tu poses sur le board des images, notes et fichiers partagés du hub sous forme de carte. Les outils se trouvent dans la barre sous « Board », avec « Intégrer » tout à droite. Le cadenas en haut à droite garde un outil actif jusqu’à ce que tu le libères.',
+          p1: 'Chaque hub a exactement un board – une surface de dessin commune, créée avec le hub. Un appui sur « Board » l’ouvre ; « Retour » ramène à l’onglet d’où tu venais. Tous les membres y dessinent, écrivent et organisent ; l’enregistrement se fait tout seul, peu après chaque modification. Avec « Intégrer », tu poses sur le board des images, notes et fichiers partagés du hub sous forme de carte. Les outils se trouvent dans la barre sous « Board », avec « Intégrer » tout à droite. Le cadenas en haut à droite garde un outil actif jusqu’à ce que tu le libères. « Exporter l’image » dans le menu range le dessin en PNG ou SVG dans l’album « Boards » sous Médias.',
           p2: 'Si plusieurs personnes dessinent en même temps, l’app fusionne leurs modifications : chaque élément prend sa version la plus récente, et ce qui est supprimé le reste. Avec des membres à proximité, vous dessinez ensemble en direct et voyez les pointeurs des autres ; sinon, les modifications arrivent à la prochaine synchronisation. Le board est chiffré de bout en bout.',
         },
         geteilteKalender: {
           title: 'Partager des agendas',
-          p1: 'Sous « Partages », « Partager » (à proximité : « Partager quelque chose ») te permet aussi de partager l’un de tes agendas avec le hub. Il apparaît alors dans la liste sous « Agendas » ; un appui l’ouvre dans l’agenda – chez les membres sous « Des hubs ». Avec « voir », ils le lisent seulement ; avec « modifier », ils ajoutent, changent et suppriment des rendez-vous. Toi seul modifies l’agenda lui-même. Si deux personnes modifient le même rendez-vous en même temps, la seconde version reste à côté en copie, avec « Conflit », la date et l’heure dans le titre. Tout est chiffré avec une clé propre. Le X à côté de l’agenda arrête le partage ; ton agenda reste. Sans openany.de, les membres le reçoivent dès qu’ils se synchronisent à proximité – en lecture seule ; les agendas abonnés ne se partagent que de cette façon.',
+          p1: 'Sous « Éléments », « Partager » (à proximité : « Partager quelque chose ») te permet aussi de partager l’un de tes agendas avec le hub. Il apparaît alors dans la liste sous « Agendas » ; un appui l’ouvre dans l’agenda – chez les membres sous « Des hubs ». Avec « voir », ils le lisent seulement ; avec « modifier », ils ajoutent, changent et suppriment des rendez-vous. Toi seul modifies l’agenda lui-même. Si deux personnes modifient le même rendez-vous en même temps, la seconde version reste à côté en copie, avec « Conflit », la date et l’heure dans le titre. Tout est chiffré avec une clé propre. Le X à côté de l’agenda arrête le partage ; ton agenda reste. Sans openany.de, les membres le reçoivent dès qu’ils se synchronisent à proximité – en lecture seule ; les agendas abonnés ne se partagent que de cette façon.',
         },
         freigaben: {
           title: 'Partager des contenus',
-          p1: 'Dans l’onglet « Partages », « Partager » partage avec le hub un dossier de notes, un album ou un dossier (ou classeur) : choisis d’abord le type, puis l’élément. Tout reste chiffré de bout en bout – avec une clé propre à chaque partage, qui change quand tu arrêtes de partager ou que quelqu’un quitte le hub. Les contenus restent chez toi ; quand le partage prend fin, tu gardes tout.',
+          p1: 'Dans l’onglet « Éléments », « Partager » partage avec le hub un dossier de notes, un album ou un dossier (ou classeur) : choisis d’abord le type, puis l’élément. Tout reste chiffré de bout en bout – avec une clé propre à chaque partage, qui change quand tu arrêtes de partager ou que quelqu’un quitte le hub. Les contenus restent chez toi ; quand le partage prend fin, tu gardes tout.',
           p2: 'Les albums et dossiers sont partagés en consultation seulement : les membres les ouvrent dans le hub, voient sous-albums et sous-dossiers, ouvrent images et PDF et, avec « Reprendre », en mettent une copie dans leur propre stockage sous « Des hubs ». Toi seul peux les modifier.',
-          p3: 'Les dossiers de notes se partagent avec le niveau « consulter » ou « modifier ». Les membres les ouvrent dans l’éditeur de notes habituel et voient aussi les images qu’ils contiennent ; avec « modifier », ils changent les notes et en créent. Pour l’instant, seul le propriétaire du dossier peut insérer des images.',
+          p3: 'Les dossiers de notes se partagent avec le niveau « consulter » ou « modifier ». Les membres les ouvrent dans l’éditeur de notes habituel et voient aussi les images qu’ils contiennent ; avec « modifier », ils changent les notes et en créent. Pour l’instant, seul le propriétaire du dossier peut insérer des images. Les boards du dossier suivent ; avec « modifier », les membres dessinent aussi dessus.',
         },
         lokal: {
           title: 'Sur openany.de ou uniquement sur place',
           p1: '« + Hub » crée un hub sur cet appareil. Si l’appareil est connecté à openany.de, il y va aussitôt aussi – il porte alors un petit nuage dans la liste. Qui a fondé un hub l’active et le désactive sous Réglages → Synchronisation → « Hubs sur openany.de ». Désactivé, il ne se synchronise plus que sur place ; sur openany.de, le hub, le chat, la planification et les partages sont supprimés. Avec le nuage, tu invites les membres par leur nom openany (propriétaires seulement, et seulement des personnes qui ont déjà synchronisé l’app avec openany.de). Sans nuage, tu invites sous « Inviter un membre à proximité » : Openany doit être ouvert sur l’autre appareil, sur le même Wi-Fi ou point d’accès, et les deux appareils affichent les mêmes six chiffres, que vous comparez et confirmez. Le hub est géré par les appareils du propriétaire ; s’il n’y en a qu’un, l’app prévient – associe d’abord un deuxième appareil à toi. Quand tu supprimes un hub, cela est d’abord signé dans sa liste des membres ; c’est seulement ainsi que les appareils des autres savent qu’il n’existe plus. Si openany.de signale un hub comme supprimé sans cette trace, il reste sur ton appareil et continue de se synchroniser à proximité.',
-          p2: 'Les membres partagent leurs propres classeurs de notes, dossiers et albums dans le hub sous « Partager quelque chose », d’abord en lecture seule. Les classeurs de notes peuvent aussi être partagés en modification : une seule personne modifie alors une note à la fois, et l’enregistrement se fait sur l’appareil de la personne à qui appartient le classeur – s’il n’est pas à proximité, la note reste en lecture seule. Le chat atteint aussitôt toutes les personnes à proximité, les autres à la prochaine synchronisation. Le board voyage de la même manière.',
+          p2: 'Les membres partagent leurs propres classeurs de notes, dossiers et albums dans le hub sous « Partager quelque chose », d’abord en lecture seule. Les classeurs de notes peuvent aussi être partagés en modification : une seule personne modifie alors une note à la fois, et l’enregistrement se fait sur l’appareil de la personne à qui appartient le classeur – s’il n’est pas à proximité, la note reste en lecture seule. Le chat atteint aussitôt toutes les personnes à proximité, les autres à la prochaine synchronisation. Le board voyage de la même manière. Il en va de même pour les boards d’un tel dossier ; là, tous ceux qui sont à proximité dessinent en même temps.',
           p3: 'Tu synchronises le reste avec « Synchroniser » dès qu’un membre est à proximité. Le propriétaire peut retirer des membres ; qui veut partir le fait avec « Quitter », ce qui ne marche que si un autre membre est à proximité pour en être informé. Ce que les partants avaient partagé disparaît chez les autres ; ce qu’ils avaient déjà reste sur leurs appareils.',
         },
       },
@@ -248,7 +253,7 @@ export default {
       subs: {
         direkt: {
           title: 'Messages directs',
-          p1: 'Tu ouvres tes messages depuis le menu. Avec « Message » en haut à droite, tu écris directement à n\'importe quel autre utilisateur – son nom Openany suffit. Les liens dans les messages sont cliquables.',
+          p1: 'Tu ouvres tes messages depuis le menu. Avec « Message » en haut à droite, tu écris directement à n\'importe quel autre utilisateur – son nom Openany suffit. Les liens dans les messages sont cliquables. En haut se trouvent aussi « Carnet d’adresses » et « Paramètres » ; ce dernier mène directement aux paramètres des messages, où tu connectes Matrix et l’e-mail.',
           p2: 'Sous chaque message reçu, « Répondre » ouvre l\'éditeur avec l\'expéditeur déjà renseigné, par le même canal que le message. Les longs messages sont repliés ; « Lire la suite » les affiche en entier. Le compteur de non-lus sur le bouton de menu indique si quelque chose de nouveau t\'attend.',
           p3: 'Les messages directs sont chiffrés de bout en bout : openany.de ne stocke que des données illisibles, seuls tes appareils peuvent les lire. Tous tes appareils partagent une clé. Un nouvel appareil affiche 6 chiffres ; tu les saisis sur un appareil déjà configuré, et il est connecté et reçoit la clé. La clé se trouve aussi dans ton fichier de sauvegarde. Si tu perds un appareil, retire-le dans les réglages sous « Mes appareils » ; la clé change alors. Tu peux écrire à toute personne qui a ouvert l\'application au moins une fois.',
         },
@@ -374,6 +379,10 @@ export default {
         tresor: {
           title: 'Identifiants et clés dans le coffre',
           p1: 'Ce qui permet à cet appareil de s’identifier auprès d’Openany et d’autres appareils est conservé verrouillé sur l’appareil ; la clé reste dans le trousseau du système – le Keystore sous Android, et sur l’ordinateur le trousseau de macOS, le gestionnaire d’identification de Windows ou le Secret Service sous Linux. Les mots de passe de tes boîtes mail et tes clés OpenPGP secrètes s’y trouvent aussi. « Se déconnecter » ne retire les identifiants qu’ici – un appareil est révoqué définitivement sous « Mes appareils ».',
+        },
+        aktualisierung: {
+          title: 'Nouvelle version',
+          p1: 'Quand une nouvelle version d’Openany est disponible, la tuile « Nouvelle version » apparaît tout en haut des paramètres : sur ordinateur, « Mettre à jour » met l’app à jour tout de suite et la redémarre ; sur téléphone, « Télécharger » ouvre la nouvelle version dans le navigateur. En plus, un court message d’openany arrive dans les messages, une fois par version – même sans compte, car il naît dans l’app elle-même et reste sur l’appareil.',
         },
       },
     },

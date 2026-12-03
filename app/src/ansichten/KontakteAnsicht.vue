@@ -16,7 +16,10 @@ import AdressbuchArbeitsflaeche from '@oberflaeche/adressbuch/AdressbuchArbeitsf
 import { lokaleAdressbuchQuelle } from '../quellen/adressbuch';
 import { nachrichtenQuelle } from '../quellen/nachrichten';
 
-const emit = defineEmits(['oeffnen']);
+// start: von der Startseite -- `{ neu }` oder `{ suche, kontakt }`.
+const props = defineProps({ start: { type: Object, default: null } });
+const emit = defineEmits(['oeffnen', 'start-verbraucht']);
+const start = props.start;
 
 const quelle = lokaleAdressbuchQuelle();
 
@@ -48,6 +51,10 @@ onMounted(async () => {
     nachrichten
     :matrix-verbunden="matrixVerbunden"
     :wartet="wartet"
+    :start-neu="Boolean(start?.neu)"
+    :start-suche="start && !start.neu ? (start.suche ?? '') : null"
+    :start-kontakt="start?.kontakt ?? null"
+    @start-verbraucht="emit('start-verbraucht')"
     @nachrichten="emit('oeffnen', 'messages')"
     @schreiben="emit('oeffnen', 'messages', $event)"
   />

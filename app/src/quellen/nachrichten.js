@@ -126,6 +126,45 @@ export const mailQuelle = {
     // Die öffentlichen der Gegenüber liegen am Kontakt (adressbuch.js).
 };
 
+/*
+ * HINWEISE DER APP SELBST (neue_version.rs): etwa „eine neue Version ist
+ * da“. Sie liegen nur auf diesem Gerät, kommen ohne Konto und stehen als
+ * Nachricht von openany ganz normal im Verlauf -- Weg `app`, ohne Antworten.
+ * Den Satz setzt diese Seite in ihrer Sprache ein.
+ */
+function hinweisAlsNachricht(h) {
+    return {
+        id: h.id,
+        transport: 'app',
+        body: i18n.global.t(`app.hinweise.${h.art}`, { version: h.version }),
+        created_at: h.created_at,
+        read_at: h.read_at,
+        von_mir: false,
+        peer: 'openany',
+        anhang: null,
+    };
+}
+
+/** Passen die Hinweise zum Filter? Ein Weg-, Anhang- oder Kontaktfilter blendet sie aus. */
+function hinweisePassen(filter) {
+    return !filter?.wege?.length && !filter?.anhang && !filter?.mit?.length;
+}
+
+async function mitHinweisen(antwort, seite, filter) {
+    if ((seite ?? 1) !== 1 || !hinweisePassen(filter)) return antwort;
+    let alle;
+    try {
+        alle = (await invoke('app_hinweise')).map(hinweisAlsNachricht);
+    } catch {
+        return antwort;
+    }
+    const q = (filter?.q ?? '').trim().toLowerCase();
+    const hinweise = alle.filter((n) => (!filter?.ungelesen || !n.read_at) && (!q || n.body.toLowerCase().includes(q)));
+    if (!hinweise.length) return antwort;
+    const items = [...antwort.items, ...hinweise].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    return { ...antwort, items };
+}
+
 export const nachrichtenQuelle = {
     ...sicherheitQuelle,
     lage: () => invoke('nachrichten_lage'),
@@ -134,7 +173,7 @@ export const nachrichtenQuelle = {
     // Welches Matrix-Konto neue Nachrichten schickt (das erste der Liste).
     standard: (mxid) => invoke('nachrichten_standard', { mxid }),
     // Filter und Suche: `{ wege, ungelesen, anhang, q, mit }`.
-    liste: async (seite, filter) => nurMatrix(await invoke('nachrichten_liste', { seite, filter })),
+    liste: async (seite, filter) => mitHinweisen(nurMatrix(await invoke('nachrichten_liste', { seite, filter })), seite, filter),
     // „Nach Kontakt": je Gegenüber eine Zeile, über alle drei Wege.
     unterhaltungen: async (filter) => nurMatrix(await invoke('nachrichten_unterhaltungen', { filter })),
     senden: (ziel, text, weg, datei, extra) => {
@@ -145,8 +184,8 @@ export const nachrichtenQuelle = {
             ? mitAnhang(ziel, text, datei, von, weg)
             : invoke('nachricht_senden', { ziel, text, weg, von });
     },
-    gelesen: (id, weg) => invoke('nachricht_gelesen', { id, weg }),
-    loeschen: (id, weg, auchServer = false) => invoke('nachricht_loeschen', { id, weg, auchServer }),
+    gelesen: (id, weg) => (weg === 'app' ? invoke('app_hinweis_gelesen', { id }) : invoke('nachricht_gelesen', { id, weg })),
+    loeschen: (id, weg, auchServer = false) => (weg === 'app' ? invoke('app_hinweis_loeschen', { id }) : invoke('nachricht_loeschen', { id, weg, auchServer })),
     // E-Mail 20 MB, openany 10 MB (ANHAENGE_HOECHSTENS, ANHANG_OPENANY_HOECHSTENS); Matrix fragt den Homeserver.
     anhangGrenze: (weg) => (weg === 'email' ? Promise.resolve(20 * 1024 * 1024) : weg === 'openany' ? Promise.resolve(10 * 1024 * 1024) : invoke('nachrichten_anhang_grenze')),
     // Beim Öffnen des Verlaufs gleich nach neuen Mails sehen.

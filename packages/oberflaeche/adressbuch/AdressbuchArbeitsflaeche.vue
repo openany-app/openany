@@ -45,6 +45,9 @@ const props = defineProps({
   // Beim Öffnen gleich das Formular (`?neu`) bzw. die Suche (`?suche=`).
   startNeu: { type: Boolean, default: false },
   startSuche: { type: String, default: null },
+  // Mit der Suche ein Kontakt, der gleich aufgeklappt dasteht (ein Treffer
+  // unter der Suche der Startseite).
+  startKontakt: { type: [String, Number], default: null },
   // Liegen verschlüsselte Kontakte bereit, die dieses Gerät noch nicht lesen
   // kann (wartet auf Freigabe, docs/plan-adressbuch-e2e.md)? Dann sagt die
   // Seite das, statt eine leere Liste zu zeigen.
@@ -398,6 +401,14 @@ onMounted(async () => {
   } else if (props.startSuche !== null) {
     suche.value = props.startSuche;
     emit('start-verbraucht');
+    const gemeint = props.startKontakt != null && kontakte.value.find((k) => String(k.id) === String(props.startKontakt));
+    if (gemeint) {
+      if (!passt(gemeint.display_name, suche.value)) suche.value = '';
+      if (!istOffen(gemeint.id)) umklappen(gemeint.id);
+      await nextTick();
+      document.getElementById(`kontakt-${gemeint.id}`)?.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
     // Das Feld steht erst nach dem Laden im DOM (v-else auf `laedt`).
     await nextTick();
     suchfeld.value?.focus();
@@ -470,7 +481,7 @@ onMounted(async () => {
       </div>
 
       <ul v-else class="karte divide-y divide-linie">
-      <li v-for="kontakt in gefiltert" :key="kontakt.id">
+      <li v-for="kontakt in gefiltert" :key="kontakt.id" :id="`kontakt-${kontakt.id}`">
         <div class="flex items-center justify-between gap-3 p-3 sm:p-4">
           <!-- Der Name IST der Schalter. Ein eigener Pfeil daneben wäre ein
                zweites, kleineres Ziel für dieselbe Handlung – auf dem Telefon

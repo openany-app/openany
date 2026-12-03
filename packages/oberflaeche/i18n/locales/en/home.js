@@ -19,6 +19,7 @@ export default {
     unknownSender: 'Unknown',
     contactsTitle: 'Address book',
     noContacts: 'No contacts yet.',
+    moreContacts: 'Show {count} more',
     contactsTotal: '1 contact | {count} contacts',
     newContact: 'Contact',
   },

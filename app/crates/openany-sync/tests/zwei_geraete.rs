@@ -242,3 +242,55 @@ async fn papierkorb_bleibt_papierkorb_in_beide_richtungen() {
 
     assert!(nichts(&abgleichen(&telefon, &tablet).await));
 }
+
+/// Ein Board (openany: boardnotiz.js) im Text einer Notiz.
+fn board(elemente: &str) -> String {
+    format!("---\nopenany: board\n---\n\n%% openany-board\n```json\n{{\"elements\":[{elemente}]}}\n```\n")
+}
+
+#[tokio::test]
+async fn ein_board_wird_je_element_zusammengefuehrt_statt_kopiert() {
+    let telefon = Geraet::neu("Telefon");
+    let tablet = Geraet::neu("Tablet");
+
+    let gemeinsam = r#"{"id":"a","version":1,"type":"rectangle"}"#;
+    notiz(&telefon, "zk-1", &board(gemeinsam));
+    abgleichen(&tablet, &telefon).await;
+
+    // Beide zeichnen, ohne sich zu sehen: das Telefon verschiebt den Kasten
+    // und malt einen Kreis, das Tablet schreibt einen Text dazu.
+    notiz(
+        &telefon,
+        "zk-1",
+        &board(
+            r#"{"id":"a","version":2,"type":"rectangle"},{"id":"kreis","version":1,"type":"ellipse"}"#,
+        ),
+    );
+    notiz(
+        &tablet,
+        "zk-1",
+        &board(&format!(
+            r#"{gemeinsam},{{"id":"t","version":1,"type":"text","text":"Vom Tablet"}}"#
+        )),
+    );
+
+    let bericht = abgleichen(&tablet, &telefon).await;
+    assert_eq!(bericht.konflikte, 0, "keine Kopie");
+    assert_eq!(tablet.speicher.notizen().unwrap().len(), 1);
+    let hier = inhalt(&tablet, "zk-1");
+    for teil in [r#""id":"kreis""#, r#""id":"t""#, "Vom Tablet"] {
+        assert!(hier.contains(teil), "{teil} fehlt in {hier}");
+    }
+    assert!(
+        hier.contains(r#""version":2"#),
+        "der verschobene Kasten gewinnt"
+    );
+
+    // Das Zusammengefuehrte wandert zum Telefon, und danach ist Ruhe.
+    abgleichen(&tablet, &telefon).await;
+    abgleichen(&telefon, &tablet).await;
+    assert_eq!(inhalt(&telefon, "zk-1"), inhalt(&tablet, "zk-1"));
+    assert_eq!(telefon.speicher.notizen().unwrap().len(), 1);
+    assert!(nichts(&abgleichen(&telefon, &tablet).await));
+    assert!(nichts(&abgleichen(&tablet, &telefon).await));
+}

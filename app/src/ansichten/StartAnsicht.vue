@@ -8,6 +8,7 @@
 import { computed } from 'vue';
 import HomeDashboard from '@oberflaeche/start/HomeDashboard.vue';
 import { lokaleStartQuelle } from '../quellen/start';
+import { zielUebersetzen } from './startZiel';
 
 const props = defineProps({ kacheln: { type: Array, default: () => [] } });
 const emit = defineEmits(['oeffnen']);
@@ -20,21 +21,10 @@ const quelle = lokaleStartQuelle();
 const OHNE_WIDGET = ['messages'];
 const moduleIds = computed(() => props.kacheln.map((k) => k.id).filter((id) => !OHNE_WIDGET.includes(id)));
 
-/*
- * Ein Ziel der Webapp (`/notes?note=…`, `{ path: '/contacts', query }`) in
- * einen Ort dieses Programms übersetzen. Mehr als der Ort geht verloren —
- * eine bestimmte Notiz öffnet die Arbeitsfläche hier noch nicht von außen.
- */
-const ORTE = { '/calendar': 'calendar', '/notes': 'notes', '/contacts': 'contacts', '/files': 'files', '/messages': 'messages', '/projects': 'projects' };
-const REITER = { dokumente: 'documents', dateien: 'files', mediathek: 'gallery' };
+// Was ein Klick auf eine Kachel meint, übersetzt startZiel.js.
 function oeffnen(ziel) {
-    const adresse = typeof ziel === 'string' ? ziel : ziel?.path ?? '';
-    const pfad = adresse.split(/[?#]/)[0];
-    const reiter = REITER[adresse.split('#')[1]];
-    // Ein bestimmter Hub (`/projects/<id>`): die Hubs, mit ihm geöffnet.
-    const hub = pfad.match(/^\/projects\/([^/]+)$/);
-    if (hub) emit('oeffnen', 'projects', { projekt: decodeURIComponent(hub[1]) });
-    else if (ORTE[pfad]) emit('oeffnen', ORTE[pfad], reiter ? { tab: reiter } : null);
+    const wohin = zielUebersetzen(ziel);
+    if (wohin) emit('oeffnen', ...wohin);
 }
 </script>
 

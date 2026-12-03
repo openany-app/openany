@@ -18,7 +18,7 @@
  */
 import { ref, computed, onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Mail, Plus, Send, Trash2, X, MessageSquare, Search, Paperclip, MailOpen, Users, ListOrdered, Loader2, Contact as ContactIcon, UserPlus, Download, Lock, ShieldCheck, ShieldAlert, ShieldQuestion, Ban, Radar, UserCheck, Check } from 'lucide-vue-next';
+import { Mail, Plus, Send, Trash2, X, MessageSquare, Search, Paperclip, MailOpen, Users, ListOrdered, Loader2, Contact as ContactIcon, UserPlus, Download, Lock, ShieldCheck, ShieldAlert, ShieldQuestion, Ban, Radar, UserCheck, Check, Settings } from 'lucide-vue-next';
 import SicherheitsnummerDialog from '../sicherheit/SicherheitsnummerDialog.vue';
 import ModulePage from '@oberflaeche/base/ModulePage.vue';
 import Willkommen from '@oberflaeche/base/Willkommen.vue';
@@ -84,9 +84,12 @@ const props = defineProps({
    * das Gerät gekoppelt ist (local-first: nur zeigen, was hier geht).
    */
   openanyVerfuegbar: { type: Boolean, default: true },
+  // Ein Knopf „Einstellungen“ im Kopf, neben dem Adressbuch. Wohin er
+  // führt (zu den Nachrichten-Einstellungen), weiß die Anwendung.
+  einstellungen: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['adressbuch', 'neuer-kontakt', 'geaendert']);
+const emit = defineEmits(['adressbuch', 'neuer-kontakt', 'einstellungen', 'geaendert']);
 
 // Der Nachrichtentext in Stücken für `v-for` (nie `v-html`; die Maskierung
 // bleibt Vues Aufgabe).
@@ -611,6 +614,13 @@ const klappen = (n) => {
           <span class="hidden sm:inline">{{ t('shell.modules.contacts.label') }}</span>
         </BaseButton>
 
+        <BaseButton v-if="einstellungen" variant="secondary" groesse="kopf" class="shrink-0"
+                    :title="t('shell.header.settings')"
+                    @click="emit('einstellungen')">
+          <Settings class="w-4 h-4" />
+          <span class="hidden sm:inline">{{ t('shell.header.settings') }}</span>
+        </BaseButton>
+
         <!-- EIGENES SYMBOL statt eines zweiten Plus: Auf dem Telefon fallen
              die Beschriftungen weg, und dann stünden hier zwei Pluszeichen
              nebeneinander — eines beschriftet, eines nackt. -->
@@ -866,7 +876,7 @@ const klappen = (n) => {
                     class="text-xs font-bold text-marke hover:underline cursor-pointer">
               {{ t('settings.messages.markAsRead') }}
             </button>
-            <button v-if="n.peer && kannSchreiben" type="button" @click="antworten(n)"
+            <button v-if="n.peer && kannSchreiben && n.transport !== 'app'" type="button" @click="antworten(n)"
                     class="text-xs font-bold text-marke hover:underline cursor-pointer">
               {{ t('settings.messages.reply') }}
             </button>

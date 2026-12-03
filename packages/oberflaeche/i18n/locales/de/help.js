@@ -27,7 +27,7 @@ export default {
         },
         startseite: {
           title: 'Die Startseite',
-          p1: 'Die Startseite zeigt kompakte Kacheln aller Module: die Termine von heute, das Adressbuch mit Suche, die drei zuletzt bearbeiteten Notizen, die drei letzten Dateien samt belegtem Speicher und deine Hubs. Jede Kachel führt in ihr Modul.',
+          p1: 'Die Startseite zeigt kompakte Kacheln aller Module: die Termine von heute, das Adressbuch mit Suche, die drei zuletzt bearbeiteten Notizen, die drei letzten Dateien samt belegtem Speicher und deine Hubs. Ein Tipp auf einen Eintrag öffnet ihn direkt – den Termin, die Notiz, die Datei oder den Hub; „Alle anzeigen“ führt ins Modul. Im Adressbuch zeigt die Suche schon beim Tippen die passenden Kontakte.',
         },
         navigation: {
           title: 'Menü und Aufbau',
@@ -70,9 +70,14 @@ export default {
         },
         graph: {
           title: 'Graph-Ansicht',
-          p1: 'Die Graph-Ansicht zeichnet deine Notizen als Netz: Jede Notiz ist ein Punkt, jeder Wikilink eine Verbindung. Die Punkte sind nach oberster Mappe eingefärbt, sodass zusammengehörige Bereiche schon an der Farbe erkennbar sind; hohle Punkte stehen für Notizen ohne jede Verbindung, und je mehr Verknüpfungen eine Notiz hat, desto größer ihr Punkt.',
+          p1: 'Die Graph-Ansicht zeichnet deine Notizen als Netz: Jede Notiz ist ein Punkt, jeder Wikilink eine Verbindung. Die Punkte sind nach oberster Mappe eingefärbt, sodass zusammengehörige Bereiche schon an der Farbe erkennbar sind; hohle Punkte stehen für Notizen ohne jede Verbindung, und je mehr Verknüpfungen eine Notiz hat, desto größer ihr Punkt. Boards erscheinen als abgerundete Quadrate, verbunden mit den Notizen, die auf ihnen liegen.',
           p2: 'Jede oberste Mappe ist eine Ebene. Gibt es mehrere, wählst du in der Legende unter dem Graphen eine oder mehrere aus – „Alle Ebenen" nimmt alle, „Keine" leert die Auswahl. Statt einer Ebene kann auch ein Tag der Einstieg sein: Die Leiste darunter nennt die Tags mit ihrer Anzahl, und ein gewählter Tag zeigt alle Notizen, die ihn tragen, samt dem Tag als grauer Raute. Sind Ebenen gewählt, stehen in der Leiste nur noch die Tags, die darin vorkommen. Bis du etwas wählst, bleibt der Graph leer, damit große Sammlungen nicht auf einmal aufgebaut werden; „Alle Tags anzeigen" holt alle Tags der Leiste auf einmal hinein.',
           p3: 'Am Computer zoomst du mit den Plus-/Minus-Knöpfen oben rechts oder dem Mausrad und verschiebst die Ansicht mit gedrückter Maustaste; auf dem Handy zoomst du mit zwei Fingern und verschiebst mit einem. Ein weiterer Knopf setzt die Ansicht zurück. Ein Klick auf einen Punkt (ohne Ziehen) öffnet die Notiz, ein Klick auf einen Tag filtert die Notizliste danach.',
+        },
+        boards: {
+          title: 'Boards',
+          p1: 'Neben „+ Notiz“ steht „+ Board“: eine Zeichenfläche mit denselben Werkzeugen wie das Board eines Hubs. Ein Board liegt in einer Mappe wie eine Notiz, hat in der Liste ein eigenes Symbol und lässt sich dort umbenennen, verschieben und löschen; gespeichert wird von selbst, kurz nach jeder Änderung. Über „Einbinden“ legst du Notizen derselben Mappe als Karte aufs Board, ein Tipp auf eine Karte öffnet die Notiz darüber. „Bild exportieren“ im Menü legt die Zeichnung als PNG oder SVG ins Album „Boards“ unter Medien.',
+          p2: 'Eingebundene Notizen sind mit dem Board verbunden: Im Graphen erscheint es als abgerundetes Quadrat mit Linien zu ihnen, und die Notizen nennen es unter ihren Rückverweisen. Die Suche findet auch die Texte auf dem Board. Haben zwei Geräte dasselbe Board geändert, führt die App beides zusammen – jedes Element nimmt die jüngste Fassung an, Gelöschtes bleibt gelöscht. Teilst du die Mappe in einem Hub, kommt das Board mit; mit „bearbeiten“ zeichnen die Mitglieder mit. In die Druckfassung kommen Boards nicht.',
         },
         export: {
           title: 'PDF-Export',
@@ -104,7 +109,7 @@ export default {
         aufbau: {
           title: 'Dateien, Medien, Dokumente',
           p1: 'Speicher hat drei Bereiche: Dateien für alles Mögliche, Medien für Fotos, Videos und Ton und Dokumente für Schriftstücke in Akten. Öffnest du Speicher, siehst du alle drei untereinander mit ihren Ordnern, Alben und Akten und darunter, was in keinem davon liegt. Ein Tipp auf einen Reiter oben zeigt nur diesen Bereich; ein zweiter Tipp darauf oder auf das Symbol links bringt dich zurück zur Übersicht. Wechselst du den Reiter, bleibt der andere Bereich, wie du ihn verlassen hast.',
-          p2: 'In der Übersicht steht bei jedem Bereich „Hinzufügen“, bei Medien dazu Kamera und Tonaufnahme, bei Dokumenten das Scannen mit Texterkennung. Was du dort hinzufügst, kommt auf die oberste Ebene des Bereichs, und du stehst danach in diesem Bereich.',
+          p2: 'In der Übersicht steht bei jedem Bereich „Hinzufügen“, bei Medien dazu Kamera und Tonaufnahme, bei Dokumenten das Scannen mit Texterkennung. Was du dort hinzufügst, kommt auf die oberste Ebene des Bereichs, und du stehst danach in diesem Bereich. Daneben legt „Neuer Ordner“, „Neues Album“ bzw. „Neue Akte“ gleich einen neuen Behälter in diesem Bereich an.',
         },
         wechsel: {
           title: 'Ordner, die woanders besser passen',
@@ -226,7 +231,7 @@ export default {
         },
         board: {
           title: 'Board',
-          p1: 'Jeder Hub hat genau ein Board – eine gemeinsame Zeichenfläche, die mit dem Hub entsteht. Ein Tipp auf „Board“ öffnet es, „Zurück“ führt in den Reiter, aus dem du kamst. Alle Mitglieder zeichnen, schreiben und ordnen darauf; gespeichert wird von selbst, kurz nach jeder Änderung. Über „Einbinden“ legst du geteilte Bilder, Notizen und Dateien des Hubs als Karte aufs Board. Die Werkzeuge stehen in der Leiste unter „Board“, ganz rechts darin „Einbinden“. Das Schloss oben rechts behält ein Werkzeug, bis du es wieder löst.',
+          p1: 'Jeder Hub hat genau ein Board – eine gemeinsame Zeichenfläche, die mit dem Hub entsteht. Ein Tipp auf „Board“ öffnet es, „Zurück“ führt in den Reiter, aus dem du kamst. Alle Mitglieder zeichnen, schreiben und ordnen darauf; gespeichert wird von selbst, kurz nach jeder Änderung. Über „Einbinden“ legst du geteilte Bilder, Notizen und Dateien des Hubs als Karte aufs Board. Die Werkzeuge stehen in der Leiste unter „Board“, ganz rechts darin „Einbinden“. Das Schloss oben rechts behält ein Werkzeug, bis du es wieder löst. „Bild exportieren“ im Menü legt die Zeichnung als PNG oder SVG ins Album „Boards“ unter Medien.',
           p2: 'Zeichnen mehrere zur selben Zeit, führt die App ihre Änderungen zusammen: Jedes Element nimmt die jüngste Fassung an, Gelöschtes bleibt gelöscht. Sind Mitglieder in der Nähe, zeichnet ihr live zusammen und seht die Zeiger der anderen; sonst kommen die Änderungen beim nächsten Abgleich an. Das Board ist Ende-zu-Ende verschlüsselt.',
         },
         geteilteKalender: {
@@ -237,12 +242,12 @@ export default {
           title: 'Inhalte freigeben',
           p1: 'Im Reiter „Elemente“ teilst du mit „Teilen“ eine Notiz-Mappe, ein Album oder einen Ordner (auch eine Akte) mit dem Hub: erst die Art wählen, dann was. Alles bleibt Ende-zu-Ende verschlüsselt – mit einem eigenen Schlüssel je Freigabe, der wechselt, wenn du das Teilen beendest oder jemand den Hub verlässt. Die Inhalte bleiben bei dir; endet das Teilen, bleibt dir alles erhalten.',
           p2: 'Alben und Ordner sind nur zum Ansehen geteilt: Die Mitglieder öffnen sie im Hub, sehen Unteralben und Unterordner, öffnen Bilder und PDFs und legen mit „Übernehmen“ eine Kopie unter „Aus Hubs“ in ihren eigenen Speicher. Ändern kannst nur du.',
-          p3: 'Notiz-Mappen teilst du mit der Stufe „ansehen“ oder „bearbeiten“. Die Mitglieder öffnen sie im gewohnten Notiz-Editor und sehen auch die Bilder darin; mit „bearbeiten“ ändern sie Notizen und legen neue an. Bilder einfügen kann vorerst nur, wem die Mappe gehört.',
+          p3: 'Notiz-Mappen teilst du mit der Stufe „ansehen“ oder „bearbeiten“. Die Mitglieder öffnen sie im gewohnten Notiz-Editor und sehen auch die Bilder darin; mit „bearbeiten“ ändern sie Notizen und legen neue an. Bilder einfügen kann vorerst nur, wem die Mappe gehört. Boards in der Mappe kommen mit; mit „bearbeiten“ zeichnen die Mitglieder darauf mit.',
         },
         lokal: {
           title: 'Auf openany.de oder nur vor Ort',
           p1: 'Mit „+ Hub" legst du einen Hub auf diesem Gerät an. Ist das Gerät mit openany.de verbunden, kommt er gleich auch dorthin – in der Liste trägt er dann eine kleine Wolke. Wer einen Hub gegründet hat, schaltet das unter Einstellungen → Abgleich → „Hubs auf openany.de" an und aus. Ausgeschaltet gleicht er nur noch vor Ort ab; auf openany.de werden Hub, Chat, Planung und Freigaben gelöscht. Mit Wolke lädst du Mitglieder über ihren openany-Namen ein (nur Eigentümer, und nur wen, der die App schon einmal mit openany.de abgeglichen hat). Ohne Wolke lädst du unter „Mitglied in der Nähe einladen" ein: Auf dem anderen Gerät muss Openany offen sein, im selben WLAN oder Hotspot, und beide Geräte zeigen dieselben sechs Ziffern, die ihr vergleicht und bestätigt. Verwaltet wird der Hub von den Geräten des Eigentümers; gibt es davon nur eines, warnt die App – paare dann vorher ein zweites eigenes Gerät. Löschst du einen Hub, steht das zuerst unterschrieben in seiner Mitgliederliste; erst daran erkennen die Geräte der anderen, dass er fort soll. Meldet openany.de einen Hub ohne diesen Beleg als gelöscht, bleibt er auf deinem Gerät und gleicht vor Ort weiter ab.',
-          p2: 'Mitglieder geben eigene Notiz-Mappen, Ordner und Alben unter „Etwas freigeben" in den Hub, zunächst nur zum Lesen. Notiz-Mappen lassen sich auch zum Bearbeiten freigeben: Dann bearbeitet immer nur eine Person eine Notiz, und gespeichert wird auf dem Gerät der Person, der die Mappe gehört – ist es nicht in der Nähe, bleibt die Notiz nur lesbar. Der Chat erreicht sofort alle, die gerade in der Nähe sind, die übrigen beim nächsten Abgleich. Auch das Board reist so mit.',
+          p2: 'Mitglieder geben eigene Notiz-Mappen, Ordner und Alben unter „Etwas freigeben" in den Hub, zunächst nur zum Lesen. Notiz-Mappen lassen sich auch zum Bearbeiten freigeben: Dann bearbeitet immer nur eine Person eine Notiz, und gespeichert wird auf dem Gerät der Person, der die Mappe gehört – ist es nicht in der Nähe, bleibt die Notiz nur lesbar. Der Chat erreicht sofort alle, die gerade in der Nähe sind, die übrigen beim nächsten Abgleich. Auch das Board reist so mit. Das gilt auch für Boards in einer solchen Mappe; dort zeichnen alle in der Nähe zugleich.',
           p3: 'Den Rest gleichst du mit „Abgleichen" ab, sobald ein Mitglied in der Nähe ist. Der Eigentümer kann Mitglieder entfernen; wer selbst gehen will, tritt mit „Austreten" aus, und das geht nur, wenn ein anderes Mitglied in der Nähe ist, das davon erfährt. Was Ausgeschiedene geteilt hatten, verschwindet bei den anderen; was sie selbst schon hatten, bleibt auf ihren Geräten.',
         },
       },
@@ -252,7 +257,7 @@ export default {
       subs: {
         direkt: {
           title: 'Direktnachrichten',
-          p1: 'Die Nachrichten öffnest du über das Menü. Mit „Nachricht" oben rechts schreibst du jedem anderen Nutzer direkt – als Empfänger genügt sein Openany-Name. Links in Nachrichten sind anklickbar.',
+          p1: 'Die Nachrichten öffnest du über das Menü. Mit „Nachricht" oben rechts schreibst du jedem anderen Nutzer direkt – als Empfänger genügt sein Openany-Name. Links in Nachrichten sind anklickbar. Oben stehen außerdem „Adressbuch“ und „Einstellungen“; Letzteres führt direkt zu den Einstellungen für Nachrichten, wo du Matrix und E-Mail verbindest.',
           p2: 'Unter jeder empfangenen Nachricht öffnet „Antworten" das Schreibfeld mit dem Absender schon eingetragen, auf demselben Weg, auf dem die Nachricht kam. Lange Nachrichten sind eingeklappt; „Weiterlesen" zeigt sie ganz. Der Ungelesen-Zähler am Menü-Knopf zeigt, ob etwas Neues wartet.',
           p3: 'Direktnachrichten sind Ende-zu-Ende verschlüsselt: openany.de speichert nur Unlesbares, lesen können sie nur deine Geräte. Alle deine Geräte teilen dafür einen Schlüssel. Ein neues Gerät zeigt 6 Ziffern; du tippst sie auf einem schon eingerichteten ein, und es ist angemeldet und hat den Schlüssel. Der Schlüssel steckt auch in deiner Sicherungsdatei. Geht ein Gerät verloren, ziehst du es in den Einstellungen unter „Meine Geräte" zurück; dabei wechselt der Schlüssel. Schreiben kannst du jedem, der die App mindestens einmal geöffnet hat.',
         },
@@ -378,6 +383,10 @@ export default {
         tresor: {
           title: 'Ausweise und Schlüssel im Tresor',
           p1: 'Womit sich dieses Gerät bei Openany und anderen Geräten ausweist, liegt verschlossen auf dem Gerät; der Schlüssel dazu bleibt im Schlüsselbund des Systems – unter Android im Keystore, auf dem Computer in der Schlüsselbundverwaltung von macOS, den Windows-Anmeldeinformationen oder dem Secret Service unter Linux. Dort liegen auch die Passwörter deiner Postfächer und deine geheimen OpenPGP-Schlüssel. „Verbindung trennen“ entfernt die Ausweise nur hier – endgültig zurückgezogen wird ein Gerät unter „Meine Geräte“.',
+        },
+        aktualisierung: {
+          title: 'Neue Version',
+          p1: 'Gibt es eine neue Version von Openany, steht ganz oben in den Einstellungen die Kachel „Neue Version“: Auf dem Computer aktualisiert „Jetzt aktualisieren“ die App gleich und startet sie neu, auf dem Handy öffnet „Zum Download“ die neue Fassung im Browser. Dazu kommt einmal je Version eine kurze Nachricht von openany in die Nachrichten – auch ohne Konto, denn sie entsteht in der App selbst und bleibt auf dem Gerät.',
         },
       },
     },

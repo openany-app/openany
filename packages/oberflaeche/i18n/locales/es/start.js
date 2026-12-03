@@ -2,8 +2,8 @@
 // Achtung vue-i18n: kein rohes @, | oder { in den Texten (außer Platzhaltern).
 export default {
   seitentitel: 'openany – privado, cifrado, primero en tu dispositivo',
-  kopf: 'Tus notas, citas, archivos y mensajes, en un solo lugar.',
-  unterzeile: 'Privado, cifrado de extremo a extremo y primero en tu dispositivo. Gratis, sin publicidad, sin contraseña.',
+  kopf: 'Tus notas, citas y archivos. Solo contigo.',
+  unterzeile: 'Todo es tuyo, solo tú puedes leerlo, y funciona incluso sin servidor y sin contraseña. Sin rastreo, sin perfiles.',
   ladenFuer: 'Descargar para {system}',
   alleDownloads: 'Todas las descargas',
   iosFolgt: 'openany para iPhone y iPad está en camino.',
@@ -14,23 +14,32 @@ export default {
     },
     geraet: {
       titel: 'Primero en tu dispositivo',
-      text: 'openany funciona sin internet y sin cuenta. La sincronización a través de openany.de es una opción, no una obligación.',
+      text: 'openany funciona sin internet y sin cuenta. Tus dispositivos se sincronizan directamente en la misma wifi, sin ningún servidor. Sincronizar a través de openany.de es una opción, no una obligación.',
     },
     alles: {
       titel: 'Todo en un solo lugar',
-      text: 'Notas, calendario, contactos, archivos, fotos, vídeos y mensajes, en una app en lugar de diez.',
+      text: 'Notas enlazadas, calendario, contactos, archivos, fotos y documentos, además de tus mensajes por openany, Matrix y tu propio buzón de correo, con PGP si quieres. En una app en lugar de diez.',
     },
     hubs: {
       titel: 'Juntos en hubs',
-      text: 'Comparte carpetas, calendarios y álbumes con otras personas, dibujad juntos en un tablero y chatead.',
+      text: 'Un espacio protegido para la familia, la asociación, el equipo o un proyecto con clientes: compartid carpetas de notas, calendarios, álbumes, carpetas y expedientes, dibujad juntos en la pizarra y escribíos en el chat, a través de openany.de o directamente en el lugar.',
     },
     sparsam: {
       titel: 'Sin contraseña ni correo electrónico',
-      text: 'Creas tu cuenta directamente en la app, y está ligada a tus dispositivos. No guardamos direcciones de correo ni direcciones IP.',
+      text: 'Creas tu cuenta en la app y queda ligada a tus dispositivos: un dispositivo nuevo lo activas con 6 cifras en uno que ya tienes. No guardamos direcciones de correo ni direcciones IP. Las cuentas de correo y de Matrix las configuras en el dispositivo, que habla él mismo con sus servidores.',
+    },
+    beweglich: {
+      titel: 'Tus datos siguen siendo tuyos',
+      text: 'Calendarios como ICS, contactos como vCard, notas en el ordenador como carpeta Markdown para Obsidian o Zettlr. Además, un archivo cifrado guarda todo de una vez. Puedes irte cuando quieras y llevártelo todo.',
+    },
+    quellcode: {
+      titel: 'Código fuente a la vista',
+      text: 'El código de la app está publicado en GitHub, bajo la Elastic License 2.0. Cada versión viene con suma de comprobación, para que veas que el archivo es auténtico.',
+      link: 'Ver el código fuente',
     },
     frei: {
-      titel: 'Gratis y sin publicidad',
-      text: 'Sin suscripción, sin anuncios, sin venta de datos. Cada cuenta empieza con 100 MB de almacenamiento en openany.de.',
+      titel: 'Tus datos no son nuestro negocio',
+      text: 'Sin rastreo, sin perfiles, sin venta de datos. Para empezar, cada cuenta incluye 100 MB de almacenamiento en openany.de.',
     },
   },
   downloadsTitel: 'openany para tu dispositivo',
@@ -76,7 +85,7 @@ export default {
     kalender: 'Calendario',
     hubs: 'Hubs',
     nachrichten: 'Mensajes',
-    mediathek: 'Medios',
+    mediathek: 'Almacenamiento',
     dokumente: 'Documentos',
     downloads: 'Descargas',
   },
@@ -125,6 +134,7 @@ export default {
             '«Hoy» directamente en la pantalla de inicio',
             'Cifrado como todo lo demás',
             'Repeticiones como «cada 2 semanas los martes, 5 veces»',
+            'En el móvil: desliza a los lados para cambiar de mes; desliza hacia arriba para ver los eventos del día',
           ],
           alt: [
             'Vista mensual con citas de ejemplo',
@@ -159,7 +169,7 @@ export default {
         {
           titel: 'Un lugar para tu grupo',
           absaetze: [
-            'Un hub es de una asociación, un piso compartido, una familia o un proyecto. Invitas a los miembros por su nombre de openany. El nombre y el chat están cifrados de extremo a extremo.',
+            'Un hub pertenece a una asociación, un piso compartido, una familia o un proyecto. Invitas a los miembros por su nombre de openany; en el lugar, incluso sin cuenta: ambos dispositivos muestran 6 cifras y las confirmáis. El nombre y el chat están cifrados de extremo a extremo.',
           ],
           punkte: [
             'Compartir carpetas, calendarios, álbumes y expedientes',
@@ -176,7 +186,7 @@ export default {
           ],
           punkte: [
             'Formas, flechas, texto y lápiz',
-            'Insertar imágenes',
+            'Integrar imágenes, notas y archivos compartidos como tarjetas',
             'Los cambios simultáneos se combinan',
           ],
           alt: [
@@ -235,7 +245,7 @@ export default {
           titel: 'Correo, con PGP si quieres',
           absaetze: [
             'Tu buzón de siempre se convierte en el tercer canal de la lista. El dispositivo habla él mismo con el servidor de correo.',
-            'Las claves OpenPGP públicas de tus contactos llegan con sus correos; con ellas cifras tus respuestas.',
+            'Las claves públicas OpenPGP van con el contacto: llegan solas con los correos y viajan con vCard y CardDAV. Si escribes cifrado a una dirección nueva, openany crea el contacto en el acto.',
           ],
           alt: [
             'Ajustes: conectar un buzón de correo',
@@ -245,9 +255,23 @@ export default {
       ],
     },
     mediathek: {
-      augenbraue: 'Medios',
-      titel: 'Tus imágenes, vídeos y grabaciones',
+      augenbraue: 'Almacenamiento',
+      titel: 'Archivos, imágenes y grabaciones en un solo lugar',
       abschnitte: [
+        {
+          titel: 'Un almacenamiento, tres áreas',
+          absaetze: [
+            'Archivos, medios y documentos aparecen uno debajo de otro en una sola vista. Una búsqueda lo encuentra todo a la vez, incluso palabras dentro de los PDF.',
+          ],
+          punkte: [
+            'Crea carpetas, álbumes y expedientes nuevos directamente en la vista general, junto a «Añadir»',
+            'Si en una carpeta solo hay fotos, la app propone moverla a Medios como álbum, solo si estás de acuerdo',
+            'Decides por carpeta qué se guarda solo en un dispositivo',
+          ],
+          alt: [
+            'Vista general del almacenamiento con archivos, medios y documentos, un nombre difuminado',
+          ],
+        },
         {
           titel: 'Fotos, vídeos y audio en álbumes',
           absaetze: [
@@ -327,7 +351,29 @@ export default {
   versprechen: {
     augenbraue: 'La promesa',
     titel: 'Solo tú puedes leerlo.',
-    text: 'Todo se cifra en tu dispositivo antes de llegar al servidor. Alojado en Alemania, sin publicidad y sin rastreo.',
+    text: 'Todo se cifra en tu dispositivo antes de llegar al servidor. Alojado en Alemania, sin rastreo y sin comercio de datos.',
+  },
+  fragen: {
+    augenbraue: 'Preguntas frecuentes',
+    titel: 'Conviene saberlo',
+    liste: [
+      {
+        frage: '¿Qué pasa si pierdo mi dispositivo?',
+        antwort: 'Si tienes un segundo dispositivo, retiras allí el perdido y la clave cambia. Si solo tienes uno, el archivo de copia de seguridad es el único camino de vuelta: como no hay contraseña, ni siquiera nosotros podemos recuperar tu cuenta. La app te ofrece la copia nada más crear la cuenta.',
+      },
+      {
+        frage: '¿Necesito openany.de?',
+        antwort: 'No. Sin cuenta todo se queda en tu dispositivo, y tus dispositivos se sincronizan directamente en la misma wifi. Con cuenta se añaden la sincronización desde cualquier lugar y los hubs con personas en otros sitios.',
+      },
+      {
+        frage: '¿Qué ve openany.de de mí?',
+        antwort: 'Contenido cifrado que solo tus dispositivos pueden leer, y cuánto espacio ocupa. Ni dirección de correo, ni dirección IP, ni datos de acceso a tu buzón o tu cuenta de Matrix.',
+      },
+      {
+        frage: '¿Es openany de código abierto?',
+        antwort: 'El código fuente es público, pero bajo la Elastic License 2.0. La licencia permite leerlo, revisarlo y modificarlo, pero no ofrecer openany como servicio propio. Según la definición estricta, por eso no es código abierto.',
+      },
+    ],
   },
   downloadsAugenbraue: 'Descargas',
   ios: {

@@ -27,7 +27,8 @@ projektUmgebungSetzen({
 });
 
 raenderBeobachten();
-// Downloads der Oberfläche (PDF, Markdown) aufs Gerät statt ins Leere.
+// Downloads der Oberfläche (PDF, Markdown) aufs Gerät statt ins Leere,
+// Bilder aus dem Board in die Medien.
 downloadsAufsGeraet();
 
 const app = createApp(App);

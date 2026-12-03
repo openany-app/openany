@@ -12,8 +12,8 @@
  * nicht mit dem Abgleich — er liegt nur hier.
  *
  * Die Anmeldung bei Matrix und die E-Mail-Postfächer stehen in den
- * Einstellungen (`MatrixKachel`, `PostfachKachel`); hier
- * bleiben nur ihre Störungen und ein Hinweis, wenn noch nichts verbunden ist.
+ * Einstellungen (`MatrixKachel`, `PostfachKachel`), dorthin führt der Knopf
+ * im Kopf; hier bleiben nur ihre Störungen.
  *
  * Neue Nachrichten meldet die Schale über das Ereignis `openany-nachrichten`
  * (kein `listen`: das bräuchte eine Berechtigung, und eine fehlende schweigt).
@@ -21,8 +21,7 @@
 import SchluesselHinweis from './SchluesselHinweis.vue';
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Loader2, AlertTriangle, Settings, ShieldAlert, Inbox } from 'lucide-vue-next';
-import BaseButton from '@oberflaeche/base/BaseButton.vue';
+import { Loader2, AlertTriangle, ShieldAlert, Inbox } from 'lucide-vue-next';
 import NachrichtenArbeitsflaeche from '@oberflaeche/nachrichten/NachrichtenArbeitsflaeche.vue';
 import { nachrichtenQuelle as quelle, mailQuelle } from '../quellen/nachrichten';
 import SpamDialog from './SpamDialog.vue';
@@ -129,8 +128,10 @@ onUnmounted(() => window.removeEventListener('openany-nachrichten', neuGekommen)
       email: t('settings.messages.channelHintEmail'),
       nah: t('settings.messages.channelHintNah'),
     }"
+    einstellungen
     @adressbuch="emit('oeffnen', 'contacts')"
-    @neuer-kontakt="emit('oeffnen', 'contacts')"
+    @einstellungen="emit('oeffnen', 'settings', { abschnitt: 'nachrichten' })"
+    @neuer-kontakt="emit('oeffnen', 'contacts', { neu: true })"
     @geaendert="lageLesen"
   >
     <template #oben>
@@ -170,18 +171,6 @@ onUnmounted(() => window.removeEventListener('openany-nachrichten', neuGekommen)
         <Loader2 class="w-6 h-6 animate-spin text-leise" />
       </div>
 
-      <!-- OHNE MATRIX UND POSTFACH IST DIE SEITE NICHT LEER. Der interne Weg
-           braucht keines; der Hinweis zeigt nur, wo die anderen Wege
-           eingerichtet werden. -->
-      <div v-else-if="!lage.mxid && !postfaecher.length"
-           class="mb-6 rounded-xl border border-linie bg-auflage p-4 flex flex-wrap items-center gap-3 text-sm text-fliess">
-        <span class="min-w-0 flex-1">
-          {{ t('app.nachrichten.wegeEinrichten') }}
-        </span>
-        <BaseButton variant="secondary" @click="emit('oeffnen', 'settings')">
-          <Settings class="w-4 h-4" /> {{ t('app.nachrichten.einstellungen') }}
-        </BaseButton>
-      </div>
     </template>
   </NachrichtenArbeitsflaeche>
 </template>

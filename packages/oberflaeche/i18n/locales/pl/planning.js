@@ -42,7 +42,7 @@ export default {
     laedt: 'Wczytywanie obszaru rysowania …',
     einbinden: 'Wstaw',
     alleFreigaben: 'Wszystkie udostępnienia',
-    keineFreigaben: 'W tym hubie nic jeszcze nie udostępniono. Udostępnić możesz w zakładce „Udostępnienia”.',
+    keineFreigaben: 'W tym hubie nic jeszcze nie udostępniono. Udostępnić możesz w zakładce „Elementy”.',
     leer: 'Nie ma tu nic, co można wstawić.',
     nichtMehrGeteilt: 'Już nieudostępnione',
     karteNotiz: 'Notatka',

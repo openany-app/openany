@@ -10,7 +10,7 @@
  * nach dem letzten Tippen -- das verlängert auch die Sperre (sie läuft nach
  * 10 Minuten ohne Tippen ab). „Fertig" lässt sie los.
  */
-import { ref, shallowRef, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, shallowRef, computed, onMounted, onBeforeUnmount, defineAsyncComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Plus, Folder, FolderArchive, FileText, Image as ImageIcon, NotebookText, CalendarDays, Loader2, CircleX } from 'lucide-vue-next';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
@@ -26,6 +26,9 @@ import { teilbareKalender, kalenderTeilen, GETEILT, geteilteKalender, kalenderBe
 import { useConfirm } from '@oberflaeche/composables/useConfirm';
 import KalenderRahmen from './KalenderRahmen.vue';
 import ZurueckSchliesst from '@oberflaeche/base/ZurueckSchliesst.vue';
+import { istBoard } from '@oberflaeche/notizen/boardnotiz';
+// Ein Board in einer vor Ort geteilten Mappe -- mit „bearbeiten“ auch zum Zeichnen.
+const LokalesBoard = defineAsyncComponent(() => import('./LokalesBoard.vue'));
 
 const props = defineProps({ project: { type: Object, required: true } });
 const toast = useToast();
@@ -403,8 +406,12 @@ function bildSchliessen() {
     <PdfBetrachter v-if="geteiltesPdf" :name="geteiltesPdf.name"
                    :laden="() => quelle.geteilterInhalt(project.id, geteiltesPdf.id, false)" @close="geteiltesPdf = null" />
 
+    <!-- Ein geteiltes Board (boardnotiz.js): ansehen, mit „bearbeiten“ auch zeichnen -->
+    <LokalesBoard v-if="notizOffen && istBoard(notizOffen.inhalt)" :projekt="pid()" :notiz="notizOffen"
+      @close="notizOffen = null; laden()" />
+
     <!-- Eine geteilte Notiz lesen -->
-    <BaseModal v-if="notizOffen" :title="notizOffen.titel || t('app.projekte.ohneTitel')" size="lg" @close="notizOffen = null">
+    <BaseModal v-else-if="notizOffen" :title="notizOffen.titel || t('app.projekte.ohneTitel')" size="lg" @close="notizOffen = null">
       <div class="mb-2 flex items-center gap-2">
         <p v-if="notizOffen.von" class="text-xs text-leise">{{ t('app.projekte.von', { name: notizOffen.von }) }}{{ notizOffen.bearbeitbar ? '' : ` · ${t('app.projekte.stufeLesen')}` }}</p>
         <button v-if="notizOffen.bearbeitbar" type="button" class="ml-auto knopf-wichtig text-sm" @click="bearbeitenStarten">{{ t('app.projekte.bearbeiten') }}</button>

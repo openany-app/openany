@@ -516,32 +516,30 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                     Protokoll::Von(self.basis()),
                 )?;
             }
+            // Ein Board (board.rs) wird je Element zusammengefuehrt -- dort
+            // gibt es nichts zu raten. Das Ergebnis ist neu fuer beide
+            // Seiten, also MERKEN: Es geht beim naechsten Schieben hinaus.
+            Entscheidung::Konflikt
+                if hiesige
+                    .as_ref()
+                    .is_some_and(|n| crate::board::ist_board(&n.inhalt))
+                    && crate::board::ist_board(&text) =>
+            {
+                let n = hiesige.clone().expect("eben geprueft");
+                let titel = |id: &str| s.notiz(id).ok().flatten().map(|n| n.titel);
+                match crate::board::zusammenfuehren(&n.inhalt, &text, &titel) {
+                    Some(inhalt) => {
+                        s.notiz_schreiben(&Notiz { inhalt, ..n }, Protokoll::Merken)?;
+                        bericht.gezogen += 1;
+                    }
+                    None => self.notiz_als_kopie(s, eintrag, text, bericht)?,
+                }
+            }
             // **Der hiesige Stand bleibt unangetastet** -- die fremde Fassung
             // kommt als eigene Notiz daneben, mit EIGENER zk_id.
             // Zusammenfuehren hiesse raten, und geratener Text ist verlorener
             // Text.
-            Entscheidung::Konflikt => {
-                s.notiz_schreiben(
-                    &Notiz {
-                        zk_id: freie_zk_id(s)?,
-                        titel: konflikttitel(
-                            eintrag.text("title").unwrap_or_default(),
-                            &self.gegenstelle.name(),
-                        ),
-                        inhalt: text,
-                        mappe: eintrag.text("folder").map(str::to_string),
-                        papierkorb_at: None,
-                        geaendert_at: String::new(),
-                    },
-                    // MERKEN, anders als sonst beim Ziehen: Diese Notiz kennt
-                    // drueben niemand. Ohne Protokolleintrag bliebe sie fuer
-                    // immer nur auf diesem Geraet.
-                    Protokoll::Merken,
-                )?;
-
-                bericht.gezogen += 1;
-                bericht.konflikte += 1;
-            }
+            Entscheidung::Konflikt => self.notiz_als_kopie(s, eintrag, text, bericht)?,
         }
 
         // **Der Ursprung wird IMMER auf den fremden Stand gesetzt**, auch
@@ -550,6 +548,36 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         // hinueber, statt denselben Konflikt noch einmal zu finden.
         s.ursprung_merken(self.basis(), &Art::Notiz, &eintrag.key, &drueben)?;
 
+        Ok(())
+    }
+
+    /// Die fremde Fassung einer Notiz als eigene Notiz daneben -- mit
+    /// EIGENER zk_id und im Protokoll (MERKEN, anders als sonst beim Ziehen):
+    /// Diese Notiz kennt drueben niemand. Ohne Protokolleintrag bliebe sie
+    /// fuer immer nur auf diesem Geraet.
+    fn notiz_als_kopie(
+        &self,
+        s: &Speicher,
+        eintrag: &Eintrag,
+        text: String,
+        bericht: &mut Bericht,
+    ) -> Result<(), Lauffehler> {
+        s.notiz_schreiben(
+            &Notiz {
+                zk_id: freie_zk_id(s)?,
+                titel: konflikttitel(
+                    eintrag.text("title").unwrap_or_default(),
+                    &self.gegenstelle.name(),
+                ),
+                inhalt: text,
+                mappe: eintrag.text("folder").map(str::to_string),
+                papierkorb_at: None,
+                geaendert_at: String::new(),
+            },
+            Protokoll::Merken,
+        )?;
+        bericht.gezogen += 1;
+        bericht.konflikte += 1;
         Ok(())
     }
 
@@ -1108,6 +1136,13 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
             let Some(mut notiz) = s.notiz(&eintrag.key)? else {
                 return Ok(());
             };
+            // Ein Board bekommt keine Kopie: Ohne gemeinsamen Stand findet
+            // das naechste Ziehen den Konflikt und fuehrt je Element
+            // zusammen (board.rs) -- statt den hiesigen Stand zu ueberschreiben.
+            if crate::board::ist_board(&notiz.inhalt) {
+                s.ursprung_vergessen(self.basis(), &Art::Notiz, &eintrag.key)?;
+                return Ok(());
+            }
             notiz.zk_id = freie_zk_id(s)?;
             notiz.titel = konflikttitel(&notiz.titel, &self.herkunft);
             notiz.geaendert_at = String::new();
@@ -2313,6 +2348,51 @@ mod tests {
         assert!(kopie.titel.starts_with("Beispiel (Konflikt Telefon"));
         assert_eq!(kopie.inhalt, "Text");
         assert_eq!(kopie.mappe.as_deref(), Some("Uni"));
+    }
+
+    /// Ein Board bekommt keine Kopie: Der Server lehnt ab, das naechste
+    /// Ziehen findet den Konflikt und fuehrt je Element zusammen (board.rs).
+    #[tokio::test]
+    async fn ein_abgelehntes_board_wird_beim_naechsten_ziehen_zusammengefuehrt() {
+        let board = |elemente: &str| {
+            format!("---\nopenany: board\n---\n\n%% openany-board\n```json\n{{\"elements\":[{elemente}]}}\n```\n")
+        };
+        let s = speicher();
+        s.notiz_schreiben(
+            &Notiz {
+                zk_id: "20261203120000".into(),
+                titel: "Plan".into(),
+                inhalt: board(r#"{"id":"hier","version":1,"type":"ellipse"}"#),
+                ..Default::default()
+            },
+            Protokoll::Merken,
+        )
+        .unwrap();
+
+        let bericht = Laeufer::neu(&s, &Pappserver::neu().lehnt_termine_ab(), "Telefon")
+            .lauf()
+            .await;
+        assert_eq!(bericht.konflikte, 0, "keine Kopie");
+        assert_eq!(s.notizen().unwrap().len(), 1);
+
+        let dort = board(r#"{"id":"dort","version":1,"type":"rectangle"}"#);
+        let server = Pappserver::neu()
+            .seite(seite(
+                5,
+                false,
+                vec![notiz_eintrag("20261203120000", "Plan")],
+            ))
+            .text("20261203120000", &dort);
+        let bericht = Laeufer::neu(&s, &server, "Telefon").lauf().await;
+        assert!(bericht.durchgelaufen(), "{:?}", bericht.fehler);
+        assert_eq!(bericht.konflikte, 0);
+        let alle = s.notizen().unwrap();
+        assert_eq!(alle.len(), 1, "keine Kopie");
+        assert!(
+            alle[0].inhalt.contains(r#""id":"hier""#) && alle[0].inhalt.contains(r#""id":"dort""#)
+        );
+        // Das Zusammengefuehrte geht hinaus.
+        assert!(server.geschoben().iter().any(|e| e.key == "20261203120000"));
     }
 
     /// Ist drueben das Kontingent voll, bleibt die Notiz vorgemerkt und geht

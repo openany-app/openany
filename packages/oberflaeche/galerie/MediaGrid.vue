@@ -263,7 +263,7 @@ const navigateImage = (direction) => {
  * der Aufrufer das sagen können, statt dass nichts geschieht.
  */
 const openImage = (id) => {
-  const bild = props.images.find((m) => m.id === id);
+  const bild = props.images.find((m) => String(m.id) === String(id));
   if (bild) openLightbox(bild);
 
   return !! bild;

@@ -99,25 +99,15 @@ pub async fn aktualisierung_installieren(app: tauri::AppHandle) -> Result<(), St
     }
 }
 
-/// Beim Start, leise und spaet: Gibt es eine neue Fassung, sagt die Seite es
-/// einmal an (`openany-aktualisierung`). Kein Netz, kein Release -- nichts.
+/// Die neuere Version, wenn es eine gibt -- fuer neue_version.rs. Kein
+/// Netz, kein Release: `None`.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
-pub(crate) fn beim_start_fragen(app: tauri::AppHandle) {
-    use tauri::Manager;
+pub(crate) async fn neue_version(app: &tauri::AppHandle) -> Option<String> {
     use tauri_plugin_updater::UpdaterExt;
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_secs(15)).await;
-        let Ok(updater) = app.updater_builder().timeout(SUCHE_HOECHSTENS).build() else {
-            return;
-        };
-        let Ok(Some(u)) = updater.check().await else {
-            return;
-        };
-        if let Some(fenster) = app.get_webview_window("main") {
-            let version = serde_json::to_string(&u.version).unwrap_or_default();
-            let _ = fenster.eval(format!(
-                "window.dispatchEvent(new CustomEvent('openany-aktualisierung', {{ detail: {version} }}))"
-            ));
-        }
-    });
+    let updater = app
+        .updater_builder()
+        .timeout(SUCHE_HOECHSTENS)
+        .build()
+        .ok()?;
+    updater.check().await.ok()?.map(|u| u.version)
 }

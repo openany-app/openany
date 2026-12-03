@@ -493,6 +493,7 @@ defineExpose({
   neuLaden: loadFiles,
   ordnerId: currentFolderId,
   hinzufuegen: () => dortAus(null, hochladenWaehlen),
+  neuerOrdner: () => dortAus(null, openFolderModal),
   ablegen: (dateien, { ordner = null } = {}) => dortAus(ordner, () => dateien.length && handleFileUpload({ target: { files: dateien } })),
 });
 

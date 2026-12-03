@@ -5,7 +5,7 @@
  * Alles Server- bzw. Gerätespezifische kommt über `dataSource`, siehe
  * GalerieArbeitsflaeche.vue.
  */
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, nextTick, onMounted, watch } from 'vue';
 import { istVideo } from './videoStandbild';
 import { istTon } from './ton';
 import { useI18n } from 'vue-i18n';
@@ -38,8 +38,10 @@ const props = defineProps({
   // (album, neuLaden) => weitere Kachel-Aktionen (Programm: „behalten").
   albumAktionen: { type: Function, default: null },
   hinzufuegenText: { type: String, required: true },
+  // Ein Bild, das nach dem Laden gleich groß erscheint (Sprung von außen).
+  bild: { type: [String, Number], default: null },
 });
-const emit = defineEmits(['open', 'root', 'teilen']);
+const emit = defineEmits(['open', 'root', 'teilen', 'bild-gezeigt']);
 
 const { t } = useI18n();
 const toast = useToast();
@@ -68,12 +70,25 @@ const fetchAlbum = async () => {
   }
 };
 
-onMounted(fetchAlbum);
+const raster = ref(null);
+async function bildZeigen() {
+  if (props.bild == null) return;
+  await nextTick();
+  raster.value?.openImage(props.bild);
+  emit('bild-gezeigt');
+}
+onMounted(async () => {
+  await fetchAlbum();
+  await bildZeigen();
+});
 // Ohne Ladekreis: Die Übernahme meldet sich alle paar Sekunden.
 const stillNeuLaden = async () => {
   try { album.value = (await quelle.getAlbum(props.albumId)).data; } catch { /* beim nächsten Mal */ }
 };
-watch(() => props.albumId, () => fetchAlbum());
+watch(() => props.albumId, async () => {
+  await fetchAlbum();
+  await bildZeigen();
+});
 
 const crumbs = computed(() => [
   { id: null, name: t('albums.detail.allAlbums') },
@@ -309,6 +324,7 @@ const submitSubAlbum = async () => {
       </div>
 
       <MediaGrid
+        ref="raster"
         :bild-aktion="bildAktion ? (bild) => bildAktion(bild, fetchAlbum) : null"
         v-if="album.media && album.media.length > 0"
         :images="album.media"

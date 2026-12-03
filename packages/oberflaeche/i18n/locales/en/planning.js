@@ -42,7 +42,7 @@ export default {
     laedt: 'Loading canvas …',
     einbinden: 'Embed',
     alleFreigaben: 'All shares',
-    keineFreigaben: 'Nothing is shared in this hub yet. You can share under “Shared”.',
+    keineFreigaben: 'Nothing is shared in this hub yet. You can share under “Items”.',
     leer: 'There is nothing here that can be embedded.',
     nichtMehrGeteilt: 'No longer shared',
     karteNotiz: 'Note',

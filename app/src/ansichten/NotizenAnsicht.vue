@@ -13,7 +13,15 @@ import NotesWorkspace from '@oberflaeche/notizen/NotesWorkspace.vue';
 import { lokaleNotizenQuelle } from '../quellen/notizen';
 import AnhangEinfuegen from './AnhangEinfuegen.vue';
 
+const props = defineProps({ start: { type: Object, default: null } });
+const emit = defineEmits(['start-verbraucht']);
+
 const quelle = lokaleNotizenQuelle();
+
+// Von der Startseite: gleich diese Notiz (`{ notiz }`). Gemerkt beim Aufbau,
+// dann weggeräumt -- die Arbeitsfläche liest sie nur einmal.
+const startNotiz = props.start?.notiz ?? null;
+if (startNotiz) emit('start-verbraucht');
 const erweiterungen = {
     einfuegen: AnhangEinfuegen,
     graph: defineAsyncComponent(() => import('@oberflaeche/notizen/NotesGraph.vue')),
@@ -21,5 +29,5 @@ const erweiterungen = {
 </script>
 
 <template>
-  <NotesWorkspace :data-source="quelle" :erweiterungen="erweiterungen" />
+  <NotesWorkspace :data-source="quelle" :erweiterungen="erweiterungen" :initial-note-id="startNotiz" />
 </template>

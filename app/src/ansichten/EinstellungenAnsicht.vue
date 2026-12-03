@@ -11,7 +11,7 @@
  * Den Adressbuch-Tausch (vCard) gibt es nur hier: Das Adressbuch ist
  * verschlüsselt, die Webapp liest es nicht.
  */
-import { ref } from 'vue';
+import { ref, onMounted, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Settings as SettingsIcon } from 'lucide-vue-next';
 import ModulePage from '@oberflaeche/base/ModulePage.vue';
@@ -34,13 +34,36 @@ import NachrichtenschluesselKachel from '../einstellungen/NachrichtenschluesselK
 import MeldungenKachel from '../einstellungen/MeldungenKachel.vue';
 import SicherheitsnummernKachel from '../einstellungen/SicherheitsnummernKachel.vue';
 import EinstellungenVerzeichnis from '../einstellungen/EinstellungenVerzeichnis.vue';
+import NeueVersionKachel from '../einstellungen/NeueVersionKachel.vue';
 
-defineProps({ lage: { type: Object, default: null } });
-const emit = defineEmits(['lage-geaendert']);
+// start: `{ abschnitt }` -- gleich zu dieser Gruppe (etwa `nachrichten`,
+// vom Knopf im Kopf der Nachrichten).
+const props = defineProps({ lage: { type: Object, default: null }, start: { type: Object, default: null } });
+const emit = defineEmits(['lage-geaendert', 'start-verbraucht']);
 
 const { t } = useI18n();
 // Das Element mit den Gruppen -- das Verzeichnis liest daraus, was da ist.
 const gruppenWurzel = ref(null);
+
+/*
+ * ZUM ABSCHNITT SPRINGEN. Eine Gruppe steht erst da, wenn eine ihrer Kacheln
+ * etwas zeigt (`has-[.karte]`), und manche Kacheln laden erst -- also kurz
+ * warten, bis sie sichtbar ist.
+ */
+onMounted(async () => {
+    const abschnitt = props.start?.abschnitt;
+    if (!abschnitt) return;
+    emit('start-verbraucht');
+    await nextTick();
+    for (let i = 0; i < 20; i += 1) {
+        const el = document.getElementById(`einstellungen-${abschnitt}`);
+        if (el?.offsetParent) {
+            el.scrollIntoView({ block: 'start' });
+            return;
+        }
+        await new Promise((r) => setTimeout(r, 100));
+    }
+});
 </script>
 
 <template>
@@ -53,6 +76,9 @@ const gruppenWurzel = ref(null);
 
     <!-- Eine Gruppe, deren Kacheln alle nichts zeigen (die Aktualisierung unter
          Android), blendet sich mit ihrer Überschrift aus. -->
+    <!-- Ganz oben, und nur wenn es eine gibt: die neue Version. -->
+    <div class="randlos-stapel mb-6 empty:hidden"><NeueVersionKachel /></div>
+
     <div class="randlos-stapel grid grid-cols-1 lg:grid-cols-[18rem_1fr] gap-6 items-start">
     <EinstellungenVerzeichnis :wurzel="gruppenWurzel" />
     <div ref="gruppenWurzel" class="space-y-8 min-w-0">

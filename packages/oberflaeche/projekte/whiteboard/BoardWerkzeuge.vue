@@ -5,11 +5,11 @@
  * stellt Hand und Schloss auf schmalen Bildschirmen an den Rand; hier steht
  * alles in einer Reihe (Tiffy, 27.11.2026): Auswählen und Hand vorn, dann
  * die Zeichenwerkzeuge, Weitere Werkzeuge, zuletzt Einbinden. Das Schloss
- * steht rechts in der Kopfzeile (WhiteboardAnsicht.vue) -- in der Leiste
+ * steht rechts in der Kopfzeile (BoardFlaeche.vue) -- in der Leiste
  * wurde es auf dem Tablet zu eng.
  * Sie steht als eigene Zeile direkt unter der Kopfzeile, ohne Lücke.
  *
- * Excalidraws eigene Leiste blendet WhiteboardAnsicht.vue aus; gewählt wird
+ * Excalidraws eigene Leiste blendet BoardFlaeche.vue aus; gewählt wird
  * über `setActiveTool`, was gerade gilt, kommt aus dessen `appState`.
  */
 import { ref } from 'vue';
@@ -22,6 +22,8 @@ import {
 defineProps({
   // Excalidraws `activeTool.type`
   aktiv: { type: String, default: 'selection' },
+  // „Einbinden“ nur, wo es etwas einzubinden gibt.
+  einbinden: { type: Boolean, default: true },
 });
 const emit = defineEmits(['waehlen', 'mermaid', 'einbinden']);
 const { t } = useI18n();
@@ -83,8 +85,8 @@ const an = 'bg-marke-leise text-marke';
         <Shapes class="w-4 h-4" />
       </button>
     </div>
-    <span class="w-px h-5 bg-linie mx-0.5 shrink-0" />
-    <button type="button" :class="[knopf, 'text-marke']"
+    <span v-if="einbinden" class="w-px h-5 bg-linie mx-0.5 shrink-0" />
+    <button v-if="einbinden" type="button" :class="[knopf, 'text-marke']"
       :title="t('planning.whiteboard.einbinden')" :aria-label="t('planning.whiteboard.einbinden')"
       @click="emit('einbinden')">
       <ImagePlus class="w-4 h-4" />

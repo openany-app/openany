@@ -42,6 +42,22 @@ impl Notiz {
     pub fn im_papierkorb(&self) -> bool {
         self.papierkorb_at.is_some()
     }
+
+    /// Was die Suche durchsucht. Bei einem Board (openany: boardnotiz.js;
+    /// openany-sync: board.rs) nur der Teil vor den Zeichendaten -- die
+    /// Verweise und die Texte vom Board --, sonst faende „rectangle“ jedes
+    /// Board.
+    pub fn durchsuchbar(&self) -> &str {
+        const KOPF: &str = "---\nopenany: board\n---\n";
+        const MARKE: &str = "%% openany-board\n";
+        if !self.inhalt.starts_with(KOPF) {
+            return &self.inhalt;
+        }
+        match self.inhalt.rfind(MARKE) {
+            Some(ende) => &self.inhalt[..ende],
+            None => &self.inhalt,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

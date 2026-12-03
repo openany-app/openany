@@ -42,7 +42,7 @@ export default {
     laedt: 'Cargando el lienzo …',
     einbinden: 'Insertar',
     alleFreigaben: 'Todo lo compartido',
-    keineFreigaben: 'En este hub todavía no hay nada compartido. Puedes compartir en «Comparticiones».',
+    keineFreigaben: 'En este hub todavía no hay nada compartido. Puedes compartir en «Elementos».',
     leer: 'Aquí no hay nada que se pueda insertar.',
     nichtMehrGeteilt: 'Ya no está compartido',
     karteNotiz: 'Nota',

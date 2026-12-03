@@ -33,6 +33,7 @@ import CalendarImportModal from './CalendarImportModal.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import Willkommen from '@oberflaeche/base/Willkommen.vue';
 import { ausgeblendetLesen, ausgeblendetMerken } from './ausgeblendet';
+import { expandRecurringEvents } from '@oberflaeche/shared/expandEvents';
 
 const props = defineProps({
   // Datenquelle mit den Methodennamen des api-Service (getCalendars,
@@ -41,6 +42,9 @@ const props = defineProps({
   // Ein Kalender, der beim Öffnen sichtbar sein soll -- etwa ein geteilter,
   // den man unter Freigaben eines Hubs angetippt hat.
   fokusKalender: { type: String, default: null },
+  // Ein Termin, der beim Öffnen gleich aufgeschlagen wird: `{ id, tag }` --
+  // etwa von der Startseite. `id` ist die eines Vorkommens (expandEvents).
+  fokusTermin: { type: Object, default: null },
 });
 const api = props.dataSource;
 
@@ -284,8 +288,19 @@ watch(() => `${ladeFenster.value.from}|${ladeFenster.value.to}`, () => loadEvent
 onMounted(() => {
   const gemerkteAnsicht = localStorage.getItem('openany_calendar_view');
   if (ANSICHTEN.includes(gemerkteAnsicht)) viewMode.value = gemerkteAnsicht;
-  loadData();
+  terminAufschlagen();
 });
+
+// An den Tag des Termins, dann laden und ihn aufschlagen. Ein Termin, den
+// es nicht mehr gibt, lässt den Kalender an seinem Tag stehen.
+async function terminAufschlagen() {
+  const fokus = props.fokusTermin;
+  if (fokus?.tag) focusedDate.value = new Date(`${fokus.tag}T00:00:00`);
+  await loadData();
+  if (!fokus?.id) return;
+  const termin = expandRecurringEvents(events.value).find((e) => String(e.id) === String(fokus.id));
+  if (termin) openDetail(termin);
+}
 
 // ---------- Navigation ----------
 // Ein Pfeilpaar, zwei Schrittweiten: In der Wochenansicht wäre ein

@@ -23,8 +23,12 @@ import {
   FileText, Folder, FolderInput, Plus, Trash2, X, Quote,
   Loader2, Download, Pencil, Share2, Undo, Redo,
   Link2, Waypoints, Search, ChevronRight, Tag, Users,
-  AlertTriangle, Check, AlertCircle, FolderSync, FolderOpen, Unlink
+  AlertTriangle, Check, AlertCircle, FolderSync, FolderOpen, Unlink, Presentation,
 } from 'lucide-vue-next';
+// Ein Board ist eine Notiz, die das Board trägt (boardnotiz.js); geöffnet
+// wird es in seiner eigenen Fläche, erst beim ersten Board geladen.
+import { istBoard, leeresBoard } from './boardnotiz';
+const NotizBoard = defineAsyncComponent(() => import('./NotizBoard.vue'));
 
 // Graph + Übersicht nur bei Bedarf laden (hält den Notizen-Chunk klein).
 // Ebenso das Formular der Druckfassung -- es wird selten geöffnet.
@@ -132,6 +136,8 @@ const noteReadOnly = computed(() => openNote.value?.access === 'read' || Boolean
 // Obsidian-Stil: Titel-Liste fürs [[-Autocomplete, Backlinks der offenen
 // Notiz und #Tags (Filter-Chips, Mappen-übergreifend).
 const noteTitles = ref([]);   // [{ id, title }]
+const boardOffen = ref(null);  // die volle Board-Notiz, solange sie offen ist
+const boardModal = ref(null);  // { mode: 'create' } | { mode: 'rename', note }
 const backlinks = ref([]);    // [{ id, title }] – wer verlinkt hierher?
 const backlinksOpen = ref(false); // Chip-Liste eingeklappt (spart Editor-Höhe)
 const tagsOpen = ref(false);  // #Tag-Chips der offenen Notiz eingeklappt
@@ -416,6 +422,11 @@ const openNoteEditor = async (note) => {
       return;
     }
   }
+  // Ein Board öffnet seine eigene Fläche statt des Editors.
+  if (istBoard(full.content)) {
+    boardOffen.value = full;
+    return;
+  }
   // Anhänge + Zitier-Kandidaten der Mappe VOR dem Editor laden, damit
   // ![](pfad)-Bilder beim ersten Rendern aufgelöst werden können.
   await loadNoteContext(full.note_folder_id ?? null);
@@ -558,6 +569,38 @@ const handleCreateNote = async () => {
   }
 };
 
+// --- Boards ---
+const titelVon = (id) => noteTitles.value.find((n) => n.id === id)?.title ?? null;
+
+const submitBoard = async (rawName) => {
+  const name = rawName.trim();
+  if (!name) return;
+  const modal = boardModal.value;
+  boardModal.value = null;
+  try {
+    if (modal?.mode === 'rename') {
+      const res = await api.updateNote(modal.note.id, { title: name });
+      const i = notes.value.findIndex((n) => n.id === modal.note.id);
+      if (i !== -1) notes.value[i] = { ...notes.value[i], title: res.data?.title ?? name };
+      const tIdx = noteTitles.value.findIndex((n) => n.id === modal.note.id);
+      if (tIdx !== -1) noteTitles.value[tIdx] = { id: modal.note.id, title: name };
+      return;
+    }
+    const res = await api.createNote({ title: name, content: leeresBoard(), note_folder_id: currentFolderId.value });
+    notes.value.unshift({ ...res.data, board: true });
+    noteTitles.value.push({ id: res.data.id, title: res.data.title });
+    boardOffen.value = res.data;
+  } catch (e) {
+    toast.error(t('notes.board.anlegenFehler'));
+  }
+};
+
+// Zurück aus dem Board: Datum und Reihenfolge der Liste nachziehen.
+const boardSchliessen = () => {
+  boardOffen.value = null;
+  loadNotes({ reset: true });
+};
+
 const handleDeleteNote = async (note) => {
   if (!(await confirmDialog(t('notes.confirmMoveToTrash', { name: note.title || t('notes.untitled') }), { title: t('notes.moveToTrashTitle'), confirmLabel: t('notes.moveAction') }))) return;
   try {
@@ -692,6 +735,10 @@ const kopfAktionen = computed(() => {
   return currentFolder.value ? folderActions(currentFolder.value) : [];
 });
 const noteActions = (item) => ([
+  // Ein Board hat keinen Editor mit Titelzeile: Umbenennen steht hier.
+  ...(item.board && api.updateNote && item.access !== 'read'
+    ? [{ key: 'rename', icon: Pencil, title: t('notes.rename'), onClick: () => { boardModal.value = { mode: 'rename', note: item }; } }]
+    : []),
   // Ohne deleteNote (geteilte Mappe im Projekt) weder verschieben noch löschen.
   ...(api.deleteNote
     ? [
@@ -769,6 +816,15 @@ onMounted(async () => {
           >
             <Plus class="w-4 h-4" />
             <span>{{ t('notes.newNote') }}</span>
+          </BaseButton>
+
+          <BaseButton
+            v-if="!currentFolderIsOwnerGroup && !nurLesen"
+            @click="boardModal = { mode: 'create' }"
+            groesse="kopf"
+          >
+            <Plus class="w-4 h-4" />
+            <span>{{ t('notes.board.neu') }}</span>
           </BaseButton>
       </div>
     </ModuleHeader>
@@ -958,9 +1014,9 @@ onMounted(async () => {
         >
           <template #icon="{ item }">
             <component
-              :is="item.owner_group ? Users : (item.type === 'folder' ? Folder : FileText)"
+              :is="item.owner_group ? Users : (item.type === 'folder' ? Folder : (item.board ? Presentation : FileText))"
               class="w-6 h-6 shrink-0"
-              :class="item.owner_group ? 'text-slate-400 dark:text-slate-500' : (item.type === 'folder' ? 'text-marke' : 'text-amber-600 dark:text-amber-400')"
+              :class="item.owner_group ? 'text-slate-400 dark:text-slate-500' : (item.type === 'folder' ? 'text-marke' : (item.board ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'))"
             />
           </template>
 
@@ -1005,6 +1061,22 @@ onMounted(async () => {
         </ExplorerTable>
       </template>
     </div>
+
+    <!-- Ein Board, geöffnet: die ganze Fläche (NotizBoard.vue). -->
+    <NotizBoard v-if="boardOffen" :key="boardOffen.id" :data-source="api" :notiz="boardOffen" :titel-von="titelVon" @zurueck="boardSchliessen" />
+
+    <!-- MODAL: Board anlegen / umbenennen -->
+    <NameModal
+      v-if="boardModal"
+      :title="boardModal.mode === 'create' ? t('notes.board.neuTitel') : t('notes.board.umbenennenTitel')"
+      :label="t('notes.board.name')"
+      :placeholder="t('notes.board.namePlatzhalter')"
+      :submit-label="boardModal.mode === 'create' ? t('notes.board.anlegen') : t('notes.save')"
+      :cancel-label="t('notes.cancel')"
+      :initial="boardModal.mode === 'rename' ? (boardModal.note.title ?? '') : ''"
+      @submit="submitBoard"
+      @close="boardModal = null"
+    />
 
     <!-- MODAL: Mappe anlegen / umbenennen -->
     <NameModal

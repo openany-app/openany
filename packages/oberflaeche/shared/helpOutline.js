@@ -19,7 +19,7 @@ export const HELP_OUTLINE = [
   { id: 'notes', subs: [
     { id: 'editor', p: 2 }, { id: 'mappen', p: 2 }, { id: 'wikilinks', p: 2 },
     { id: 'tags', p: 1 }, { id: 'einfuegen', p: 2 }, { id: 'zitate', p: 2 },
-    { id: 'graph', p: 3 }, { id: 'export', p: 1 },
+    { id: 'graph', p: 3 }, { id: 'boards', p: 2 }, { id: 'export', p: 1 },
     { id: 'druckfassung', p: 3 }, { id: 'papierkorb', p: 1 },
     { id: 'verschluesselt', p: 1 }, { id: 'ordner', p: 1 },
   ] },
@@ -62,6 +62,7 @@ export const HELP_OUTLINE = [
     { id: 'meineGeraete', p: 2 }, { id: 'fristen', p: 2 },
     { id: 'speicherGeraet', p: 3 }, { id: 'sicherung', p: 2 },
     { id: 'sofort', p: 1 }, { id: 'signal', p: 2 }, { id: 'tresor', p: 1 },
+    { id: 'aktualisierung', p: 1 },
   ] },
   // Kontakt, Meldeweg, Entscheidungen der Verwaltung, Rechtstexte.
   { id: 'contact', subs: [

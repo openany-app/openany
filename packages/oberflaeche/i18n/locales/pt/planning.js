@@ -42,7 +42,7 @@ export default {
     laedt: 'A carregar a área de desenho …',
     einbinden: 'Inserir',
     alleFreigaben: 'Todas as partilhas',
-    keineFreigaben: 'Ainda não há nada partilhado neste hub. Podes partilhar em «Partilhas».',
+    keineFreigaben: 'Ainda não há nada partilhado neste hub. Podes partilhar em «Elementos».',
     leer: 'Aqui não há nada que se possa inserir.',
     nichtMehrGeteilt: 'Já não partilhado',
     karteNotiz: 'Nota',

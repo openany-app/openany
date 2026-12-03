@@ -434,7 +434,10 @@ async fn lage_von(zustand: &Arc<Zustand>) -> NachrichtenLage {
         let speicher = zustand.speicher.lock().await;
         speicher.ungelesene_nachrichten().unwrap_or(0) + speicher.ungelesene_mails().unwrap_or(0)
     };
-    let ungelesen = lokal + ungelesen_auf_dem_server(zustand).await;
+    // Dazu die Hinweise der App selbst (neue Version, neue_version.rs).
+    let ungelesen = lokal
+        + ungelesen_auf_dem_server(zustand).await
+        + crate::neue_version::ungelesen(&zustand.ordner);
     let fehler = zustand.matrix_fehler.lock().await.clone();
 
     let konten: Vec<KontoLage> = sitzungen(zustand)

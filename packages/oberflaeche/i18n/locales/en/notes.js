@@ -215,4 +215,17 @@ export default {
       misc: 'Other',
     },
   },
+  // Boards unter den Notizen (notizen/NotizBoard.vue).
+  board: {
+    neu: 'Board',
+    neuTitel: 'New board',
+    umbenennenTitel: 'Rename board',
+    name: 'Name',
+    namePlatzhalter: 'e.g. Project plan',
+    anlegen: 'Create',
+    anlegenFehler: 'The board could not be created.',
+    einbindenTitel: 'Add note',
+    keineNotizen: 'There are no other notes in this folder yet.',
+    einbindenHinweis: 'You can add notes from the same folder – so they come along when you share the folder in a hub.',
+  },
 };

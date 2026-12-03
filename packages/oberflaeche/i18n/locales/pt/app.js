@@ -255,7 +255,18 @@ export default {
     keine: 'Tens a versão mais recente.',
     suchen: 'Procurar atualizações',
     fehler: 'Não foi possível verificar – talvez sem ligação.',
-    toast: 'Já está disponível a versão {version} do openany – em Definições → Atualização.',
+    toast: 'Já está disponível a versão {version} do openany – no topo das Definições.',
+  },
+  neueVersion: {
+    titel: 'Nova versão',
+    text: 'Já está disponível a versão {version} do openany. Tens a {aktuell}.',
+    installieren: 'Atualizar agora',
+    herunterladen: 'Transferir',
+    herunterladenHinweis: 'A transferência abre no navegador. Depois abre o ficheiro e instala-o.',
+    installierenHinweis: 'O openany transfere a nova versão, verifica a assinatura e depois reinicia.',
+  },
+  hinweise: {
+    neue_version: 'Já está disponível a versão {version} do openany. Podes obtê-la já no topo das Definições.',
   },
   projekte: {
     ortServer: 'No openany.de',
@@ -296,7 +307,7 @@ export default {
     vonMitglied: 'de um membro',
     stufeEdit: 'ler e editar',
     stufeLesen: 'só leitura',
-    keineFreigaben: 'Ainda nada partilhado.',
+    keineFreigaben: 'Ainda não há elementos.',
     zuruecknehmen: 'Retirar',
     nurLesen: 'Só leitura',
     bearbeitenErlauben: 'Permitir edição',
@@ -385,8 +396,6 @@ export default {
     verschoben: 'Movido para a caixa de entrada. O e-mail está agora no histórico.',
   },
   nachrichten: {
-    wegeEinrichten: 'A conta Matrix e as caixas de correio ligas nas definições. Depois escreves também por essas vias, tudo num só histórico.',
-    einstellungen: 'Definições',
     nurHier: 'Só o histórico deste dispositivo (Matrix, e-mail): {fehler}',
   },
   freigabe: {
@@ -417,20 +426,9 @@ export default {
     aufnahmen: 'nenhuma gravação | 1 gravação | {count} gravações',
     videos: 'nenhum vídeo | 1 vídeo | {count} vídeos',
     neu: {
-      knopf: 'Novo',
-      titel: 'Criar novo',
-      name: 'Nome',
-      dateienWaehlen: 'Escolher ficheiros',
-      gewaehlt: 'nenhum ficheiro escolhido | 1 ficheiro escolhido | {count} ficheiros escolhidos',
-      abwaehlen: 'Limpar seleção',
-      wirdLeer: 'Sem ficheiros é criada uma pasta vazia em Ficheiros.',
-      wird: {
-        files: 'Será uma pasta em Ficheiros.',
-        gallery: 'Será um álbum em Multimédia.',
-        documents: 'Será um dossiê em Documentos.',
-      },
-      anlegen: 'Criar',
-      fehler: 'Não foi possível criar: {grund}',
+      ordner: 'Nova pasta',
+      album: 'Novo álbum',
+      akte: 'Novo dossiê',
     },
     elemente: 'nenhum elemento | 1 elemento | {count} elementos',
     wirdGeholt: 'A ser obtido de outro dispositivo …',
@@ -602,11 +600,11 @@ export default {
     leer: 'Nada aqui.',
     // Überschriften der Freigaben-Liste, in dieser Reihenfolge.
     gruppe: {
-      mappe: 'Pastas de notas',
+      mappe: 'Pastas (Notas & Boards)',
       kalender: 'Calendários',
-      album: 'Álbuns',
-      ordner: 'Pastas',
-      akte: 'Processos',
+      album: 'Álbuns (Multimédia)',
+      ordner: 'Pastas (Ficheiros)',
+      akte: 'Processos (Documentos)',
     },
   },
   mappe: {

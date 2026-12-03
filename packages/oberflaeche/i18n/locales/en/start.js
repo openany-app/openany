@@ -2,8 +2,8 @@
 // Achtung vue-i18n: kein rohes @, | oder { in den Texten (außer Platzhaltern).
 export default {
   seitentitel: 'openany – private, encrypted, on your device first',
-  kopf: 'Your notes, appointments, files and messages – in one place.',
-  unterzeile: 'Private, end-to-end encrypted and on your device first. Free, without ads, without a password.',
+  kopf: 'Your notes, appointments and files. Yours alone.',
+  unterzeile: 'It all belongs to you, only you can read it – and it works even without a server and without a password. No tracking, no profiles.',
   ladenFuer: 'Download for {system}',
   alleDownloads: 'All downloads',
   iosFolgt: 'openany for iPhone and iPad is in the works.',
@@ -14,23 +14,32 @@ export default {
     },
     geraet: {
       titel: 'On your device first',
-      text: 'openany works without internet and without an account. Syncing via openany.de is an offer, not a requirement.',
+      text: 'openany works without internet and without an account. Your devices sync directly on the same Wi-Fi, with no server at all. Syncing via openany.de is an offer, not a requirement.',
     },
     alles: {
       titel: 'Everything in one place',
-      text: 'Notes, calendar, contacts, files, photos, videos and messages – in one app instead of ten.',
+      text: 'Linked notes, calendar, contacts, files, photos and documents – plus your messages via openany, Matrix and your own email account, with PGP if you want. In one app instead of ten.',
     },
     hubs: {
       titel: 'Together in hubs',
-      text: 'Share folders, calendars and albums with others, draw together on a board and chat.',
+      text: 'A protected space for a family, club, team or client project: share note folders, calendars, albums, folders and records, draw together on the board and chat – via openany.de or right where you are.',
     },
     sparsam: {
       titel: 'No password, no email address',
-      text: 'You create your account right in the app, and it is tied to your devices. We store neither email addresses nor IP addresses.',
+      text: 'You create your account in the app, and it is tied to your devices: you unlock a new device with 6 digits on one you already have. We store neither email nor IP addresses. You set up mail and Matrix accounts on the device; it talks to their servers itself.',
+    },
+    beweglich: {
+      titel: 'Your data stays portable',
+      text: 'Calendars as ICS, contacts as vCard, notes on the computer as a Markdown folder for Obsidian or Zettlr. On top, one encrypted file backs up everything at once. You can leave at any time and take everything with you.',
+    },
+    quellcode: {
+      titel: 'Source code you can read',
+      text: 'The app’s code is published on GitHub under the Elastic License 2.0. Every version comes with a checksum, so you can see the file is genuine.',
+      link: 'View the source code',
     },
     frei: {
-      titel: 'Free and without ads',
-      text: 'No subscription, no ads, no selling of data. Every account starts with 100 MB of storage on openany.de.',
+      titel: 'Your data is not our business',
+      text: 'No tracking, no profiles, no selling of data. Every account comes with 100 MB of storage on openany.de to start.',
     },
   },
   downloadsTitel: 'openany for your device',
@@ -76,7 +85,7 @@ export default {
     kalender: 'Calendar',
     hubs: 'Hubs',
     nachrichten: 'Messages',
-    mediathek: 'Media',
+    mediathek: 'Storage',
     dokumente: 'Documents',
     downloads: 'Downloads',
   },
@@ -125,6 +134,7 @@ export default {
             '“Today” right on the home screen',
             'Encrypted like everything else',
             'Repeats such as “every 2 weeks on Tuesday, 5 times”',
+            'On the phone: swipe sideways to change the month, swipe up to see the day’s events',
           ],
           alt: [
             'Month view with example events',
@@ -159,7 +169,7 @@ export default {
         {
           titel: 'A place for your group',
           absaetze: [
-            'A hub belongs to a club, a shared flat, a family or a project. You invite members by their openany name. Name and chat are end-to-end encrypted.',
+            'A hub belongs to a club, a shared flat, a family or a project. You invite members by their openany name – nearby even without an account: both devices show 6 digits, and you confirm them. Name and chat are end-to-end encrypted.',
           ],
           punkte: [
             'Share folders, calendars, albums and records',
@@ -176,7 +186,7 @@ export default {
           ],
           punkte: [
             'Shapes, arrows, text and pen',
-            'Insert images',
+            'Embed shared pictures, notes and files as cards',
             'Simultaneous changes are merged',
           ],
           alt: [
@@ -235,7 +245,7 @@ export default {
           titel: 'Email, with PGP if you want',
           absaetze: [
             'Your existing mailbox becomes the third channel in the list. The device talks to the mail server itself.',
-            'Your contacts’ public OpenPGP keys arrive with their emails – use them to encrypt your replies.',
+            'Public OpenPGP keys belong to the contact: they arrive with emails by themselves and travel along with vCard and CardDAV. When you write encrypted to a new address, openany creates the contact right away.',
           ],
           alt: [
             'Settings: connect an email mailbox',
@@ -245,9 +255,23 @@ export default {
       ],
     },
     mediathek: {
-      augenbraue: 'Media',
-      titel: 'Your pictures, videos and recordings',
+      augenbraue: 'Storage',
+      titel: 'Files, pictures and recordings in one place',
       abschnitte: [
+        {
+          titel: 'One storage, three areas',
+          absaetze: [
+            'Files, media and documents appear one below the other in a single overview. One search finds everything at once, even words inside PDFs.',
+          ],
+          punkte: [
+            'Create new folders, albums and records right in the overview, next to “Add”',
+            'If a folder contains only photos, the app suggests moving it to Media as an album – only if you agree',
+            'You decide per folder what is kept on just one device',
+          ],
+          alt: [
+            'Storage overview with files, media and documents, one name blurred',
+          ],
+        },
         {
           titel: 'Photos, videos and audio in albums',
           absaetze: [
@@ -327,7 +351,29 @@ export default {
   versprechen: {
     augenbraue: 'The promise',
     titel: 'Only you can read it.',
-    text: 'Everything is encrypted on your device before it reaches the server. Hosted in Germany, without ads and without tracking.',
+    text: 'Everything is encrypted on your device before it reaches the server. Hosted in Germany, without tracking and without data trading.',
+  },
+  fragen: {
+    augenbraue: 'Questions',
+    titel: 'Good to know',
+    liste: [
+      {
+        frage: 'What happens if I lose my device?',
+        antwort: 'If you have a second device, you revoke the lost one there, and the key changes. If you only have one, the backup file is the only way back: since there is no password, not even we can restore your account. The app offers you the backup right when you create the account.',
+      },
+      {
+        frage: 'Do I need openany.de?',
+        antwort: 'No. Without an account everything stays on your device, and your devices sync directly on the same Wi-Fi. With an account you also get syncing on the go and hubs with people in other places.',
+      },
+      {
+        frage: 'What does openany.de see of me?',
+        antwort: 'Encrypted content that only your devices can read, and how much storage it takes up. No email address, no IP address, no login details for your mailbox or Matrix account.',
+      },
+      {
+        frage: 'Is openany open source?',
+        antwort: 'The source code is public, but under the Elastic License 2.0. The licence allows reading, checking and changing it, but not offering openany as a service of your own. By the strict definition, it is therefore not open source.',
+      },
+    ],
   },
   downloadsAugenbraue: 'Downloads',
   ios: {

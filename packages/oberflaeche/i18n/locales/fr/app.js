@@ -255,7 +255,18 @@ export default {
     keine: 'Tu as la version la plus récente.',
     suchen: 'Rechercher une mise à jour',
     fehler: 'Vérification impossible – peut-être pas de connexion.',
-    toast: 'La version {version} d’openany est disponible – dans Paramètres → Mise à jour.',
+    toast: 'La version {version} d’openany est disponible – en haut des Paramètres.',
+  },
+  neueVersion: {
+    titel: 'Nouvelle version',
+    text: 'La version {version} d’openany est disponible. Tu as la {aktuell}.',
+    installieren: 'Mettre à jour',
+    herunterladen: 'Télécharger',
+    herunterladenHinweis: 'Le téléchargement s’ouvre dans le navigateur. Ouvre ensuite le fichier et installe-le.',
+    installierenHinweis: 'openany télécharge la nouvelle version, vérifie sa signature puis redémarre.',
+  },
+  hinweise: {
+    neue_version: 'La version {version} d’openany est disponible. Tu peux l’obtenir tout de suite en haut des Paramètres.',
   },
   projekte: {
     ortServer: 'Sur openany.de',
@@ -296,7 +307,7 @@ export default {
     vonMitglied: 'd’un membre',
     stufeEdit: 'lecture et modification',
     stufeLesen: 'lecture seule',
-    keineFreigaben: 'Pas encore de partages.',
+    keineFreigaben: 'Pas encore d’éléments.',
     zuruecknehmen: 'Retirer',
     nurLesen: 'Lecture seule',
     bearbeitenErlauben: 'Autoriser la modification',
@@ -385,8 +396,6 @@ export default {
     verschoben: 'Déplacé dans la boîte de réception. L’e-mail figure maintenant dans le fil.',
   },
   nachrichten: {
-    wegeEinrichten: 'Tu connectes le compte Matrix et les boîtes mail dans les paramètres. Ensuite, tu écris aussi par ces voies, tout dans un même fil.',
-    einstellungen: 'Paramètres',
     nurHier: 'Seulement le fil de cet appareil (Matrix, e-mail) : {fehler}',
   },
   freigabe: {
@@ -417,20 +426,9 @@ export default {
     aufnahmen: 'aucun enregistrement | 1 enregistrement | {count} enregistrements',
     videos: 'aucune vidéo | 1 vidéo | {count} vidéos',
     neu: {
-      knopf: 'Nouveau',
-      titel: 'Créer',
-      name: 'Nom',
-      dateienWaehlen: 'Choisir des fichiers',
-      gewaehlt: 'aucun fichier choisi | 1 fichier choisi | {count} fichiers choisis',
-      abwaehlen: 'Annuler la sélection',
-      wirdLeer: 'Sans fichiers, un dossier vide est créé dans Fichiers.',
-      wird: {
-        files: 'Cela devient un dossier dans Fichiers.',
-        gallery: 'Cela devient un album dans Médias.',
-        documents: 'Cela devient un classeur dans Documents.',
-      },
-      anlegen: 'Créer',
-      fehler: 'Création impossible : {grund}',
+      ordner: 'Nouveau dossier',
+      album: 'Nouvel album',
+      akte: 'Nouveau classeur',
     },
     elemente: 'aucun élément | 1 élément | {count} éléments',
     wirdGeholt: 'Récupération depuis un autre appareil …',
@@ -602,11 +600,11 @@ export default {
     leer: 'Rien ici.',
     // Überschriften der Freigaben-Liste, in dieser Reihenfolge.
     gruppe: {
-      mappe: 'Dossiers de notes',
+      mappe: 'Dossiers (Notes & Boards)',
       kalender: 'Agendas',
-      album: 'Albums',
-      ordner: 'Dossiers',
-      akte: 'Classeurs',
+      album: 'Albums (Médias)',
+      ordner: 'Dossiers (Fichiers)',
+      akte: 'Classeurs (Documents)',
     },
   },
   mappe: {

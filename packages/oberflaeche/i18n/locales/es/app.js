@@ -255,7 +255,18 @@ export default {
     keine: 'Tienes la versión más reciente.',
     suchen: 'Buscar actualizaciones',
     fehler: 'No se pudo comprobar; quizá no hay conexión.',
-    toast: 'Ya está disponible la versión {version} de openany: en Ajustes → Actualización.',
+    toast: 'Ya está disponible la versión {version} de openany: arriba en Ajustes.',
+  },
+  neueVersion: {
+    titel: 'Nueva versión',
+    text: 'Ya está disponible la versión {version} de openany. Tienes la {aktuell}.',
+    installieren: 'Actualizar ahora',
+    herunterladen: 'Descargar',
+    herunterladenHinweis: 'La descarga se abre en el navegador. Después abre el archivo e instálalo.',
+    installierenHinweis: 'openany descarga la nueva versión, comprueba su firma y después se reinicia.',
+  },
+  hinweise: {
+    neue_version: 'Ya está disponible la versión {version} de openany. Puedes obtenerla ahora mismo arriba en Ajustes.',
   },
   projekte: {
     ortServer: 'En openany.de',
@@ -296,7 +307,7 @@ export default {
     vonMitglied: 'de un miembro',
     stufeEdit: 'leer y editar',
     stufeLesen: 'solo lectura',
-    keineFreigaben: 'Aún no hay nada compartido.',
+    keineFreigaben: 'Aún no hay elementos.',
     zuruecknehmen: 'Retirar',
     nurLesen: 'Solo lectura',
     bearbeitenErlauben: 'Permitir edición',
@@ -385,8 +396,6 @@ export default {
     verschoben: 'Movido a la bandeja de entrada. El correo ya está en el historial.',
   },
   nachrichten: {
-    wegeEinrichten: 'La cuenta de Matrix y los buzones de correo se conectan en los ajustes. Después escribes también por esas vías, todo en un mismo historial.',
-    einstellungen: 'Ajustes',
     nurHier: 'Solo el historial de este dispositivo (Matrix, correo): {fehler}',
   },
   freigabe: {
@@ -417,20 +426,9 @@ export default {
     aufnahmen: 'ninguna grabación | 1 grabación | {count} grabaciones',
     videos: 'ningún vídeo | 1 vídeo | {count} vídeos',
     neu: {
-      knopf: 'Nuevo',
-      titel: 'Crear nuevo',
-      name: 'Nombre',
-      dateienWaehlen: 'Elegir archivos',
-      gewaehlt: 'ningún archivo elegido | 1 archivo elegido | {count} archivos elegidos',
-      abwaehlen: 'Quitar selección',
-      wirdLeer: 'Sin archivos se crea una carpeta vacía en Archivos.',
-      wird: {
-        files: 'Será una carpeta en Archivos.',
-        gallery: 'Será un álbum en Medios.',
-        documents: 'Será un expediente en Documentos.',
-      },
-      anlegen: 'Crear',
-      fehler: 'No se pudo crear: {grund}',
+      ordner: 'Nueva carpeta',
+      album: 'Nuevo álbum',
+      akte: 'Nuevo expediente',
     },
     elemente: 'ningún elemento | 1 elemento | {count} elementos',
     wirdGeholt: 'Se está trayendo de otro dispositivo …',
@@ -602,11 +600,11 @@ export default {
     leer: 'Aquí no hay nada.',
     // Überschriften der Freigaben-Liste, in dieser Reihenfolge.
     gruppe: {
-      mappe: 'Carpetas de notas',
+      mappe: 'Carpetas (Notas & Boards)',
       kalender: 'Calendarios',
-      album: 'Álbumes',
-      ordner: 'Carpetas',
-      akte: 'Expedientes',
+      album: 'Álbumes (Medios)',
+      ordner: 'Carpetas (Archivos)',
+      akte: 'Expedientes (Documentos)',
     },
   },
   mappe: {

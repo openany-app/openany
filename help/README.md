@@ -30,7 +30,7 @@ Because your account has no password, a backup file is the only way back if you 
 
 ### The home page
 
-The home page shows compact tiles of all modules: today’s events, the address book with search, the three most recently edited notes, the three latest files with the storage used, and your hubs. Each tile leads into its module.
+The home page shows compact tiles of all modules: today’s events, the address book with search, the three most recently edited notes, the three latest files with the storage used, and your hubs. Tapping an entry opens it directly – the event, the note, the file or the hub; “Show all” leads into the module. In the address book, search shows matching contacts as you type.
 
 ### Menu and layout
 
@@ -76,11 +76,17 @@ In notes of this folder the editor suggests matching sources as you cite and put
 
 ### Graph view
 
-The graph view draws your notes as a network: every note is a dot, every wikilink a connection. The dots are coloured by top-level folder, so related areas are recognisable by colour alone; hollow dots are notes without any connection, and the more links a note has, the bigger its dot.
+The graph view draws your notes as a network: every note is a dot, every wikilink a connection. The dots are coloured by top-level folder, so related areas are recognisable by colour alone; hollow dots are notes without any connection, and the more links a note has, the bigger its dot. Boards appear as rounded squares, connected to the notes placed on them.
 
 Each top-level folder is a level. If there are several, you pick one or more in the legend below the graph – "All levels" takes them all, "None" clears the selection. Instead of a level, a tag can be the way in: the bar below lists the tags with their count, and a selected tag shows all notes carrying it, with the tag as a grey diamond. Once levels are selected, the bar only lists the tags that occur in them. Until you choose something the graph stays empty, so large collections are not built all at once; "Show all tags" brings in all tags of the bar at once.
 
 On a computer you zoom with the plus/minus buttons in the top right or the mouse wheel and pan by holding the mouse button; on the phone you zoom with two fingers and pan with one. Another button resets the view. Clicking a dot (without dragging) opens the note. Clicking a tag filters the note list by it.
+
+### Boards
+
+Next to “+ Note” there is “+ Board”: a drawing canvas with the same tools as a hub’s board. A board sits in a folder like a note, has its own icon in the list and can be renamed, moved and deleted there; it saves itself shortly after each change. With “Add” you place notes from the same folder on the board as cards; tapping a card opens the note on top. “Export image” in the menu puts the drawing as PNG or SVG into the album “Boards” under Media.
+
+Added notes are linked to the board: in the graph it appears as a rounded square with lines to them, and the notes list it among their backlinks. Search also finds the texts on the board. If two devices changed the same board, the app merges both – each element takes its latest version, and what was deleted stays deleted. When you share the folder in a hub, the board comes along; with “edit” the members draw too. Boards are left out of the print version.
 
 ### PDF export
 
@@ -112,7 +118,7 @@ In the app on your computer you can connect one of your folders to a directory: 
 
 Storage has three areas: Files for anything at all, Media for photos, videos and audio, and Documents for paperwork in dossiers. When you open Storage you see all three one below the other with their folders, albums and dossiers, and below them whatever is in none of them. Tapping a tab at the top shows only that area; tapping it again, or the symbol on the left, takes you back to the overview. When you switch tabs, the other area stays as you left it.
 
-In the overview each area has “Add”, Media also the camera and audio recording, Documents scanning with text recognition. What you add there goes to the top level of the area, and afterwards you are in that area.
+In the overview each area has “Add”, Media also the camera and audio recording, Documents scanning with text recognition. What you add there goes to the top level of the area, and afterwards you are in that area. Next to it, “New folder”, “New album” or “New dossier” creates a new container in that area right away.
 
 ### Folders that fit better elsewhere
 
@@ -242,15 +248,15 @@ In the “Items” tab, “Share” shares a notes folder, an album or a folder 
 
 Albums and folders are shared for viewing only: members open them in the hub, see sub-albums and subfolders, open images and PDFs, and use “Take over” to put a copy into their own storage under “From hubs”. Only you can change them.
 
-Notes folders are shared with the level “view” or “edit”. Members open them in the usual note editor and also see the images in them; with “edit” they change notes and add new ones. For now only the owner of the folder can insert images.
+Notes folders are shared with the level “view” or “edit”. Members open them in the usual note editor and also see the images in them; with “edit” they change notes and add new ones. For now only the owner of the folder can insert images. Boards in the folder come along; with “edit” the members draw on them too.
 
 ### Sharing calendars
 
-Under “Shared”, “Share” (nearby: “Share something”) also shares one of your calendars with the hub. It then appears in the list under “Calendars”; tapping it opens it in the calendar – for members under “From hubs”. With “view” they can only read it; with “edit” they can add, change and delete events. Only you can change the calendar itself. If two people change the same event at the same time, the second version is kept next to it as a copy, with “Conflict”, date and time in the title. Everything is encrypted with a key of its own. The X next to the calendar stops sharing; your calendar stays. Without openany.de, members get it once they sync nearby – read only there; subscribed calendars can only be shared that way.
+Under “Items”, “Share” (nearby: “Share something”) also shares one of your calendars with the hub. It then appears in the list under “Calendars”; tapping it opens it in the calendar – for members under “From hubs”. With “view” they can only read it; with “edit” they can add, change and delete events. Only you can change the calendar itself. If two people change the same event at the same time, the second version is kept next to it as a copy, with “Conflict”, date and time in the title. Everything is encrypted with a key of its own. The X next to the calendar stops sharing; your calendar stays. Without openany.de, members get it once they sync nearby – read only there; subscribed calendars can only be shared that way.
 
 ### Board
 
-Every hub has exactly one board – a shared canvas created together with the hub. Tapping “Board” opens it; “Back” returns to the tab you came from. All members draw, write and arrange on it; saving happens by itself shortly after every change. With “Embed” you place shared images, notes and files of the hub on the board as a card. The tools are in the bar below “Board”, with “Embed” at its right end. The lock at the top right keeps a tool active until you release it.
+Every hub has exactly one board – a shared canvas created together with the hub. Tapping “Board” opens it; “Back” returns to the tab you came from. All members draw, write and arrange on it; saving happens by itself shortly after every change. With “Embed” you place shared images, notes and files of the hub on the board as a card. The tools are in the bar below “Board”, with “Embed” at its right end. The lock at the top right keeps a tool active until you release it. “Export image” in the menu puts the drawing as PNG or SVG into the album “Boards” under Media.
 
 If several people draw at the same time, the app merges their changes: each element takes its newest version, and deleted stays deleted. With members nearby you draw together live and see each other’s pointers; otherwise the changes arrive with the next sync. The board is end-to-end encrypted.
 
@@ -268,7 +274,7 @@ Clicking a link takes you straight to its target: into the note, into the folder
 
 "+ Hub" creates a hub on this device. If the device is connected to openany.de, it goes there right away too – the list then shows a small cloud next to it. Whoever founded a hub switches this on and off under Settings → Sync → "Hubs on openany.de". Switched off, it syncs nearby only; on openany.de the hub, chat, planning and shares are deleted. With the cloud, you invite members by their openany name (owners only, and only people who have synced the app with openany.de at least once). Without it, you invite under "Invite a member nearby": Openany must be open on the other device, on the same Wi-Fi or hotspot, and both devices show the same six digits, which you compare and confirm. The hub is managed by the owner's devices; if there is only one, the app warns you – pair a second device of your own beforehand. When you delete a hub, this is first signed into its member list; only from that do the other members’ devices know it is gone. If openany.de reports a hub as deleted without this record, it stays on your device and keeps syncing nearby.
 
-Members share their own notes folders, folders and albums into the hub under "Share something", read-only at first. Notes folders can also be shared for editing: then only one person edits a note at a time, and it is saved on the device of the person who owns the folder – if that device is not nearby, the note stays read-only. The chat reaches everyone nearby at once, the others at the next sync. The board travels along the same way.
+Members share their own notes folders, folders and albums into the hub under "Share something", read-only at first. Notes folders can also be shared for editing: then only one person edits a note at a time, and it is saved on the device of the person who owns the folder – if that device is not nearby, the note stays read-only. The chat reaches everyone nearby at once, the others at the next sync. The board travels along the same way. The same applies to boards in such a folder; there everyone nearby draws at the same time.
 
 You sync the rest with "Sync" as soon as a member is nearby. The owner can remove members; anyone who wants to leave does so with "Leave", which only works when another member is nearby to learn of it. What departed members had shared disappears for the others; what they already had stays on their devices.
 
@@ -276,7 +282,7 @@ You sync the rest with "Sync" as soon as a member is nearby. The owner can remov
 
 ### Direct messages
 
-You open your messages from the menu. With "Message" at the top right you write to any other user directly – their Openany name is all you need. Links in messages are clickable.
+You open your messages from the menu. With "Message" at the top right you write to any other user directly – their Openany name is all you need. Links in messages are clickable. At the top there are also “Address book” and “Settings”; the latter leads straight to the settings for messages, where you connect Matrix and email.
 
 Under every received message, "Reply" opens the editor with the sender already filled in, on the same channel the message came through. Long messages are collapsed; "Read more" shows them in full. The unread counter on the menu button shows whether something new is waiting.
 
@@ -415,6 +421,10 @@ If openany is closed or in the background and "Notify immediately" is on, a syst
 ### Credentials and keys in the vault
 
 What this device uses to identify itself to Openany and other devices is kept locked on the device; the key to it stays in the system keychain – the Keystore on Android, and on the computer the macOS Keychain, Windows Credential Manager or the Secret Service on Linux. Your mailbox passwords and your secret OpenPGP keys are kept there too. "Disconnect" only removes the credentials here – a device is revoked for good under “My devices”.
+
+### New version
+
+When a new version of Openany is available, the tile “New version” appears at the very top of Settings: on a computer, “Update now” updates the app right away and restarts it; on a phone, “Download” opens the new version in the browser. In addition, a short message from openany arrives in Messages once per version – even without an account, because it is created in the app itself and stays on the device.
 
 ## Reporting, rules and contact
 

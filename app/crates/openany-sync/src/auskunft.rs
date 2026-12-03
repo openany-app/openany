@@ -227,6 +227,33 @@ impl<'a> Auskunft<'a> {
                     "updated"
                 }
             }
+            // Ein Board (board.rs) wird je Element zusammengefuehrt. Neu fuer
+            // beide Seiten, also ins Protokoll: Es geht beim naechsten Lauf
+            // zurueck.
+            Entscheidung::Konflikt
+                if hiesige
+                    .as_ref()
+                    .is_some_and(|n| crate::board::ist_board(&n.inhalt))
+                    && crate::board::zusammenfuehren(
+                        &hiesige.as_ref().expect("eben geprueft").inhalt,
+                        &inhalt,
+                        &|_| None,
+                    )
+                    .is_some() =>
+            {
+                let n = hiesige.clone().expect("eben geprueft");
+                let titel = |id: &str| self.speicher.notiz(id).ok().flatten().map(|n| n.titel);
+                let zusammen = crate::board::zusammenfuehren(&n.inhalt, &inhalt, &titel)
+                    .expect("eben geprueft");
+                self.speicher.notiz_schreiben(
+                    &Notiz {
+                        inhalt: zusammen,
+                        ..n
+                    },
+                    Protokoll::Merken,
+                )?;
+                "updated"
+            }
             // Der hiesige Stand bleibt unangetastet; die fremde Fassung kommt
             // als eigene Notiz daneben -- und ins Protokoll, denn drueben
             // kennt sie niemand.

@@ -3,7 +3,7 @@
 // Nachrichten, Adressbuch, Projekte) statt der vollen Modul-Ansichten. Welche
 // Kacheln erscheinen, gibt die Anwendung über `moduleIds` vor; die Daten
 // kommen gebündelt aus `getDashboard()`.
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { expandRecurringEvents } from '@oberflaeche/shared/expandEvents';
 import { formatTime, getLocalDateString } from '@oberflaeche/shared/date';
@@ -11,6 +11,7 @@ import { formatBytes } from '@oberflaeche/shared/format';
 import { DEFAULT_CALENDAR_COLOR } from '@oberflaeche/shared/calendarColors';
 import { ausgeblendetLesen } from '@oberflaeche/kalender/ausgeblendet';
 import { formatDateShort } from '@oberflaeche/shared/date';
+import { passt } from '@oberflaeche/shared/textsuche';
 import {
   CalendarDays, FileText, HardDrive, Orbit, ArrowRight, Loader2,
   Folder, Archive, Image as ImageIcon, Users, Mail, Contact, UserPlus, Search,
@@ -22,6 +23,7 @@ const props = defineProps({
   moduleIds: { type: Array, required: true },
   // getDashboard() – dieselbe Antwort wie /api/dashboard. Das Programm
   // liefert sie aus seiner SQLite, und nur für die Module, die es trägt.
+  // Optional getContacts() für die Treffer unter der Adressbuch-Suche.
   dataSource: { type: Object, required: true },
 });
 // Wohin ein Klick führt, meldet die Kachel als Ziel; die Anwendung
@@ -67,19 +69,48 @@ const calendarColor = (calendarId) =>
 
 const eventTime = (e) => (e.is_all_day ? '' : formatTime(e.start_date));
 
+// Ein Termin führt in den Kalender, an seinen Tag, und schlägt ihn auf.
+const terminZiel = (e) => ({ path: '/calendar', query: { termin: String(e.id), tag: getLocalDateString(new Date(e.start_date)) } });
+
 const zoneIcon = (zone) => ({ documents: Archive, galerie: ImageIcon })[zone] ?? Folder;
-const zoneLink = (zone) => ({ documents: '/files#dokumente', galerie: '/files#mediathek' })[zone] ?? '/files#dateien';
+const zoneHash = (zone) => ({ documents: 'dokumente', galerie: 'mediathek' })[zone] ?? 'dateien';
+// Eine Datei führt in ihren Ordner (ihre Akte, ihr Album) und öffnet sich dort.
+const dateiZiel = (f) => ({
+  path: '/files',
+  hash: zoneHash(f.zone),
+  query: { datei: String(f.id), ...(f.folder_id != null ? { ordner: String(f.folder_id) } : {}) },
+});
 
 // Nachrichten: Absender ist bei eingegangenen Matrix-Nachrichten kein Konto
 // hier – dann steht die fremde Kennung in `peer`.
 const senderName = (m) => m.sender?.name || m.peer || t('home.dashboard.unknownSender');
 
-// Adressbuch: Die Kachel zeigt keine Kontakte, sondern führt zur Suche.
+// Adressbuch: Die Kachel zeigt keine Kontakte, bis man tippt -- dann wie
+// die Suche im Adressbuch die passenden Namen darunter. Geladen wird beim
+// ersten Buchstaben, nicht mit der Startseite.
 const kontaktSuche = ref('');
+const alleKontakte = ref(null);
+let kontakteLaden = null;
+const TREFFER = 5;
+const kontaktTreffer = computed(() => {
+  const q = kontaktSuche.value.trim();
+  if (!q || !alleKontakte.value) return [];
+  return alleKontakte.value.filter((k) => passt(k.display_name, q));
+});
+watch(kontaktSuche, (q) => {
+  if (!q.trim() || alleKontakte.value || kontakteLaden || !api.getContacts) return;
+  kontakteLaden = api.getContacts()
+    .then((res) => { alleKontakte.value = res.data ?? []; })
+    .catch(() => { alleKontakte.value = []; });
+});
 const kontakteSuchen = () => {
   // Ein Formular: Die Kachel meldet das Ziel samt Suche, die Anwendung navigiert.
   emit('oeffnen', { path: '/contacts', query: { suche: kontaktSuche.value.trim() } });
 };
+const kontaktOeffnen = (k) => {
+  emit('oeffnen', { path: '/contacts', query: { suche: kontaktSuche.value.trim(), kontakt: String(k.id) } });
+};
+const initialen = (name) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 </script>
 
 <template>
@@ -103,7 +134,7 @@ const kontakteSuchen = () => {
         <p v-if="!heute.length" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noEventsToday') }}</p>
         <ul v-else class="space-y-1">
           <li v-for="e in heute" :key="e.id">
-            <button type="button" @click="emit('oeffnen', '/calendar')"
+            <button type="button" @click="emit('oeffnen', terminZiel(e))"
               class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
               <span class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: calendarColor(e.calendar_id) }"></span>
               <span class="flex-1 min-w-0 text-sm font-bold text-schrift truncate">{{ e.title }}</span>
@@ -123,8 +154,8 @@ const kontakteSuchen = () => {
           <button type="button" @click="emit('oeffnen', '/contacts')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
         </div>
         <p v-if="data.contacts.total === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noContacts') }}</p>
-        <!-- Keine Namen auf der Startseite, nur der Weg zur Suche: Getippt
-             wird hier, gesucht drüben (Contacts.vue liest `?suche`). -->
+        <!-- Namen erst, wenn man tippt: darunter die Treffer, Enter führt
+             mit der Suche ins Adressbuch. -->
         <form v-else role="search" class="relative" @submit.prevent="kontakteSuchen">
           <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
           <input v-model="kontaktSuche" type="search" :placeholder="t('contacts.searchPlaceholder')"
@@ -136,6 +167,21 @@ const kontakteSuchen = () => {
             <ArrowRight class="w-4 h-4" />
           </button>
         </form>
+        <template v-if="kontaktSuche.trim() && alleKontakte">
+          <p v-if="!kontaktTreffer.length" class="pt-3 text-center text-sm text-slate-400">{{ t('contacts.noMatch', { suche: kontaktSuche.trim() }) }}</p>
+          <ul v-else class="mt-2 space-y-1">
+            <li v-for="k in kontaktTreffer.slice(0, TREFFER)" :key="k.id">
+              <button type="button" @click="kontaktOeffnen(k)" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                <img v-if="k.photo?.url" :src="k.photo.url" alt="" class="w-7 h-7 shrink-0 rounded-full object-cover bg-auflage" />
+                <span v-else class="w-7 h-7 shrink-0 rounded-full bg-marke-leise text-marke flex items-center justify-center text-[10px] font-extrabold">{{ initialen(k.display_name) }}</span>
+                <span class="flex-1 min-w-0 text-sm font-bold text-schrift truncate">{{ k.display_name }}</span>
+              </button>
+            </li>
+            <li v-if="kontaktTreffer.length > TREFFER">
+              <button type="button" @click="kontakteSuchen" class="w-full text-left px-2 py-1.5 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.moreContacts', { count: kontaktTreffer.length - TREFFER }) }}</button>
+            </li>
+          </ul>
+        </template>
         <div class="mt-3 pt-3 border-t border-linie flex items-center justify-between text-xs font-bold text-leise">
           <span>{{ t('home.dashboard.contactsTotal', { count: data.contacts.total }, data.contacts.total) }}</span>
           <button type="button" @click="emit('oeffnen', { path: '/contacts', query: { neu: '1' } })" class="flex items-center gap-1 text-marke hover:underline"><UserPlus class="w-3.5 h-3.5" /> {{ t('home.dashboard.newContact') }}</button>
@@ -175,7 +221,7 @@ const kontakteSuchen = () => {
         <p v-if="data.files.length === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noFiles') }}</p>
         <ul v-else class="space-y-1">
           <li v-for="f in data.files.slice(0, DREI)" :key="f.id">
-            <button type="button" @click="emit('oeffnen', zoneLink(f.zone))" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+            <button type="button" @click="emit('oeffnen', dateiZiel(f))" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
               <component :is="zoneIcon(f.zone)" class="w-4 h-4 text-slate-400 shrink-0" />
               <span class="flex-1 min-w-0 text-sm font-bold text-schrift truncate">{{ f.name }}</span>
               <span class="text-xs font-semibold text-slate-400 shrink-0">{{ formatBytes(f.size) }}</span>

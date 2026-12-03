@@ -13,6 +13,7 @@
 // Kapiteln: Der Text läuft durch.
 //
 // Wie notizAlsPdf.js nur über einen dynamischen Import (notesSources.js).
+import { istBoard } from '../notizen/boardnotiz';
 import { markdownZuTypst, bildpfade, ohneTitelzeile } from './markdownZuTypst';
 import { bilderHolen } from './bilder';
 import { druckfassungVorlage, SATZBREITE_CM } from './druckfassungVorlage';
@@ -105,7 +106,10 @@ async function alleNotizen(quelle, mappeId) {
   // Die Inhalte -- die Liste bringt nur Titel mit.
   const notizen = [];
   for (const eintrag of liste) {
+    // Ein Board gehört nicht ins Buch -- sein Text ist eine Zeichnung.
+    if (eintrag.board) continue;
     const { data } = await quelle.getNote(eintrag.id);
+    if (istBoard(data.content)) continue;
     notizen.push({ titel: data.title || eintrag.title || '', inhalt: data.content ?? '' });
   }
   return notizen;

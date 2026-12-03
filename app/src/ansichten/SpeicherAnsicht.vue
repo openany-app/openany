@@ -13,12 +13,11 @@
  * die Auswahl des Systems, am Schreibtisch an das Standardprogramm. Im
  * Betrachter steht „Mit anderem Programm öffnen" auch für alles andere.
  */
-import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
-import { Cloud, CloudOff, FileText, Folder as FolderIcon, Image as ImageIcon, Pin, PinOff, Search, Upload } from 'lucide-vue-next';
+import { Cloud, CloudOff, FileText, Folder as FolderIcon, Image as ImageIcon, Pin, PinOff, Plus, Search, Upload } from 'lucide-vue-next';
 import { useToast } from '@oberflaeche/composables/useToast';
-import { nachDemSchliessen } from '@oberflaeche/composables/verlaufsrahmen';
 import ModuleHeader from '@oberflaeche/base/ModuleHeader.vue';
 import ModulePage from '@oberflaeche/base/ModulePage.vue';
 import BaseModal from '@oberflaeche/base/BaseModal.vue';
@@ -30,7 +29,6 @@ import DateiArbeitsflaeche from '@oberflaeche/speicher/DateiArbeitsflaeche.vue';
 import SpeicherSuche from '@oberflaeche/speicher/SpeicherSuche.vue';
 import SpeicherUebersicht from '@oberflaeche/speicher/SpeicherUebersicht.vue';
 import WechselFrage from '@oberflaeche/speicher/WechselFrage.vue';
-import NeuAnlegen from '@oberflaeche/speicher/NeuAnlegen.vue';
 import { inhaltsleser } from '@oberflaeche/speicher/inhaltsleser';
 import GalerieArbeitsflaeche from '@oberflaeche/galerie/GalerieArbeitsflaeche.vue';
 import TexterkennungDialoge from '@oberflaeche/texterkennung/TexterkennungDialoge.vue';
@@ -75,33 +73,6 @@ function imBereich(tab, aktion) {
 // wechselt in den Bereich.
 const medienMenue = computed(() => flaechen.gallery.value?.hinzufuegenMenue
     ?.map((a) => ({ ...a, onClick: () => imBereich('gallery', () => a.onClick()) })) ?? null);
-/*
- * „+ NEU“: Album, Akte oder Ordner anlegen (was, sagt NeuAnlegen.vue) und
- * die gewählten Dateien hineinlegen -- in der Arbeitsfläche, damit man sieht,
- * was ankommt.
- */
-const neuOffen = ref(false);
-const neuLaeuft = ref(false);
-async function neuAnlegen({ name, dateien, bereich }) {
-    neuLaeuft.value = true;
-    let ziel;
-    try {
-        ziel = bereich === 'gallery'
-            ? { album: (await galerie.createAlbum({ name })).data.id }
-            : { ordner: (await quelle.createFolder(null, name, bereich)).data };
-    } catch (e) {
-        toast.error(t('app.speicherAnsicht.neu.fehler', { grund: String(e) }));
-        return;
-    } finally {
-        neuLaeuft.value = false;
-    }
-    // Erst den Dialog ganz schließen, dann hinein (siehe verlaufsrahmen.js).
-    neuOffen.value = false;
-    await nextTick();
-    await nachDemSchliessen();
-    imBereich(bereich, (f) => f.ablegen(dateien, ziel));
-}
-
 // Tonaufnahmen landen in ihrem Album, ohne dass man den Bereich wechselt.
 function tonGespeichert() {
     flaechen.gallery.value?.neuLaden();
@@ -136,7 +107,8 @@ const sprungFuer = (tab) => (sprung.value?.tab === tab ? sprung.value : null);
 
 function vonAussen(s) {
     if (!s?.tab) return;
-    if (s.datei) springen({ tab: s.tab, ordner: s.ordner ?? null, datei: s.datei });
+    if (s.datei && s.tab === 'gallery') springen({ tab: 'gallery', album: s.ordner ?? null, bild: s.datei });
+    else if (s.datei) springen({ tab: s.tab, ordner: s.ordner ?? null, datei: s.datei });
     else bereichWaehlen(s.tab);
     emit('start-verbraucht');
 }
@@ -336,14 +308,20 @@ onBeforeUnmount(schliessen);
                    @oeffnen="zuTreffer" @ordner="(f) => zuTreffer(f, { zumWeg: true })" @schliessen="sucheOffen = false" />
 
     <SpeicherUebersicht v-else-if="!aktiv" ref="uebersicht" :dateien="quelle" :galerie="galerie"
-                        @oeffnen="springen" @neu="neuOffen = true">
+                        @oeffnen="springen">
       <!-- Wie das Menü bei den Medien: auf schmalen Bildschirmen nur das Symbol. -->
       <template #files>
+        <BaseButton groesse="kopf" variant="secondary" :title="t('app.speicherAnsicht.neu.ordner')" @click="imBereich('files', (f) => f.neuerOrdner())">
+          <Plus class="w-4 h-4" /><span class="hidden sm:inline">{{ t('app.speicherAnsicht.neu.ordner') }}</span>
+        </BaseButton>
         <BaseButton groesse="kopf" variant="secondary" @click="imBereich('files', (f) => f.hinzufuegen())">
           <Upload class="w-4 h-4" /><span class="hidden sm:inline">{{ t('files.lokal.upload') }}</span>
         </BaseButton>
       </template>
       <template #gallery>
+        <BaseButton groesse="kopf" variant="secondary" :title="t('app.speicherAnsicht.neu.album')" @click="imBereich('gallery', (f) => f.neuesAlbum())">
+          <Plus class="w-4 h-4" /><span class="hidden sm:inline">{{ t('app.speicherAnsicht.neu.album') }}</span>
+        </BaseButton>
         <AktionenMenue v-if="medienMenue" :actions="medienMenue" :label="t('albums.detail.lokal.upload')" :icon="Upload" />
         <BaseButton v-else groesse="kopf" variant="secondary" @click="imBereich('gallery', (f) => f.hinzufuegen())">
           <Upload class="w-4 h-4" /><span class="hidden sm:inline">{{ t('albums.detail.lokal.upload') }}</span>
@@ -352,6 +330,9 @@ onBeforeUnmount(schliessen);
         <TonAufnahme :aufnehmer="galerie.tonAufnehmer ?? null" :aufnahme-album="galerie.kameraAlbum" @gespeichert="tonGespeichert" />
       </template>
       <template #documents>
+        <BaseButton groesse="kopf" variant="secondary" :title="t('app.speicherAnsicht.neu.akte')" @click="imBereich('documents', (f) => f.neuerOrdner())">
+          <Plus class="w-4 h-4" /><span class="hidden sm:inline">{{ t('app.speicherAnsicht.neu.akte') }}</span>
+        </BaseButton>
         <BaseButton groesse="kopf" variant="secondary" @click="imBereich('documents', (f) => f.hinzufuegen())">
           <Upload class="w-4 h-4" /><span class="hidden sm:inline">{{ t('documents.lokal.upload') }}</span>
         </BaseButton>
@@ -374,7 +355,6 @@ onBeforeUnmount(schliessen);
                            :oeffnen="sprungFuer('documents')" @geoeffnet="sprung = null" />
     </section>
 
-    <NeuAnlegen v-if="neuOffen" :laeuft="neuLaeuft" @anlegen="neuAnlegen" @close="neuOffen = false" />
     <TexterkennungDialoge :texterkennung="texterkennung" />
 
     <BaseModal v-if="betrachter" :title="betrachter.datei.name" size="lg" @close="schliessen">

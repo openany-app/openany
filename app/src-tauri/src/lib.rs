@@ -80,6 +80,7 @@ mod hintergrund;
 mod hintergrunddienste;
 mod mailbefehle;
 mod nachrichtenbefehle;
+mod neue_version;
 mod postausgang;
 mod projektbefehle;
 mod projektchat;
@@ -1024,7 +1025,13 @@ pub struct NotizKurz {
     note_folder_id: Option<u32>,
     updated_at: String,
     access: &'static str,
+    /// Ein Board (packages/oberflaeche/notizen/boardnotiz.js): Die Liste
+    /// kommt ohne Inhalt, das Symbol soll trotzdem stimmen.
+    board: bool,
 }
+
+/// Der Anfang des Textes einer Board-Notiz -- wie `BOARD_KOPF` in boardnotiz.js.
+pub(crate) const BOARD_KOPF: &str = "---\nopenany: board\n---\n";
 
 #[derive(Serialize)]
 pub struct NotizVoll {
@@ -1118,6 +1125,7 @@ async fn notizbuch_liste(
             .notizen
             .into_iter()
             .map(|n| NotizKurz {
+                board: n.inhalt.starts_with(BOARD_KOPF),
                 note_folder_id: mappe_von(&n),
                 id: n.zk_id,
                 title: n.titel,
@@ -1489,12 +1497,16 @@ async fn notizbuch_rueckverweise(
 async fn notizbuch_graph(
     zustand: tauri::State<'_, Arc<Zustand>>,
 ) -> Result<serde_json::Value, String> {
-    let g = zustand
-        .speicher
-        .lock()
-        .await
-        .notizgraph()
-        .map_err(|e| e.to_string())?;
+    let speicher = zustand.speicher.lock().await;
+    let g = speicher.notizgraph().map_err(|e| e.to_string())?;
+    // Boards (boardnotiz.js) zeichnet der Graph mit eigener Form.
+    let ist_board = |id: &str| {
+        speicher
+            .notiz(id)
+            .ok()
+            .flatten()
+            .is_some_and(|n| n.inhalt.starts_with(BOARD_KOPF))
+    };
     Ok(serde_json::json!({
         "nodes": g.knoten.iter().map(|k| serde_json::json!({
             "id": k.id,
@@ -1502,6 +1514,7 @@ async fn notizbuch_graph(
             "folder": k.mappe,
             "group": k.gruppe,
             "groupName": k.gruppenname,
+            "board": ist_board(&k.id),
         })).collect::<Vec<_>>(),
         "edges": g.kanten.iter().map(|(von, nach)| serde_json::json!({ "from": von, "to": nach })).collect::<Vec<_>>(),
         "tags": g.tags.iter().map(|(tag, zahl)| serde_json::json!({ "tag": tag, "count": zahl })).collect::<Vec<_>>(),
@@ -2411,6 +2424,9 @@ pub struct StartDatei {
     name: String,
     zone: String,
     size: u64,
+    /// Ordner, Akte oder Album, in dem die Datei liegt -- damit ein Klick auf
+    /// der Startseite gleich dorthin springt. `None` = oberste Ebene.
+    folder_id: Option<String>,
 }
 
 #[tauri::command]
@@ -2460,6 +2476,11 @@ async fn start_uebersicht(
         .map_err(|e| e.to_string())?
         .into_iter()
         .map(|d| StartDatei {
+            folder_id: speicher
+                .datei(&d.uuid)
+                .ok()
+                .flatten()
+                .and_then(|v| v.eltern),
             id: d.uuid,
             name: d.name,
             zone: d.zone,
@@ -3598,8 +3619,8 @@ pub fn starten() {
         // Ordner, die mit Dateien oder Dokumenten verbunden sind (D4).
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         dateiordnerbefehle::schreibtisch::starten(app.handle(), &zustand);
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        aktualisierung::beim_start_fragen(app.handle().clone());
+        // Neue Version? Dann ein Hinweis in den Nachrichten (neue_version.rs).
+        neue_version::beim_start(app.handle().clone(), zustand.clone());
 
         // Nachrichten: Ist ein Matrix-Konto verbunden, gleich abgleichen
         // -- im Hintergrund, ein Homeserver darf das Fenster nicht aufhalten.
@@ -3711,6 +3732,10 @@ pub fn starten() {
         notizbuch_druckfassung_setzen,
         quellenbefehle::notizbuch_quellen_lesen,
         app_mindestversion,
+        neue_version::neue_version,
+        neue_version::app_hinweise,
+        neue_version::app_hinweis_gelesen,
+        neue_version::app_hinweis_loeschen,
         direktpost::nachrichtenschluessel_lage,
         freischalten::freischaltung_beginnen,
         freischalten::freischaltung_laeuft,

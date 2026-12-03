@@ -42,7 +42,7 @@ export default {
     laedt: 'Chargement de la zone de dessin …',
     einbinden: 'Intégrer',
     alleFreigaben: 'Tous les partages',
-    keineFreigaben: 'Rien n’est encore partagé dans ce hub. Le partage se fait sous « Partages ».',
+    keineFreigaben: 'Rien n’est encore partagé dans ce hub. Le partage se fait sous « Éléments ».',
     leer: 'Il n’y a rien ici qui puisse être intégré.',
     nichtMehrGeteilt: 'Plus partagé',
     karteNotiz: 'Note',

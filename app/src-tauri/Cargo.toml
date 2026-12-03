@@ -50,6 +50,9 @@ openany-client = { path = "../crates/openany-client" }
 openany-direktpost = { path = "../crates/openany-direktpost" }
 openany-konto = { path = "../crates/openany-konto" }
 openany-hub = { path = "../crates/openany-hub" }
+# Unter Android fragt die App openany.de nach der neuesten Version (neue_version.rs);
+# dieselbe Fassung wie in openany-client, also kein zweites reqwest.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 openany-store = { path = "../crates/openany-store" }
 openany-sicherung = { path = "../crates/openany-sicherung" }
 openany-sync = { path = "../crates/openany-sync" }

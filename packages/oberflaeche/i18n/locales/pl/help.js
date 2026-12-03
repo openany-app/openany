@@ -23,7 +23,7 @@ export default {
         },
         startseite: {
           title: 'Strona startowa',
-          p1: 'Strona startowa pokazuje zwięzłe kafelki wszystkich modułów: dzisiejsze terminy, książkę adresową z wyszukiwaniem, trzy ostatnio edytowane notatki, trzy ostatnie pliki z zajętym miejscem i twoje huby. Każdy kafelek prowadzi do swojego modułu.',
+          p1: 'Strona startowa pokazuje zwięzłe kafelki wszystkich modułów: dzisiejsze terminy, książkę adresową z wyszukiwaniem, trzy ostatnio edytowane notatki, trzy ostatnie pliki z zajętym miejscem i twoje huby. Dotknięcie wpisu otwiera go od razu – termin, notatkę, plik lub hub; „Pokaż wszystko” prowadzi do modułu. W książce adresowej wyszukiwanie pokazuje pasujące kontakty już podczas pisania.',
         },
         navigation: {
           title: 'Menu i układ',
@@ -66,9 +66,14 @@ export default {
         },
         graph: {
           title: 'Widok grafu',
-          p1: 'Widok grafu rysuje twoje notatki jako sieć: każda notatka to punkt, każdy wikilink to połączenie. Punkty są pokolorowane według najwyższej teczki, więc powiązane obszary widać już po kolorze; puste punkty to notatki bez żadnych połączeń, a im więcej powiązań ma notatka, tym większy jej punkt.',
+          p1: 'Widok grafu rysuje twoje notatki jako sieć: każda notatka to punkt, każdy wikilink to połączenie. Punkty są pokolorowane według najwyższej teczki, więc powiązane obszary widać już po kolorze; puste punkty to notatki bez żadnych połączeń, a im więcej powiązań ma notatka, tym większy jej punkt. Boardy pojawiają się jako zaokrąglone kwadraty, połączone z notatkami, które na nich leżą.',
           p2: 'Każda teczka najwyższego poziomu to poziom. Jeśli jest ich kilka, wybierasz jeden lub więcej w legendzie pod grafem – „Wszystkie poziomy” bierze wszystkie, „Żaden” czyści wybór. Zamiast poziomu wejściem może być też tag: pasek poniżej wymienia tagi z ich liczbą, a wybrany tag pokazuje wszystkie notatki, które go mają, razem z tagiem jako szarym rombem. Gdy wybrane są poziomy, pasek wymienia już tylko tagi, które w nich występują. Dopóki niczego nie wybierzesz, graf pozostaje pusty, żeby duże zbiory nie budowały się naraz; „Pokaż wszystkie tagi” dodaje od razu wszystkie tagi z paska.',
           p3: 'Na komputerze powiększasz przyciskami plus/minus w prawym górnym rogu lub kółkiem myszy i przesuwasz widok z wciśniętym przyciskiem myszy; na telefonie powiększasz dwoma palcami i przesuwasz jednym. Kolejny przycisk resetuje widok. Kliknięcie punktu (bez przeciągania) otwiera notatkę. Kliknięcie tagu filtruje według niego listę notatek.',
+        },
+        boards: {
+          title: 'Boardy',
+          p1: 'Obok „+ Notatka” jest „+ Board”: płótno do rysowania z tymi samymi narzędziami co board huba. Board leży w teczce jak notatka, ma na liście własną ikonę i można go tam zmienić nazwę, przenieść i usunąć; zapisuje się sam, krótko po każdej zmianie. Przez „Dodaj” kładziesz na boardzie notatki z tej samej teczki jako karty; dotknięcie karty otwiera notatkę nad boardem. „Eksportuj obraz” w menu zapisuje rysunek jako PNG lub SVG w albumie „Boards” w Multimediach.',
+          p2: 'Dodane notatki są połączone z boardem: w grafie pojawia się on jako zaokrąglony kwadrat z liniami do nich, a notatki wymieniają go wśród linków zwrotnych. Wyszukiwanie znajduje też teksty na boardzie. Jeśli dwa urządzenia zmieniły ten sam board, aplikacja łączy obie wersje – każdy element przyjmuje najnowszą wersję, a usunięte pozostaje usunięte. Gdy udostępnisz teczkę w hubie, board idzie razem z nią; przy „edycji” członkowie też rysują. Boardy nie trafiają do wersji do druku.',
         },
         export: {
           title: 'Eksport do PDF',
@@ -99,8 +104,8 @@ export default {
       subs: {
         aufbau: {
           title: 'Multimedia, pliki, dokumenty',
-          p1: 'Dysk dzieli się na trzy karty u góry strony: Multimedia na zdjęcia i filmy, Pliki na wszystko inne i Dokumenty na pisma w segregatorach. Gdy zmieniasz kartę, drugi obszar zostaje taki, jak go zostawiłeś – otwarte foldery i wczytane listy nie znikają.',
-          p2: 'Która karta otwiera się jako pierwsza, gdy wchodzisz na Dysk, ustawiasz w ustawieniach w „Start dysku”; dopóki nic nie wybierzesz, są to Dokumenty.',
+          p1: 'Dysk ma trzy obszary: Pliki na cokolwiek, Multimedia na zdjęcia, filmy i dźwięk oraz Dokumenty na pisma w segregatorach. Po otwarciu Dysku widzisz wszystkie trzy jeden pod drugim, z ich folderami, albumami i segregatorami, a pod nimi to, co nie leży w żadnym z nich. Dotknięcie karty u góry pokazuje tylko ten obszar; ponowne dotknięcie albo dotknięcie symbolu po lewej wraca do przeglądu. Gdy zmieniasz kartę, drugi obszar zostaje taki, jak go zostawiłeś.',
+          p2: 'W przeglądzie każdy obszar ma „Dodaj”, Multimedia dodatkowo aparat i nagrywanie dźwięku, Dokumenty skanowanie z rozpoznawaniem tekstu. To, co tam dodasz, trafia na najwyższy poziom obszaru, a potem jesteś w tym obszarze. Obok „Nowy folder”, „Nowy album” lub „Nowy segregator” od razu tworzy nowy pojemnik w tym obszarze.',
         },
         wechsel: {
           title: 'Foldery, które lepiej pasują gdzie indziej',
@@ -109,7 +114,7 @@ export default {
         dokumente: {
           title: 'Archiwum dokumentów',
           p1: 'W karcie „Dokumenty” porządkujesz pliki PDF, Office i tekstowe w segregatorach. Przesyłasz przyciskiem lub po prostu przeciągając pliki do otwartego segregatora. Na telefonie i tablecie obok jest przycisk aparatu: fotografuje pismo i od razu zapisuje je jako dokument w segregatorze.',
-          p2: 'Segregatory można dowolnie zagnieżdżać. Segregatorom i dokumentom możesz zmieniać nazwy i przenosić je; całe segregatory można też udostępnić hubowi w „Udostępnienia”. Obok każdego segregatora widać, kiedy ostatnio coś się w nim zmieniło, także w podsegregatorach.',
+          p2: 'Segregatory można dowolnie zagnieżdżać. Segregatorom i dokumentom możesz zmieniać nazwy i przenosić je; całe segregatory można też udostępnić hubowi w „Elementy”. Obok każdego segregatora widać, kiedy ostatnio coś się w nim zmieniło, także w podsegregatorach.',
         },
         texterkennung: {
           title: 'Przeszukiwalne dokumenty',
@@ -119,7 +124,7 @@ export default {
         },
         dateien: {
           title: 'Zarządzanie plikami',
-          p1: 'W karcie „Pliki” tworzysz foldery i przesyłasz pliki dowolnego rodzaju – pojedynczo lub po kilka naraz. Dotknięcie pliku otwiera go w odpowiedniej aplikacji na urządzeniu. Ikona pobierania zapisuje kopię w folderze Download, a na komputerze w wybranym miejscu; przy PDF-ach jest w przeglądarce. Foldery i pliki można przenosić i zmieniać im nazwy; foldery można też udostępnić hubowi w „Udostępnienia”. Co można zrobić z otwartym folderem lub segregatorem, znajdziesz w „…” po prawej stronie paska ścieżki. W górę przechodzisz przez ścieżkę albo przyciskiem Wstecz, który cofa o jeden poziom.',
+          p1: 'W karcie „Pliki” tworzysz foldery i przesyłasz pliki dowolnego rodzaju – pojedynczo lub po kilka naraz. Dotknięcie pliku otwiera go w odpowiedniej aplikacji na urządzeniu. Ikona pobierania zapisuje kopię w folderze Download, a na komputerze w wybranym miejscu; przy PDF-ach jest w przeglądarce. Foldery i pliki można przenosić i zmieniać im nazwy; foldery można też udostępnić hubowi w „Elementy”. Co można zrobić z otwartym folderem lub segregatorem, znajdziesz w „…” po prawej stronie paska ścieżki. W górę przechodzisz przez ścieżkę albo przyciskiem Wstecz, który cofa o jeden poziom.',
           p2: 'Ile zajmujesz, widać na kafelku strony startowej. Ile z tego zostaje na tym urządzeniu, ustawiasz w ustawieniach w „Pamięć na tym urządzeniu”.',
         },
         suche: {
@@ -137,7 +142,7 @@ export default {
           title: 'Multimedia i albumy',
           p1: 'W karcie „Multimedia” są twoje zdjęcia i filmy – w albumach z miniaturami albo, bez albumu, poniżej w „Multimedia”. Albumy można zagnieżdżać – np. jeden album na podróż z podalbumem na każdy dzień – i w każdej chwili przenosić. Przeglądarka przewija wszystkie zdjęcia albumu. Zdjęcie przenosisz w dużym widoku; przytrzymanie w siatce pozwala wybrać kilka i razem je przenieść lub usunąć. Co można zrobić z otwartym albumem, znajdziesz w „…” po prawej stronie paska ścieżki.',
           p2: 'Najnowsze ujęcie jest na górze, pogrupowane według miesięcy z nagłówkiem dla każdego miesiąca. Liczy się data wykonania z danych zdjęcia; jeśli jej brak – np. przy zrzutach ekranu lub edytowanych obrazach – liczy się dzień przesłania.',
-          p3: 'W dużym widoku pobierasz zdjęcie lub film jako oryginalny plik: na telefonie do folderu Download, na komputerze w wybrane miejsce. Albumy można udostępnić hubowi w „Udostępnienia”. Oryginały zostają u ciebie.',
+          p3: 'W dużym widoku pobierasz zdjęcie lub film jako oryginalny plik: na telefonie do folderu Download, na komputerze w wybrane miejsce. Albumy można udostępnić hubowi w „Elementy”. Oryginały zostają u ciebie.',
         },
         fotosVomGeraet: {
           title: "Zdjęcia z urządzenia",
@@ -211,7 +216,7 @@ export default {
         grundlagen: {
           title: 'Huby i członkowie',
           p1: 'Hub to wspólna przestrzeń z innymi: udostępniacie w nim notatki, kalendarze, pliki i zdjęcia, rysujecie na boardzie i piszecie na czacie. Członków zapraszasz po nazwie w openany, a na miejscu nawet bez konta – wtedy oba urządzenia pokazują 6 cyfr, które potwierdzacie. Właściciel hubu zarządza członkami i może też przekazać hub innemu członkowi.',
-          p2: 'Każdy hub ma cztery karty: Udostępnienia, Board, Członkowie i Czat. Otwiera się na Udostępnieniach. Liczby na kartach pokazują nieprzeczytane wiadomości czatu lub ile w nich jest.',
+          p2: 'Każdy hub ma cztery karty: Elementy, Board, Członkowie i Czat. Otwiera się na Elementach. Liczby na kartach pokazują nieprzeczytane wiadomości czatu lub ile w nich jest.',
         },
         chat: {
           title: 'Czat hubu',
@@ -222,23 +227,23 @@ export default {
         },
         board: {
           title: 'Board',
-          p1: 'Każdy hub ma dokładnie jeden board – wspólną powierzchnię do rysowania, która powstaje razem z hubem. Dotknięcie „Board” go otwiera; „Wstecz” wraca do poprzedniej karty. Wszyscy członkowie rysują, piszą i układają na nim; zapis dzieje się sam, chwilę po każdej zmianie. Przez „Wstaw” kładziesz na boardzie udostępnione w hubie obrazy, notatki i pliki jako kartę. Narzędzia są na pasku pod „Board”, a „Wstaw” na jego prawym końcu. Kłódka w prawym górnym rogu zatrzymuje narzędzie, dopóki jej nie zwolnisz.',
+          p1: 'Każdy hub ma dokładnie jeden board – wspólną powierzchnię do rysowania, która powstaje razem z hubem. Dotknięcie „Board” go otwiera; „Wstecz” wraca do poprzedniej karty. Wszyscy członkowie rysują, piszą i układają na nim; zapis dzieje się sam, chwilę po każdej zmianie. Przez „Wstaw” kładziesz na boardzie udostępnione w hubie obrazy, notatki i pliki jako kartę. Narzędzia są na pasku pod „Board”, a „Wstaw” na jego prawym końcu. Kłódka w prawym górnym rogu zatrzymuje narzędzie, dopóki jej nie zwolnisz. „Eksportuj obraz” w menu zapisuje rysunek jako PNG lub SVG w albumie „Boards” w Multimediach.',
           p2: 'Gdy kilka osób rysuje jednocześnie, aplikacja łączy ich zmiany: każdy element przyjmuje najnowszą wersję, a usunięte pozostaje usunięte. Gdy członkowie są w pobliżu, rysujecie razem na żywo i widzicie wskaźniki innych; w przeciwnym razie zmiany docierają przy następnej synchronizacji. Board jest szyfrowany end-to-end.',
         },
         geteilteKalender: {
           title: 'Udostępnianie kalendarzy',
-          p1: 'W „Udostępnieniach” przyciskiem „Udostępnij” (w pobliżu: „Udostępnij coś”) udostępniasz hubowi także jeden ze swoich kalendarzy. Pojawia się wtedy na liście w sekcji „Kalendarze”; dotknięcie otwiera go w kalendarzu – u członków w sekcji „Z hubów”. Z opcją „podgląd” tylko go czytają, z opcją „edycja” dodają, zmieniają i usuwają wydarzenia. Sam kalendarz zmieniasz tylko ty. Jeśli dwie osoby zmienią to samo wydarzenie jednocześnie, druga wersja zostaje obok jako kopia, z „Konflikt”, datą i godziną w tytule. Wszystko jest zaszyfrowane własnym kluczem. Krzyżyk obok kalendarza kończy udostępnianie; twój kalendarz zostaje. Bez openany.de członkowie dostają go, gdy tylko zsynchronizują się w pobliżu – tam tylko do odczytu; kalendarze subskrybowane udostępnisz tylko w ten sposób.',
+          p1: 'W „Elementach” przyciskiem „Udostępnij” (w pobliżu: „Udostępnij coś”) udostępniasz hubowi także jeden ze swoich kalendarzy. Pojawia się wtedy na liście w sekcji „Kalendarze”; dotknięcie otwiera go w kalendarzu – u członków w sekcji „Z hubów”. Z opcją „podgląd” tylko go czytają, z opcją „edycja” dodają, zmieniają i usuwają wydarzenia. Sam kalendarz zmieniasz tylko ty. Jeśli dwie osoby zmienią to samo wydarzenie jednocześnie, druga wersja zostaje obok jako kopia, z „Konflikt”, datą i godziną w tytule. Wszystko jest zaszyfrowane własnym kluczem. Krzyżyk obok kalendarza kończy udostępnianie; twój kalendarz zostaje. Bez openany.de członkowie dostają go, gdy tylko zsynchronizują się w pobliżu – tam tylko do odczytu; kalendarze subskrybowane udostępnisz tylko w ten sposób.',
         },
         freigaben: {
           title: 'Udostępnianie treści',
-          p1: 'W karcie „Udostępnienia” przyciskiem „Udostępnij” dzielisz się z hubem teczką notatek, albumem albo folderem (także aktami): najpierw wybierasz rodzaj, potem co. Wszystko pozostaje szyfrowane end-to-end – z osobnym kluczem dla każdego udostępnienia, który zmienia się, gdy kończysz udostępnianie albo ktoś opuszcza hub. Treści zostają u ciebie; gdy udostępnianie się kończy, wszystko zachowujesz.',
+          p1: 'W karcie „Elementy” przyciskiem „Udostępnij” dzielisz się z hubem teczką notatek, albumem albo folderem (także aktami): najpierw wybierasz rodzaj, potem co. Wszystko pozostaje szyfrowane end-to-end – z osobnym kluczem dla każdego udostępnienia, który zmienia się, gdy kończysz udostępnianie albo ktoś opuszcza hub. Treści zostają u ciebie; gdy udostępnianie się kończy, wszystko zachowujesz.',
           p2: 'Albumy i foldery są udostępniane tylko do podglądu: członkowie otwierają je w hubie, widzą podalbumy i podfoldery, otwierają zdjęcia i PDF-y, a przyciskiem „Przejmij” zapisują kopię we własnym magazynie w „Aus Hubs”. Zmieniać możesz tylko ty.',
-          p3: 'Teczki notatek udostępniasz z poziomem „podgląd” albo „edycja”. Członkowie otwierają je w zwykłym edytorze notatek i widzą też zdjęcia; z „edycją” zmieniają notatki i dodają nowe. Na razie zdjęcia może wstawiać tylko właściciel teczki.',
+          p3: 'Teczki notatek udostępniasz z poziomem „podgląd” albo „edycja”. Członkowie otwierają je w zwykłym edytorze notatek i widzą też zdjęcia; z „edycją” zmieniają notatki i dodają nowe. Na razie zdjęcia może wstawiać tylko właściciel teczki. Boardy w teczce idą razem z nią; przy „edycji” członkowie też na nich rysują.',
         },
         lokal: {
           title: 'Na openany.de albo tylko na miejscu',
           p1: 'Przez „+ Hub” tworzysz hub na tym urządzeniu. Jeśli urządzenie jest połączone z openany.de, hub od razu trafia też tam – na liście ma wtedy małą chmurkę. Kto założył hub, włącza i wyłącza to w Ustawienia → Synchronizacja → „Huby na openany.de”. Wyłączony synchronizuje się tylko na miejscu; na openany.de hub, czat, planowanie i udostępnienia zostają usunięte. Z chmurką zapraszasz członków po ich nazwie w openany (tylko właściciele i tylko osoby, które choć raz zsynchronizowały aplikację z openany.de). Bez chmurki zapraszasz przez „Zaproś członka w pobliżu”: na drugim urządzeniu musi być otwarte Openany, w tej samej sieci Wi-Fi lub hotspocie, a oba urządzenia pokazują te same sześć cyfr, które porównujecie i potwierdzacie. Hubem zarządzają urządzenia właściciela; jeśli jest tylko jedno, aplikacja ostrzega – sparuj wcześniej drugie własne urządzenie. Gdy usuwasz hub, najpierw zostaje to podpisane na jego liście członków; dopiero po tym urządzenia pozostałych wiedzą, że go już nie ma. Jeśli openany.de zgłasza hub jako usunięty bez tego zapisu, zostaje on na twoim urządzeniu i dalej synchronizuje się w pobliżu.',
-          p2: 'Członkowie udostępniają w hubie własne teczki notatek, foldery i albumy przez „Udostępnij coś”, najpierw tylko do odczytu. Teczki notatek można też udostępnić do edycji: wtedy notatkę edytuje naraz tylko jedna osoba, a zapis następuje na urządzeniu osoby, do której należy teczka – jeśli nie ma go w pobliżu, notatka zostaje tylko do odczytu. Czat dociera od razu do wszystkich w pobliżu, do pozostałych przy następnej synchronizacji. Tak samo podróżuje board.',
+          p2: 'Członkowie udostępniają w hubie własne teczki notatek, foldery i albumy przez „Udostępnij coś”, najpierw tylko do odczytu. Teczki notatek można też udostępnić do edycji: wtedy notatkę edytuje naraz tylko jedna osoba, a zapis następuje na urządzeniu osoby, do której należy teczka – jeśli nie ma go w pobliżu, notatka zostaje tylko do odczytu. Czat dociera od razu do wszystkich w pobliżu, do pozostałych przy następnej synchronizacji. Tak samo podróżuje board. To samo dotyczy boardów w takiej teczce; tam wszyscy w pobliżu rysują jednocześnie.',
           p3: 'Resztę synchronizujesz przez „Synchronizuj”, gdy tylko ktoś z członków jest w pobliżu. Właściciel może usuwać członków; kto chce odejść, robi to przez „Wystąp”, co działa tylko wtedy, gdy inny członek jest w pobliżu i może się o tym dowiedzieć. To, co udostępnili odchodzący, znika u pozostałych; to, co sami już mieli, zostaje na ich urządzeniach.',
         },
       },
@@ -248,7 +253,7 @@ export default {
       subs: {
         direkt: {
           title: 'Wiadomości bezpośrednie',
-          p1: 'Wiadomości otwierasz z menu. Przyciskiem „Wiadomość" w prawym górnym rogu piszesz bezpośrednio do każdego innego użytkownika – wystarczy jego nazwa w Openany. Linki w wiadomościach są klikalne.',
+          p1: 'Wiadomości otwierasz z menu. Przyciskiem „Wiadomość" w prawym górnym rogu piszesz bezpośrednio do każdego innego użytkownika – wystarczy jego nazwa w Openany. Linki w wiadomościach są klikalne. Na górze są też „Książka adresowa” i „Ustawienia”; to drugie prowadzi prosto do ustawień wiadomości, gdzie łączysz Matrix i e-mail.',
           p2: 'Pod każdą odebraną wiadomością „Odpowiedz" otwiera edytor z wpisanym już nadawcą, tym samym kanałem, którym przyszła wiadomość. Długie wiadomości są zwinięte; „Czytaj dalej" pokazuje je w całości. Licznik nieprzeczytanych na przycisku menu pokazuje, czy czeka coś nowego.',
           p3: 'Wiadomości bezpośrednie są szyfrowane end-to-end: openany.de przechowuje tylko nieczytelne dane, a czytać je mogą tylko twoje urządzenia. Wszystkie twoje urządzenia dzielą jeden klucz. Nowe urządzenie pokazuje 6 cyfr; wpisujesz je na już skonfigurowanym i jest zalogowane oraz ma klucz. Klucz jest też w twoim pliku kopii zapasowej. Jeśli zgubisz urządzenie, wycofaj je w ustawieniach w sekcji „Moje urządzenia"; klucz się wtedy zmienia. Możesz pisać do każdego, kto choć raz otworzył aplikację.',
         },
@@ -374,6 +379,10 @@ export default {
         tresor: {
           title: 'Poświadczenia i klucze w sejfie',
           p1: 'To, czym to urządzenie przedstawia się Openany i innym urządzeniom, jest przechowywane zamknięte na urządzeniu; klucz do tego zostaje w pęku kluczy systemu – na Androidzie w Keystore, a na komputerze w pęku kluczy macOS, menedżerze poświadczeń Windows lub Secret Service w Linuksie. Tam są też hasła do twoich skrzynek pocztowych i twoje tajne klucze OpenPGP. „Rozłącz” usuwa poświadczenia tylko tutaj – urządzenie odwołujesz na stałe w „Moje urządzenia”.',
+        },
+        aktualisierung: {
+          title: 'Nowa wersja',
+          p1: 'Gdy dostępna jest nowa wersja Openany, na samej górze ustawień pojawia się kafelek „Nowa wersja”: na komputerze „Zaktualizuj teraz” od razu aktualizuje aplikację i uruchamia ją ponownie, na telefonie „Pobierz” otwiera nową wersję w przeglądarce. Do tego raz na wersję trafia do wiadomości krótka wiadomość od openany – także bez konta, bo powstaje w samej aplikacji i zostaje na urządzeniu.',
         },
       },
     },
