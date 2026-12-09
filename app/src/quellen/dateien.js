@@ -14,6 +14,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { originalAblegen } from '../aufsGeraet';
 import { uebernahmeQuelle } from './uebernahme';
+import { SCHREIBTISCH } from '../plattform.js';
 
 const STUECK = 2 * 1024 * 1024;
 
@@ -55,7 +56,7 @@ async function hochladen(ordner, datei, zone, fortschritt) {
  * („bei Bedarf"), erst holen. Die Texterkennung kennt nur die Kennung, nicht
  * die Zeile mit `vorhanden`.
  */
-async function inhaltLesen(id) {
+export async function inhaltLesen(id) {
     try {
         return alsBytes(await invoke('datei_inhalt', { id }));
     } catch (e) {
@@ -88,7 +89,6 @@ async function inhaltErsetzen(id, datei, optionen = {}) {
 /**
  * @param {(datei) => Promise<void>} oeffnen  wie die Ansicht eine Datei zeigt
  */
-const SCHREIBTISCH = typeof window !== 'undefined' && !window.openanyAblage;
 
 /*
  * Einen Ordner auf diesem Computer abgleichen, wie Nextcloud

@@ -13,9 +13,10 @@
 //! Auf einem anderen Geraet ist sie Datenmuell, und das Programm verlangt eine
 //! neue Kopplung.
 //!
-//! **Auf dem Schreibtisch** (docs/plan-desktop.md) dasselbe
+//! **Auf dem Schreibtisch** (docs/plan-desktop.md) **und unter iOS** dasselbe
 //! Verfahren: Ein zufaelliger Schluessel liegt im Schluesselbund des Systems
-//! (Keychain, Windows-Anmeldeinformationen, Secret Service), die Datei ist
+//! (Keychain -- unter iOS der des Geraets, ohne iCloud-Abgleich --,
+//! Windows-Anmeldeinformationen, Secret Service), die Datei ist
 //! AES-256-GCM-verschlossen. Gibt es keinen Schluesselbund -- ein Linux ohne
 //! Secret Service --, bleibt es bei der offenen Datei, und das steht im
 //! Protokoll.

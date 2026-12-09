@@ -1376,6 +1376,7 @@ mod tests {
             groesse: 1234,
             abdruck: Some("abc".into()),
             vorschau: Some("def".into()),
+            verlinkt: false,
         };
         s.anhang_schreiben(&a, Protokoll::Merken).unwrap();
         a

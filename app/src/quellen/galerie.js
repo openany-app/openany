@@ -15,6 +15,7 @@ import { istTon, tonDauer, tonMime, WELLE_HOECHSTENS } from '@oberflaeche/galeri
 import { tonAufnehmer } from './tonaufnahme';
 import { uebernahmeQuelle, fotosVomGeraetQuelle } from './uebernahme';
 import { istVideo, videoStandbild, videoStandbildAusAdresse } from '@oberflaeche/galerie/videoStandbild';
+import { ANDROID } from '../plattform.js';
 
 const adresse = (pfad) => (pfad ? convertFileSrc(pfad) : '');
 
@@ -28,7 +29,7 @@ async function bildSpeichern(album, datei, fortschritt) {
     const kennzeichen = await invoke('datei_hochladen_beginnen', { zone: 'galerie', ordner: album, name: datei.name, mime: datei.type || tonMime(datei.name) });
     await stueckeSchicken(kennzeichen, datei, fortschritt);
     const bild = await invoke('galerie_bild_fertig', { kennzeichen });
-    if (SCHREIBTISCH && istVideo(datei) && !bild.hat_vorschau) {
+    if (WEBANSICHT_SPIELT && istVideo(datei) && !bild.hat_vorschau) {
         await standbildSetzen(bild.id, await videoStandbild(datei).catch(() => null));
     }
     if (istTon(datei)) {
@@ -45,10 +46,10 @@ const TON_HOECHSTENS = 64 * 1024 * 1024;
  * AUF DEM SCHREIBTISCH zieht die Webansicht das Standbild
  * (docs/plan-desktop.md 1d): Dort gibt es keinen MediaMetadataRetriever, aber
  * die Webansicht spielt Videos zuverlässig -- anders als auf Android, wo
- * genau das der Grund für den Weg über das System war. Android erkennt man
- * an der Brücke der Schale.
+ * genau das der Grund für den Weg über das System war. Unter iOS spielt
+ * WebKit wie am Mac, also gilt dort derselbe Weg.
  */
-const SCHREIBTISCH = typeof window !== 'undefined' && !window.openanyAblage;
+const WEBANSICHT_SPIELT = !ANDROID;
 
 async function standbildSetzen(id, ergebnis) {
     if (!ergebnis?.bild) return false;
@@ -67,7 +68,7 @@ async function standbildSetzen(id, ergebnis) {
 const nachgezogen = new Set();
 let warteschlange = Promise.resolve();
 function standbilderNachziehen(bilder) {
-    if (!SCHREIBTISCH) return;
+    if (!WEBANSICHT_SPIELT) return;
     for (const b of bilder ?? []) {
         if (!istVideo(b) || b.hat_vorschau || !b.vorhanden || !b.pfad || nachgezogen.has(b.id)) continue;
         nachgezogen.add(b.id);
@@ -129,7 +130,7 @@ export function lokaleGalerieQuelle() {
          */
         async tonLaden(bild) {
             await this.bildVorbereiten(bild);
-            if (SCHREIBTISCH) {
+            if (WEBANSICHT_SPIELT) {
                 const url = adresse(bild.pfad);
                 const blob = bild.size <= WELLE_HOECHSTENS ? await fetch(url).then((a) => a.blob()).catch(() => null) : null;
                 return { url, blob };

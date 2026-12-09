@@ -92,4 +92,19 @@ export default {
     getrennt: 'Desconectado. Los archivos siguen en la carpeta y aquí.',
     fehler: 'No se pudo conectar la carpeta.',
   },
+  // Der Bearbeiten-Schritt vor der Texterkennung (texterkennung/ZuschnittDialog.vue).
+  zuschnitt: {
+    titel: 'Recortar',
+    titelVon: 'Recortar ({nummer} de {gesamt})',
+    hinweis: 'Arrastra los cuatro puntos a las esquinas de la hoja.',
+    links: '90° a la izquierda',
+    fein: 'Giro fino',
+    weniger: '0,1° a la izquierda',
+    mehr: '0,1° a la derecha',
+    zuruecksetzen: 'Restablecer',
+    restAutomatisch: 'Resto automático',
+    weiter: 'Siguiente',
+    uebernehmen: 'Aplicar',
+    abbrechen: 'Cancelar',
+  },
 };

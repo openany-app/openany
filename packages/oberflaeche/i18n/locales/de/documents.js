@@ -101,4 +101,19 @@ export default {
     getrennt: 'Getrennt. Die Dateien bleiben im Ordner und hier.',
     fehler: 'Der Ordner ließ sich nicht verbinden.',
   },
+  // Der Bearbeiten-Schritt vor der Texterkennung (texterkennung/ZuschnittDialog.vue).
+  zuschnitt: {
+    titel: 'Zuschneiden',
+    titelVon: 'Zuschneiden ({nummer} von {gesamt})',
+    hinweis: 'Zieh die vier Punkte auf die Ecken des Blatts.',
+    links: '90° links',
+    fein: 'Feindrehung',
+    weniger: '0,1° nach links',
+    mehr: '0,1° nach rechts',
+    zuruecksetzen: 'Zurücksetzen',
+    restAutomatisch: 'Rest automatisch',
+    weiter: 'Weiter',
+    uebernehmen: 'Übernehmen',
+    abbrechen: 'Abbrechen',
+  },
 };

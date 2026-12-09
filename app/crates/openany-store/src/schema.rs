@@ -16,7 +16,7 @@ use rusqlite::Connection;
 
 /// Der Stand, den dieses Programm kennt. Jede Aenderung am Aufbau erhoeht ihn
 /// und bekommt einen Schritt in [`SCHRITTE`].
-pub const STAND: i64 = 39;
+pub const STAND: i64 = 40;
 
 /// Ein Schritt je Stand. Der Index ist der Stand davor: `SCHRITTE[0]` fuehrt
 /// von 0 nach 1.
@@ -25,7 +25,7 @@ const SCHRITTE: [&str; STAND as usize] = [
     SCHRITT_9, SCHRITT_10, SCHRITT_11, SCHRITT_12, SCHRITT_13, SCHRITT_14, SCHRITT_15, SCHRITT_16,
     SCHRITT_17, SCHRITT_18, SCHRITT_19, SCHRITT_20, SCHRITT_21, SCHRITT_22, SCHRITT_23, SCHRITT_24,
     SCHRITT_25, SCHRITT_26, SCHRITT_27, SCHRITT_28, SCHRITT_29, SCHRITT_30, SCHRITT_31, SCHRITT_32,
-    SCHRITT_33, SCHRITT_34, SCHRITT_35, SCHRITT_36, SCHRITT_37, SCHRITT_38, SCHRITT_39,
+    SCHRITT_33, SCHRITT_34, SCHRITT_35, SCHRITT_36, SCHRITT_37, SCHRITT_38, SCHRITT_39, SCHRITT_40,
 ];
 
 pub fn stand(db: &Connection) -> Ergebnis<i64> {
@@ -883,6 +883,14 @@ CREATE INDEX dateien_nach_vorschau ON dateien (vorschau);
 const SCHRITT_39: &str = "
 ALTER TABLE mails ADD COLUMN autocrypt_fingerabdruck TEXT;
 ALTER TABLE mails ADD COLUMN autocrypt_schluessel TEXT;
+";
+
+/// Stand 40: ein Anhang, der AUSDRUECKLICH in seiner Mappe verlinkt ist --
+/// die PDF- oder Markdown-Fassung einer Notiz (docs/plan-verlinkungen-in-
+/// mappen.md im openany-Repo). Alle bisherigen sind es nicht: Sie gelten nur,
+/// solange ihr Pfad im Text steht.
+const SCHRITT_40: &str = "
+ALTER TABLE anhaenge ADD COLUMN verlinkt INTEGER NOT NULL DEFAULT 0;
 ";
 
 #[cfg(test)]

@@ -92,4 +92,19 @@ export default {
     getrennt: 'Від’єднано. Файли лишаються в папці й тут.',
     fehler: 'Не вдалося під’єднати папку.',
   },
+  // Der Bearbeiten-Schritt vor der Texterkennung (texterkennung/ZuschnittDialog.vue).
+  zuschnitt: {
+    titel: 'Обрізати',
+    titelVon: 'Обрізати ({nummer} з {gesamt})',
+    hinweis: 'Перетягни чотири точки на кути аркуша.',
+    links: '90° ліворуч',
+    fein: 'Точне обертання',
+    weniger: '0,1° ліворуч',
+    mehr: '0,1° праворуч',
+    zuruecksetzen: 'Скинути',
+    restAutomatisch: 'Решта автоматично',
+    weiter: 'Далі',
+    uebernehmen: 'Застосувати',
+    abbrechen: 'Скасувати',
+  },
 };

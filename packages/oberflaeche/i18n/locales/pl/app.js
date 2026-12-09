@@ -240,6 +240,7 @@ export default {
     fehler: {
       passphrase: 'Hasło jest nieprawidłowe.',
       keine: 'To nie jest kopia zapasowa openany.',
+      keineImOrdner: 'Nie znaleziono kopii zapasowej. Umieść plik w aplikacji Pliki w „Na moim iPhonie › openany”.',
       neuer: 'Ta kopia pochodzi z nowszej wersji openany. Zaktualizuj aplikację.',
       beschaedigt: 'Kopia zapasowa jest uszkodzona.',
       kurz: 'Hasło jest za krótkie.',

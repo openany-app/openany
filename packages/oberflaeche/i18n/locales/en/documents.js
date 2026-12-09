@@ -101,4 +101,19 @@ export default {
     getrennt: 'Disconnected. The files stay in the folder and here.',
     fehler: 'The folder could not be connected.',
   },
+  // Der Bearbeiten-Schritt vor der Texterkennung (texterkennung/ZuschnittDialog.vue).
+  zuschnitt: {
+    titel: 'Crop',
+    titelVon: 'Crop ({nummer} of {gesamt})',
+    hinweis: 'Drag the four points onto the corners of the page.',
+    links: '90° left',
+    fein: 'Fine rotation',
+    weniger: '0.1° to the left',
+    mehr: '0.1° to the right',
+    zuruecksetzen: 'Reset',
+    restAutomatisch: 'Rest automatically',
+    weiter: 'Next',
+    uebernehmen: 'Apply',
+    abbrechen: 'Cancel',
+  },
 };

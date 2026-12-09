@@ -6,7 +6,8 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
-# E-Mail über ein vorhandenes Postfach (docs/plan-email-pgp.md, Schritt 2):
+# E-Mail über ein vorhandenes Postfach (openany docs/plan-email-pgp.md,
+# Schritt 2; seit anyitem N18 hier, damit openany und anyitem sie teilen):
 # IMAP zum Lesen, SMTP zum Senden, MIME dazwischen. Kein Tauri, kein Speicher
 # -- die App ruft, die Kiste spricht mit dem Mailserver.
 [dependencies]

@@ -10,7 +10,7 @@ export default {
   merkmale: {
     verschluesselt: {
       titel: 'Only you can read it',
-      text: 'Everything is encrypted on your device before it reaches the server. We cannot read your content – not even if we wanted to.',
+      text: 'Everything is encrypted on your device before it reaches the server. No one on the server can read your content – not even openany.',
     },
     geraet: {
       titel: 'On your device first',
@@ -26,7 +26,7 @@ export default {
     },
     sparsam: {
       titel: 'No password, no email address',
-      text: 'You create your account in the app, and it is tied to your devices: you unlock a new device with 6 digits on one you already have. We store neither email nor IP addresses. You set up mail and Matrix accounts on the device; it talks to their servers itself.',
+      text: 'You create your account in the app, and it is tied to your devices: you unlock a new device with 6 digits on one you already have. Neither email nor IP addresses are stored. You set up mail and Matrix accounts on the device; it talks to their servers itself.',
     },
     beweglich: {
       titel: 'Your data stays portable',
@@ -38,7 +38,7 @@ export default {
       link: 'View the source code',
     },
     frei: {
-      titel: 'Your data is not our business',
+      titel: 'Your data is not a business model',
       text: 'No tracking, no profiles, no selling of data. Every account comes with 100 MB of storage on openany.de to start.',
     },
   },
@@ -70,6 +70,7 @@ export default {
   },
   recht: {
     zurueck: 'Back to the start page',
+    deutscheFassung: 'German version (binding)',
     nurDeutsch: 'This text is only valid in its German version.',
     fehler: 'The text cannot be loaded right now. Please try again later.',
   },
@@ -359,7 +360,7 @@ export default {
     liste: [
       {
         frage: 'What happens if I lose my device?',
-        antwort: 'If you have a second device, you revoke the lost one there, and the key changes. If you only have one, the backup file is the only way back: since there is no password, not even we can restore your account. The app offers you the backup right when you create the account.',
+        antwort: 'If you have a second device, you revoke the lost one there, and the key changes. If you only have one, the backup file is the only way back: since there is no password, not even openany can restore your account. The app offers you the backup right when you create the account.',
       },
       {
         frage: 'Do I need openany.de?',

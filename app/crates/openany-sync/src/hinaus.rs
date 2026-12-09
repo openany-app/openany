@@ -243,7 +243,9 @@ pub(crate) fn hinausbringen(
                     .mit("target_uuid", a.ziel_uuid)
                     .mit("size", a.groesse)
                     .mit("hash", nullbar(a.abdruck))
-                    .mit("thumb_hash", nullbar(a.vorschau)),
+                    .mit("thumb_hash", nullbar(a.vorschau))
+                    // Nur im verschluesselten Inhalt; der Server sieht es nie.
+                    .mit("linked", a.verlinkt),
             ))
         }
         Art::Mappe => {
@@ -367,6 +369,12 @@ pub(crate) fn anhang_aus_eintrag(eintrag: &Eintrag) -> Option<openany_store::Anh
             .unwrap_or(0),
         abdruck: eintrag.text("hash").map(str::to_string),
         vorschau: eintrag.text("thumb_hash").map(str::to_string),
+        // Fehlt bei allem, was eine aeltere Fassung schrieb: nicht verlinkt.
+        verlinkt: eintrag
+            .felder
+            .get("linked")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
     })
 }
 
@@ -562,6 +570,33 @@ pub(crate) fn nullbar(wert: Option<String>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// EINE AUSDRUECKLICHE VERLINKUNG KOMMT DRUEBEN ALS SOLCHE AN -- und was
+    /// eine aeltere Fassung ohne das Feld schickt, ist keine.
+    #[test]
+    fn verlinkt_reist_hin_und_zurueck() {
+        let s = Speicher::im_arbeitsspeicher().unwrap();
+        let a = openany_store::Anhang {
+            mappe: "Uni".into(),
+            pfad: "Hausarbeit.pdf".into(),
+            ziel_art: "file".into(),
+            ziel_uuid: "d-1".into(),
+            groesse: 10,
+            verlinkt: true,
+            ..Default::default()
+        };
+        s.anhang_schreiben(&a, openany_store::Protokoll::Still)
+            .unwrap();
+
+        let e = sache_als_eintrag(&s, &Art::Notizanhang, "Uni|Hausarbeit.pdf")
+            .unwrap()
+            .unwrap();
+        assert_eq!(anhang_aus_eintrag(&e).unwrap(), a);
+
+        let mut alt = e.clone();
+        alt.felder.remove("linked");
+        assert!(!anhang_aus_eintrag(&alt).unwrap().verlinkt);
+    }
 
     #[test]
     fn mappenangaben_kommen_an_und_die_feldfolge_zaehlt_nicht() {

@@ -10,7 +10,7 @@ export default {
   merkmale: {
     verschluesselt: {
       titel: 'Só tu o podes ler',
-      text: 'Tudo é cifrado no teu dispositivo antes de chegar ao servidor. Não conseguimos ler os teus conteúdos – nem que quiséssemos.',
+      text: 'Tudo é cifrado no teu dispositivo antes de chegar ao servidor. No servidor ninguém consegue ler os teus conteúdos – nem a openany.',
     },
     geraet: {
       titel: 'Primeiro no teu dispositivo',
@@ -26,7 +26,7 @@ export default {
     },
     sparsam: {
       titel: 'Sem palavra-passe nem e-mail',
-      text: 'Crias a tua conta na app, e ela fica ligada aos teus dispositivos: um dispositivo novo ativas com 6 algarismos num que já tens. Não guardamos endereços de e-mail nem endereços IP. As contas de correio e de Matrix configuras no dispositivo; é ele que fala com os servidores delas.',
+      text: 'Crias a tua conta na app, e ela fica ligada aos teus dispositivos: um dispositivo novo ativas com 6 algarismos num que já tens. Não são guardados endereços de e-mail nem endereços IP. As contas de correio e de Matrix configuras no dispositivo; é ele que fala com os servidores delas.',
     },
     beweglich: {
       titel: 'Os teus dados continuam livres',
@@ -38,7 +38,7 @@ export default {
       link: 'Ver o código-fonte',
     },
     frei: {
-      titel: 'Os teus dados não são o nosso negócio',
+      titel: 'Os teus dados não são um modelo de negócio',
       text: 'Sem rastreio, sem perfis, sem venda de dados. Para começar, cada conta inclui 100 MB de armazenamento em openany.de.',
     },
   },
@@ -70,6 +70,7 @@ export default {
   },
   recht: {
     zurueck: 'Voltar ao início',
+    deutscheFassung: 'Versão alemã (vinculativa)',
     nurDeutsch: 'Este texto só é válido na versão alemã.',
     fehler: 'Não é possível carregar o texto neste momento. Tenta mais tarde.',
   },
@@ -359,7 +360,7 @@ export default {
     liste: [
       {
         frage: 'O que acontece se eu perder o meu dispositivo?',
-        antwort: 'Se tens um segundo dispositivo, retiras lá o perdido e a chave muda. Se só tens um, o ficheiro de cópia de segurança é o único caminho de volta: como não há palavra-passe, nem nós conseguimos recuperar a tua conta. A app oferece-te a cópia logo ao criar a conta.',
+        antwort: 'Se tens um segundo dispositivo, retiras lá o perdido e a chave muda. Se só tens um, o ficheiro de cópia de segurança é o único caminho de volta: como não há palavra-passe, nem a openany consegue recuperar a tua conta. A app oferece-te a cópia logo ao criar a conta.',
       },
       {
         frage: 'Preciso do openany.de?',

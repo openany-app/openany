@@ -92,4 +92,19 @@ export default {
     getrennt: 'Rozłączono. Pliki zostają w folderze i tutaj.',
     fehler: 'Nie udało się połączyć folderu.',
   },
+  // Der Bearbeiten-Schritt vor der Texterkennung (texterkennung/ZuschnittDialog.vue).
+  zuschnitt: {
+    titel: 'Przytnij',
+    titelVon: 'Przytnij ({nummer} z {gesamt})',
+    hinweis: 'Przeciągnij cztery punkty na rogi kartki.',
+    links: '90° w lewo',
+    fein: 'Dokładny obrót',
+    weniger: '0,1° w lewo',
+    mehr: '0,1° w prawo',
+    zuruecksetzen: 'Resetuj',
+    restAutomatisch: 'Reszta automatycznie',
+    weiter: 'Dalej',
+    uebernehmen: 'Zastosuj',
+    abbrechen: 'Anuluj',
+  },
 };

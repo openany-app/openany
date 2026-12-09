@@ -49,8 +49,8 @@ export default {
   undo: 'Rückgängig',
   redo: 'Wiederholen',
   moveToFolder: 'In Mappe verschieben',
-  downloadMd: 'Als Markdown (.md) herunterladen',
-  downloadPdf: 'Als PDF herunterladen',
+  downloadMd: 'Als Markdown (.md) speichern',
+  downloadPdf: 'Als PDF speichern',
   deletedOn: 'Gelöscht am {date}',
   columnName: 'Name',
   columnChanged: 'Geändert',
@@ -111,6 +111,14 @@ export default {
     fehler: 'Der Ordner konnte nicht verbunden werden.',
   },
   // PDFs aus Notizen in einer Akte unter Dokumente (shared/ablage.js).
+  // Der Abschnitt „Verlinkt“ einer Mappe (notizen/MappenVerlinkungen.vue).
+  verlinkt: {
+    titel: 'Verlinkt',
+    oeffnenFehler: 'Das Element ließ sich nicht öffnen.',
+    entfernen: 'Verlinkung entfernen',
+    loeschen: 'Löschen',
+    loeschenFrage: '„{name}“ in den Papierkorb legen? Die Verlinkung verschwindet mit.',
+  },
   ablage: {
     gespeichert: 'In Dokumente → {akte} gespeichert.',
     oeffnen: 'Öffnen',

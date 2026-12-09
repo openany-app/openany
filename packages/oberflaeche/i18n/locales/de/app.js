@@ -244,6 +244,7 @@ export default {
     fehler: {
       passphrase: 'Die Passphrase stimmt nicht.',
       keine: 'Das ist keine Sicherung von openany.',
+      keineImOrdner: 'Keine Sicherung gefunden. Lege die Datei in der Dateien-App unter „Auf meinem iPhone › openany“ ab.',
       neuer: 'Diese Sicherung stammt aus einer neueren Fassung von openany. Bitte aktualisiere die App.',
       beschaedigt: 'Die Sicherung ist beschädigt.',
       kurz: 'Die Passphrase ist zu kurz.',

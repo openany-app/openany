@@ -5,6 +5,7 @@
  * `useTexterkennungImSpeicher` -- siehe dort.
  */
 import DocumentIntakeModal from './DocumentIntakeModal.vue';
+import ZuschnittDialog from './ZuschnittDialog.vue';
 
 defineProps({
   texterkennung: { type: Object, required: true },
@@ -12,6 +13,17 @@ defineProps({
 </script>
 
 <template>
+  <ZuschnittDialog
+    v-if="texterkennung.bearbeiten.value"
+    :key="texterkennung.bearbeiten.value.index"
+    :datei="texterkennung.bearbeiten.value.bilder[texterkennung.bearbeiten.value.index]"
+    :nummer="texterkennung.bearbeiten.value.index + 1"
+    :gesamt="texterkennung.bearbeiten.value.bilder.length"
+    @weiter="(e) => texterkennung.bearbeitetWeiter(e)"
+    @rest="(e) => texterkennung.bearbeitetRest(e)"
+    @abbrechen="texterkennung.bearbeitenAbbrechen()"
+  />
+
   <DocumentIntakeModal
     v-if="texterkennung.frage.value || texterkennung.intakeStand.value"
     :frage="texterkennung.frage.value"

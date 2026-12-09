@@ -10,7 +10,7 @@ export default {
   merkmale: {
     verschluesselt: {
       titel: 'Toi seul peux le lire',
-      text: 'Tout est chiffré sur ton appareil avant d’atteindre le serveur. Nous ne pouvons pas lire tes contenus – même si nous le voulions.',
+      text: 'Tout est chiffré sur ton appareil avant d’atteindre le serveur. Sur le serveur, personne ne peut lire tes contenus – pas même openany.',
     },
     geraet: {
       titel: 'D’abord sur ton appareil',
@@ -26,7 +26,7 @@ export default {
     },
     sparsam: {
       titel: 'Ni mot de passe, ni adresse e-mail',
-      text: 'Tu crées ton compte dans l’app, et il est lié à tes appareils : tu actives un nouvel appareil avec 6 chiffres sur un appareil que tu as déjà. Nous ne stockons ni adresses e-mail ni adresses IP. Tu configures tes comptes mail et Matrix sur l’appareil ; il parle lui-même avec leurs serveurs.',
+      text: 'Tu crées ton compte dans l’app, et il est lié à tes appareils : tu actives un nouvel appareil avec 6 chiffres sur un appareil que tu as déjà. Aucune adresse e-mail ni adresse IP n’est stockée. Tu configures tes comptes mail et Matrix sur l’appareil ; il parle lui-même avec leurs serveurs.',
     },
     beweglich: {
       titel: 'Tes données restent libres',
@@ -38,7 +38,7 @@ export default {
       link: 'Voir le code source',
     },
     frei: {
-      titel: 'Tes données ne nous regardent pas',
+      titel: 'Tes données ne sont pas un modèle économique',
       text: 'Pas de pistage, pas de profils, aucune vente de données. Chaque compte inclut au départ 100 Mo de stockage sur openany.de.',
     },
   },
@@ -70,6 +70,7 @@ export default {
   },
   recht: {
     zurueck: 'Retour à l’accueil',
+    deutscheFassung: 'Version allemande (faisant foi)',
     nurDeutsch: 'Ce texte ne fait foi que dans sa version allemande.',
     fehler: 'Le texte ne peut pas être chargé pour le moment. Réessaie plus tard.',
   },
@@ -359,7 +360,7 @@ export default {
     liste: [
       {
         frage: 'Que se passe-t-il si je perds mon appareil ?',
-        antwort: 'Si tu as un deuxième appareil, tu y retires celui qui est perdu, et la clé change. Si tu n’en as qu’un, le fichier de sauvegarde est le seul moyen de revenir : comme il n’y a pas de mot de passe, même nous ne pouvons pas restaurer ton compte. L’app te propose la sauvegarde dès la création du compte.',
+        antwort: 'Si tu as un deuxième appareil, tu y retires celui qui est perdu, et la clé change. Si tu n’en as qu’un, le fichier de sauvegarde est le seul moyen de revenir : comme il n’y a pas de mot de passe, même openany ne peut pas restaurer ton compte. L’app te propose la sauvegarde dès la création du compte.',
       },
       {
         frage: 'Ai-je besoin d’openany.de ?',

@@ -27,9 +27,10 @@
 // Der ZUSCHNITT dagegen trifft beide gleich: Er passiert vor allem anderen,
 // also sehen Erkennung und Anzeige denselben Ausschnitt.
 
-import { toGray, estimateSkew, targetScale, displayScale, rotatedBounds } from './imageMath';
+import { toGray, estimateSkew, targetScale, displayScale, rotatedBounds, MAX_CANVAS_PIXELS } from './imageMath';
 import { detectPageQuad } from './detectPage';
-import { plausibleQuad } from './pageGeometry';
+import { plausibleQuad, orderCorners } from './pageGeometry';
+import { abbildung, entzerren, zielGroesse } from './entzerren';
 import { flatten } from './flatten';
 
 /**
@@ -149,17 +150,9 @@ export function renderRotated(bitmap, grad, skala, { grau = false, quelle = null
  * dieser Handel lohnt sich nicht.
  */
 export function detectCropRect(bitmap, { messkante = 600, rand = 0.01 } = {}) {
-  const skala = Math.min(1, messkante / Math.max(bitmap.width, bitmap.height));
-  const width = Math.max(1, Math.round(bitmap.width * skala));
-  const height = Math.max(1, Math.round(bitmap.height * skala));
-
-  const { canvas, ctx } = leinwand(width, height);
-  ctx.drawImage(bitmap, 0, 0, width, height);
-  const { data } = ctx.getImageData(0, 0, width, height);
-  const quad = detectPageQuad(toGray(data, width, height), width, height);
-  freigeben(canvas);
-
-  if (!quad || !plausibleQuad(quad, width, height)) return null;
+  const gefunden = findeBlatt(bitmap, messkante);
+  if (!gefunden) return null;
+  const { quad, skala } = gefunden;
 
   // Zurueck auf Originalmasse, mit etwas Luft nach aussen.
   const zurueck = 1 / skala;
@@ -178,6 +171,71 @@ export function detectCropRect(bitmap, { messkante = 600, rand = 0.01 } = {}) {
   return { x: x0, y: y0, width: w, height: h };
 }
 
+/** Die Blatterkennung auf einer kleinen Kopie: Viereck und Massstab, oder null. */
+function findeBlatt(bitmap, messkante) {
+  const skala = Math.min(1, messkante / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * skala));
+  const height = Math.max(1, Math.round(bitmap.height * skala));
+
+  const { canvas, ctx } = leinwand(width, height);
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  const { data } = ctx.getImageData(0, 0, width, height);
+  const quad = detectPageQuad(toGray(data, width, height), width, height);
+  freigeben(canvas);
+
+  if (!quad || !plausibleQuad(quad, width, height)) return null;
+  return { quad, skala };
+}
+
+/**
+ * Die gefundenen Blattecken im Original (oben links, oben rechts, unten
+ * rechts, unten links) -- der Vorschlag im Bearbeiten-Schritt. `null`, wenn
+ * die Erkennung nichts Sicheres findet.
+ */
+export function detectCorners(bitmap, { messkante = 600 } = {}) {
+  const gefunden = findeBlatt(bitmap, messkante);
+  if (!gefunden) return null;
+  const zurueck = 1 / gefunden.skala;
+  return orderCorners(gefunden.quad).map((p) => ({ x: p.x * zurueck, y: p.y * zurueck }));
+}
+
+/**
+ * Mit einer Einstellung aus dem Bearbeiten-Schritt: entzerren statt
+ * zuschneiden (docs/plan-dokument-zuschnitt.md). Die Ecken hat jemand gesehen
+ * -- die Vorsicht von `detectCropRect` gilt hier nicht.
+ *
+ * Das Original wird einmal als Pixel gelesen; ist es groesser als ein Canvas
+ * sein darf, in passender Verkleinerung. Beide Ausgaben entstehen daraus mit
+ * derselben Abbildung, nur in anderer Groesse.
+ */
+function entzerrteFassungen(bitmap, einstellung) {
+  const k = Math.min(1, Math.sqrt(MAX_CANVAS_PIXELS / (bitmap.width * bitmap.height)));
+  const qw = Math.max(1, Math.round(bitmap.width * k));
+  const qh = Math.max(1, Math.round(bitmap.height * k));
+  const { canvas: qc, ctx: qctx } = leinwand(qw, qh);
+  qctx.drawImage(bitmap, 0, 0, qw, qh);
+  const quelle = qctx.getImageData(0, 0, qw, qh);
+  freigeben(qc);
+
+  const z = zielGroesse(einstellung.ecken);
+  const malen = (skala, grau) => {
+    const width = Math.max(1, Math.round(z.width * skala));
+    const height = Math.max(1, Math.round(z.height * skala));
+    const m = abbildung(bitmap.width, bitmap.height, einstellung, width, height);
+    if (!m) throw new Error('Die Ecken ergeben kein Viereck.');
+    // In die Pixel der (vielleicht verkleinerten) Quelle.
+    const mk = m.map((zeile, i) => (i < 2 ? zeile.map((v) => v * k) : zeile));
+    const { canvas, ctx } = leinwand(width, height);
+    ctx.putImageData(new ImageData(entzerren(quelle, mk, width, height, { grau }), width, height), 0, 0);
+    return canvas;
+  };
+
+  return {
+    grau: malen(targetScale(z.width, z.height, 0), true),
+    farbe: malen(displayScale(z.width, z.height, 0), false),
+  };
+}
+
 /**
  * Beide Fassungen eines Fotos in einem Rutsch – die einzige Stelle, an der
  * Winkel und Skalen festgelegt werden. Wer sie getrennt aufruft, riskiert zwei
@@ -187,9 +245,15 @@ export function detectCropRect(bitmap, { messkante = 600, rand = 0.01 } = {}) {
  * Gibt neben den beiden Leinwaenden `wordsWidth`/`wordsHeight` zurueck: die
  * Masse, auf die sich die Wortkaesten beziehen.
  */
-export async function prepareForOcr(file) {
+export async function prepareForOcr(file, einstellung = null) {
   const bitmap = await loadOriginal(file);
   try {
+    if (einstellung?.ecken) {
+      const { grau, farbe } = entzerrteFassungen(bitmap, einstellung);
+      glaetten(farbe);
+      return { grau, farbe, grad: einstellung.fein ?? 0, wordsWidth: grau.width, wordsHeight: grau.height };
+    }
+
     // Zuschnitt zuerst: Was danach kommt – Winkelmessung, Skalierung – soll
     // das Blatt sehen und nicht den Tisch darum herum.
     const quelle = detectCropRect(bitmap)

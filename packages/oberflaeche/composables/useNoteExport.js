@@ -1,8 +1,8 @@
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useToast } from '@oberflaeche/composables/useToast';
-import { downloadBlob, sanitizeFilename } from '@oberflaeche/shared/download';
-import { pdfAblegen } from '@oberflaeche/shared/ablage';
+import { sanitizeFilename } from '@oberflaeche/shared/download';
+import { inAkteAblegen } from '@oberflaeche/shared/ablage';
 
 /**
  * Notiz als PDF/Markdown und ganze Mappe als ZIP herunterladen.
@@ -29,11 +29,13 @@ export function useNoteExport({ api }) {
     exportingPdfId.value = note.id;
     try {
       const res = await api.exportNotePdf(note.id);
-      // In die Akte „Notizen" unter Dokumente (shared/ablage.js).
-      await pdfAblegen(api, {
+      // In die Akte „Notizen" unter Dokumente, verlinkt in der Mappe der
+      // Notiz (shared/ablage.js).
+      await inAkteAblegen(api, {
         akte: 'Notizen',
         name: filename(note.title, note.id, 'notiz', '.pdf'),
         blob: new Blob([res.data], { type: 'application/pdf' }),
+        verlinkenIn: { mappe: note.note_folder_id ?? null },
       });
     } catch (e) {
       // Der Grund in die Konsole: Die Meldung allein sagt nicht, woran es lag
@@ -59,10 +61,14 @@ export function useNoteExport({ api }) {
     }
 
     try {
-      await downloadBlob(
-        new Blob([content || ''], { type: 'text/markdown;charset=utf-8' }),
-        filename(note.title, note.id, 'notiz', '.md'),
-      );
+      // Wie das PDF: in die Akte „Notizen", verlinkt in der Mappe. Eine
+      // Quelle ohne Akte lädt herunter.
+      await inAkteAblegen(api, {
+        akte: 'Notizen',
+        name: filename(note.title, note.id, 'notiz', '.md'),
+        blob: new Blob([content || ''], { type: 'text/markdown' }),
+        verlinkenIn: { mappe: note.note_folder_id ?? null },
+      });
     } catch (e) {
       // In der App legt die Ablage die Datei selbst ab -- und kann scheitern.
       console.error('Markdown-Export fehlgeschlagen', e);

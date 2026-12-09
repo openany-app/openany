@@ -53,9 +53,9 @@ export function useDocumentIntake(quelle, { sprachen } = {}) {
    * Wirft nur, wenn schon das Bild nicht zu lesen war – Erkennungsfehler
    * kommen als `words: null` zurueck.
    */
-  async function seiteAus(file, nummer, gesamt) {
+  async function seiteAus(file, nummer, gesamt, einstellung = null) {
     setze({ schritt: 'prepare', nummer, gesamt, prozent: 0 });
-    const { grau, farbe, wordsWidth, wordsHeight } = await prepareForOcr(file);
+    const { grau, farbe, wordsWidth, wordsHeight } = await prepareForOcr(file, einstellung);
 
     let words = null;
     if (ocrMoeglich()) {
@@ -98,11 +98,14 @@ export function useDocumentIntake(quelle, { sprachen } = {}) {
    * @param {number|null} parentId  Zielakte
    * @param {boolean} zusammen   true = ein mehrseitiges Dokument
    * @param {string} name        Name des Dokuments (nur bei zusammen)
+   * @param {object[]} einstellungen  je Foto die Einstellung aus dem
+   *        Bearbeiten-Schritt ({ viertel, fein, ecken }) oder null für den
+   *        automatischen Weg (docs/plan-dokument-zuschnitt.md)
    * @returns {Promise<{abgelegt: number, ohneText: number, leer: number}>}
    *          `ohneText`: Dokumente, bei denen die Erkennung ausfiel;
    *          `leer`: Dokumente, auf denen sie keinen Text fand.
    */
-  async function verarbeite(bilder, parentId, { zusammen = false, name = '' } = {}) {
+  async function verarbeite(bilder, parentId, { zusammen = false, name = '', einstellungen = [] } = {}) {
     abgebrochen = false;
     stand.value = { schritt: 'prepare', nummer: 1, gesamt: bilder.length, prozent: 0 };
 
@@ -116,7 +119,7 @@ export function useDocumentIntake(quelle, { sprachen } = {}) {
 
       for (let i = 0; i < bilder.length; i += 1) {
         if (abgebrochen) break;
-        const seite = await seiteAus(bilder[i], i + 1, bilder.length);
+        const seite = await seiteAus(bilder[i], i + 1, bilder.length, einstellungen[i] ?? null);
         offen.push(seite.canvas);
 
         // Zweite Prüfung, und die ist die wichtigere: Ein Abbruch beendet den

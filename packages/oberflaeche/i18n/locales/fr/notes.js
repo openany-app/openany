@@ -47,8 +47,8 @@ export default {
   undo: 'Annuler',
   redo: 'Rétablir',
   moveToFolder: 'Déplacer dans un classeur',
-  downloadMd: 'Télécharger en Markdown (.md)',
-  downloadPdf: 'Télécharger en PDF',
+  downloadMd: 'Enregistrer en Markdown (.md)',
+  downloadPdf: 'Enregistrer en PDF',
   deletedOn: 'Supprimée le {date}',
   columnName: 'Nom',
   columnChanged: 'Modifié',
@@ -109,6 +109,14 @@ export default {
     fehler: 'Le dossier n’a pas pu être relié.',
   },
   // PDFs aus Notizen in einer Akte unter Dokumente (shared/ablage.js).
+  // Der Abschnitt „Verlinkt“ einer Mappe (notizen/MappenVerlinkungen.vue).
+  verlinkt: {
+    titel: 'Lié',
+    oeffnenFehler: 'Impossible d’ouvrir l’élément.',
+    entfernen: 'Retirer le lien',
+    loeschen: 'Supprimer',
+    loeschenFrage: 'Mettre « {name} » à la corbeille ? Le lien disparaît avec.',
+  },
   ablage: {
     gespeichert: 'Enregistré dans Documents → {akte}.',
     oeffnen: 'Ouvrir',

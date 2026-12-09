@@ -39,6 +39,13 @@ pub struct Anhang {
     /// Flusstext gebraucht wird** -- klein, und auf einem Geraet "bei Bedarf"
     /// immer da.
     pub vorschau: Option<String>,
+    /// AUSDRUECKLICH IN DER MAPPE VERLINKT, unabhaengig vom Text: eine PDF-
+    /// oder Markdown-Fassung, die aus einer Notiz entstand
+    /// (docs/plan-verlinkungen-in-mappen.md im openany-Repo). Sie steht in
+    /// keiner Notiz und bleibt, bis man sie entfernt. Ein eingefuegtes Bild
+    /// dagegen gilt als verlinkt, solange sein Pfad im Text steht -- dafuer
+    /// braucht es dieses Feld nicht.
+    pub verlinkt: bool,
 }
 
 impl Anhang {
@@ -51,7 +58,7 @@ impl Anhang {
     }
 }
 
-const SPALTEN: &str = "mappe, pfad, ziel_art, ziel_uuid, groesse, abdruck, vorschau";
+const SPALTEN: &str = "mappe, pfad, ziel_art, ziel_uuid, groesse, abdruck, vorschau, verlinkt";
 
 fn anhang_aus(z: &Row<'_>) -> rusqlite::Result<Anhang> {
     Ok(Anhang {
@@ -62,6 +69,7 @@ fn anhang_aus(z: &Row<'_>) -> rusqlite::Result<Anhang> {
         groesse: z.get::<_, i64>(4)?.max(0) as u64,
         abdruck: z.get(5)?,
         vorschau: z.get(6)?,
+        verlinkt: z.get(7)?,
     })
 }
 
@@ -69,13 +77,14 @@ impl Speicher {
     pub fn anhang_schreiben(&self, a: &Anhang, protokoll: Protokoll) -> Ergebnis<()> {
         self.db().execute(
             &format!(
-                "INSERT INTO anhaenge ({SPALTEN}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                "INSERT INTO anhaenge ({SPALTEN}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
                  ON CONFLICT (mappe, pfad) DO UPDATE SET
                     ziel_art = excluded.ziel_art,
                     ziel_uuid = excluded.ziel_uuid,
                     groesse = excluded.groesse,
                     abdruck = excluded.abdruck,
-                    vorschau = excluded.vorschau"
+                    vorschau = excluded.vorschau,
+                    verlinkt = excluded.verlinkt"
             ),
             params![
                 a.mappe,
@@ -84,7 +93,8 @@ impl Speicher {
                 a.ziel_uuid,
                 a.groesse as i64,
                 a.abdruck,
-                a.vorschau
+                a.vorschau,
+                a.verlinkt
             ],
         )?;
 
@@ -178,6 +188,7 @@ mod tests {
             groesse: 732_444,
             abdruck: Some("original".into()),
             vorschau: Some("klein".into()),
+            verlinkt: false,
         }
     }
 
@@ -195,6 +206,42 @@ mod tests {
 
         assert_eq!(gefunden.ziel_uuid, "ab16147a");
         assert_eq!(gefunden.ziel_art, "file_node");
+    }
+
+    /// Eine ausdrueckliche Verlinkung bleibt eine -- auch wenn dieselbe Stelle
+    /// spaeter neu geschrieben wird (neue Fassung desselben PDFs).
+    #[test]
+    fn verlinkt_bleibt_erhalten_und_laesst_sich_ueberschreiben() {
+        let speicher = s();
+        let mut a = anhang("Uni", "Hausarbeit.pdf");
+        a.verlinkt = true;
+        speicher.anhang_schreiben(&a, Protokoll::Still).unwrap();
+        assert!(
+            speicher
+                .anhang("Uni", "Hausarbeit.pdf")
+                .unwrap()
+                .unwrap()
+                .verlinkt
+        );
+
+        a.ziel_uuid = "neue-fassung".into();
+        speicher.anhang_schreiben(&a, Protokoll::Still).unwrap();
+        let da = speicher.anhaenge_der_mappe("Uni").unwrap();
+        assert_eq!(da.len(), 1, "die neue Fassung ersetzt die alte");
+        assert_eq!(da[0].ziel_uuid, "neue-fassung");
+        assert!(da[0].verlinkt);
+
+        // Ein gewoehnlicher Anhang ist es nicht.
+        speicher
+            .anhang_schreiben(&anhang("Uni", "bild.png"), Protokoll::Still)
+            .unwrap();
+        assert!(
+            !speicher
+                .anhang("Uni", "bild.png")
+                .unwrap()
+                .unwrap()
+                .verlinkt
+        );
     }
 
     /// DER SCHLUESSEL IST DER DER LEITUNG. Mappe und Pfad zusammen -- genau so

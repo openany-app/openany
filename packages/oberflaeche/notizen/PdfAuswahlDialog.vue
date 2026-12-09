@@ -13,7 +13,7 @@ import BaseModal from '@oberflaeche/base/BaseModal.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { sanitizeFilename } from '@oberflaeche/shared/download';
-import { pdfAblegen } from '@oberflaeche/shared/ablage';
+import { inAkteAblegen } from '@oberflaeche/shared/ablage';
 import { absenderLesen, absenderMerken, anschriftZeilen } from '@oberflaeche/shared/briefAbsender';
 
 const props = defineProps({
@@ -65,10 +65,11 @@ async function weiter() {
       absenderMerken({ absender: brief.value.absender, ort: gemerkt.ort });
       res = await props.api.briefAlsPdf(props.note.id, { ...brief.value });
     }
-    await pdfAblegen(props.api, {
+    await inAkteAblegen(props.api, {
       akte: 'Notizen',
       name: `${sanitizeFilename(props.note.title, `notiz-${props.note.id}`)} (${t(`notes.pdf.${art.value}`)}).pdf`,
       blob: new Blob([res.data], { type: 'application/pdf' }),
+      verlinkenIn: { mappe: props.note.note_folder_id ?? null },
     });
     emit('close');
   } catch (e) {

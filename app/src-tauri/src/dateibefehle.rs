@@ -1024,7 +1024,8 @@ pub async fn datei_aufs_geraet(
 /// Ein Original aufs Gerät legen. Am Schreibtisch wählt der Mensch den Ort, die
 /// Antwort ist der Zielpfad (`None`: abgebrochen). Auf dem Handy ist sie der
 /// Pfad in der Ablage: MainActivity.kt streamt ihn in den Download-Ordner, ohne
-/// die Datei ganz in den Speicher zu laden.
+/// die Datei ganz in den Speicher zu laden. Unter iOS kommt eine Kopie in den
+/// Ordner der App (`ablagebefehle::dokumente`), die Antwort nennt sie.
 pub(crate) async fn original_aufs_geraet(
     app: tauri::AppHandle,
     zustand: &Arc<Zustand>,
@@ -1039,10 +1040,14 @@ pub(crate) async fn original_aufs_geraet(
         .filter(|_| zustand.inhalte.hat(abdruck))
         .ok_or("The content did not arrive.")?;
 
-    #[cfg(any(target_os = "android", target_os = "ios"))]
+    #[cfg(target_os = "android")]
     {
         let _ = (app, name);
         Ok(Some(pfad.to_string_lossy().to_string()))
+    }
+    #[cfg(target_os = "ios")]
+    {
+        crate::ablagebefehle::dokumente::ablegen(&app, &pfad, &name, false).map(Some)
     }
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
@@ -1868,16 +1873,25 @@ pub struct Abgelegt {
     parent_id: String,
 }
 
-/// Ein PDF aus den Notizen in eine Akte unter Dokumente: Notiz-
-/// PDFs nach „Notizen", Druckfassungen nach „Druckfassungen". Die Akte
-/// entsteht beim ersten Mal; jede Fassung bleibt („Titel (2).pdf").
-/// `daten` ist Base64, wie bei `aufs_geraet`.
+/// Ein PDF (oder eine Markdown-Fassung) aus den Notizen in eine Akte unter
+/// Dokumente: Notiz-Fassungen nach „Notizen", Druckfassungen nach
+/// „Druckfassungen". Die Akte entsteht beim ersten Mal. `daten` ist Base64,
+/// wie bei `aufs_geraet`; `mime` fehlt bei einem PDF.
+///
+/// **Mit `verlinken` steht die Fassung auch in der Mappe `mappe`**
+/// (docs/plan-verlinkungen-in-mappen.md, V3). Gibt es dort schon eine
+/// Fassung unter diesem Namen, wandert sie in den Papierkorb und die neue
+/// nimmt ihren Platz ein. Ohne `verlinken` bleibt jede Fassung
+/// („Titel (2).pdf").
 #[tauri::command]
 pub async fn dokument_ablegen(
     zustand: tauri::State<'_, Arc<Zustand>>,
     akte: String,
     name: String,
     daten: String,
+    mime: Option<String>,
+    verlinken: Option<bool>,
+    mappe: Option<u32>,
 ) -> Result<Abgelegt, String> {
     use base64::Engine;
     let akte = akte.trim().replace(['/', '\\'], "-");
@@ -1913,24 +1927,44 @@ pub async fn dokument_ablegen(
             o.uuid
         }
     };
-    let name = freier_name(&speicher, "documents", Some(&ordner), name.trim())?;
+    let gewuenscht = name.trim().to_string();
+    // Die Mappe, in der verlinkt wird. Gibt es sie nicht (mehr), wird nur
+    // abgelegt -- die Fassung ist das Wichtigere.
+    let mappenpfad = if verlinken == Some(true) {
+        crate::pfad_zu(&speicher, mappe)
+            .ok()
+            .map(Option::unwrap_or_default)
+    } else {
+        None
+    };
+    if let Some(mp) = &mappenpfad {
+        if let Some(vorige) = crate::verlinkungen::vorige_fassung(&speicher, mp, &gewuenscht) {
+            speicher
+                .datei_papierkorb(&vorige, Protokoll::Merken)
+                .map_err(fehler)?;
+        }
+    }
+    let name = freier_name(&speicher, "documents", Some(&ordner), &gewuenscht)?;
     let uuid = uuid::Uuid::new_v4().to_string();
+    let datei = Datei {
+        uuid: uuid.clone(),
+        zone: "documents".into(),
+        ist_ordner: false,
+        eltern: Some(ordner.clone()),
+        name: name.clone(),
+        groesse,
+        mime: mime
+            .filter(|m| !m.trim().is_empty())
+            .unwrap_or_else(|| "application/pdf".into()),
+        abdruck: Some(abdruck),
+        ..Default::default()
+    };
     speicher
-        .datei_schreiben(
-            &Datei {
-                uuid: uuid.clone(),
-                zone: "documents".into(),
-                ist_ordner: false,
-                eltern: Some(ordner.clone()),
-                name: name.clone(),
-                groesse,
-                mime: "application/pdf".into(),
-                abdruck: Some(abdruck),
-                ..Default::default()
-            },
-            Protokoll::Merken,
-        )
+        .datei_schreiben(&datei, Protokoll::Merken)
         .map_err(fehler)?;
+    if let Some(mp) = &mappenpfad {
+        crate::verlinkungen::fassung_verlinken(&speicher, mp, &gewuenscht, &datei)?;
+    }
     drop(speicher);
     // Wer hier ablegt, will die Akte hier sehen -- auch eine, die ein anderes
     // Gerät angelegt hat. Sonst meldet die Oberfläche „abgelegt“, und die

@@ -92,4 +92,19 @@ export default {
     getrennt: 'Déconnecté. Les fichiers restent dans le dossier et ici.',
     fehler: 'Impossible de connecter le dossier.',
   },
+  // Der Bearbeiten-Schritt vor der Texterkennung (texterkennung/ZuschnittDialog.vue).
+  zuschnitt: {
+    titel: 'Recadrer',
+    titelVon: 'Recadrer ({nummer} sur {gesamt})',
+    hinweis: 'Fais glisser les quatre points sur les coins de la feuille.',
+    links: '90° à gauche',
+    fein: 'Rotation fine',
+    weniger: '0,1° vers la gauche',
+    mehr: '0,1° vers la droite',
+    zuruecksetzen: 'Réinitialiser',
+    restAutomatisch: 'Reste automatique',
+    weiter: 'Suivant',
+    uebernehmen: 'Appliquer',
+    abbrechen: 'Annuler',
+  },
 };

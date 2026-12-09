@@ -16,6 +16,7 @@ import ContainerBreadcrumbs from '@oberflaeche/container/ContainerBreadcrumbs.vu
 import ExplorerTable from '@oberflaeche/container/ExplorerTable.vue';
 import MoveTargetModal from '@oberflaeche/container/MoveTargetModal.vue';
 import NameModal from '@oberflaeche/container/NameModal.vue';
+import MappenVerlinkungen from './MappenVerlinkungen.vue';
 import ModuleHeader from '@oberflaeche/base/ModuleHeader.vue';
 import IconPdf from '@oberflaeche/icons/IconPdf.vue';
 import IconMd from '@oberflaeche/icons/IconMd.vue';
@@ -727,6 +728,13 @@ const folderActions = (item) => {
 const currentFolder = computed(() => folders.value.find((f) => f.id === currentFolderId.value) ?? null);
 // In einer nur lesbaren Mappe (geteilt mit „ansehen") nichts anlegen.
 const nurLesen = computed(() => currentFolder.value?.access === 'read');
+// Den Abschnitt „Verlinkt“ nur in eigenen Mappen (docs/plan-verlinkungen-in-
+// mappen.md, Entscheidung 7): Bei einer geteilten lägen die PDFs in fremden
+// Dokumenten und ließen sich hier nicht öffnen.
+const verlinkungenZeigen = computed(() => Boolean(api.getFolderLinks)
+  && !searchQuery.value.trim()
+  && !currentFolderIsOwnerGroup.value
+  && (currentFolder.value?.access ?? 'owner') === 'owner');
 const kopfAktionen = computed(() => {
   if (openNote.value) return [];
   // Ganz oben gibt es keine Mappen-Aktionen; dort steht statt des Menüs
@@ -802,7 +810,6 @@ onMounted(async () => {
         <BaseButton
           v-if="!currentFolderIsOwnerGroup && !nurLesen"
           groesse="kopf"
-          variant="secondary"
           @click="openCreateFolder"
         >
           <Plus class="w-4 h-4" />
@@ -1038,6 +1045,7 @@ onMounted(async () => {
             <div v-if="notesNextPage" class="p-4 text-center">
               <button @click="loadMoreNotes" :disabled="loadingMore" class="px-5 py-2 text-sm font-bold text-marke hover:bg-marke-leise rounded-xl disabled:opacity-50">{{ t('notes.loadMoreNotes') }}</button>
             </div>
+            <MappenVerlinkungen v-if="verlinkungenZeigen" :api="api" :folder-id="currentFolderId" />
           </template>
 
           <!-- Leerzustand: Suche ohne Treffer, leere Mappe – und ganz oben

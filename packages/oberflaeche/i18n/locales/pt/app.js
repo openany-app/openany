@@ -240,6 +240,7 @@ export default {
     fehler: {
       passphrase: 'A frase-passe está errada.',
       keine: 'Isto não é uma cópia de segurança do openany.',
+      keineImOrdner: 'Nenhuma cópia de segurança encontrada. Coloque o ficheiro na app Ficheiros em «No meu iPhone › openany».',
       neuer: 'Esta cópia vem de uma versão mais recente do openany. Atualiza a app.',
       beschaedigt: 'A cópia de segurança está danificada.',
       kurz: 'A frase-passe é demasiado curta.',

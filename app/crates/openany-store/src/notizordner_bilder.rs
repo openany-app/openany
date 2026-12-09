@@ -378,6 +378,7 @@ mod tests {
             groesse: 1,
             abdruck: Some(abdruck.into()),
             vorschau: None,
+            verlinkt: false,
         };
         s.anhang_schreiben(&a, Protokoll::Still).unwrap();
         a

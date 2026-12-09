@@ -146,6 +146,7 @@ pub async fn notizordner_zeigen(
 
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub(crate) mod schreibtisch {
+    #[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
     pub(crate) fn wecken() {}
 }
 

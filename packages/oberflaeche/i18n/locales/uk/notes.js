@@ -47,8 +47,8 @@ export default {
   undo: 'Скасувати',
   redo: 'Повторити',
   moveToFolder: 'Перемістити в папку',
-  downloadMd: 'Завантажити як Markdown (.md)',
-  downloadPdf: 'Завантажити як PDF',
+  downloadMd: 'Зберегти як Markdown (.md)',
+  downloadPdf: 'Зберегти як PDF',
   deletedOn: 'Видалено {date}',
   columnName: 'Назва',
   columnChanged: 'Змінено',
@@ -109,6 +109,14 @@ export default {
     fehler: 'Не вдалося зв’язати папку.',
   },
   // PDFs aus Notizen in einer Akte unter Dokumente (shared/ablage.js).
+  // Der Abschnitt „Verlinkt“ einer Mappe (notizen/MappenVerlinkungen.vue).
+  verlinkt: {
+    titel: 'Пов’язане',
+    oeffnenFehler: 'Не вдалося відкрити елемент.',
+    entfernen: 'Прибрати зв’язок',
+    loeschen: 'Видалити',
+    loeschenFrage: 'Перемістити «{name}» до кошика? Зв’язок зникне разом із ним.',
+  },
   ablage: {
     gespeichert: 'Збережено в Документи → {akte}.',
     oeffnen: 'Відкрити',

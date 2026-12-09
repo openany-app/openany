@@ -181,6 +181,8 @@ pub async fn notizbuch_anhang_fertig(
         groesse,
         abdruck: Some(abdruck.clone()),
         vorschau: vorschau.clone(),
+        // Eingefuegt, steht also im Text -- verlinkt ist es dadurch.
+        verlinkt: false,
     };
     speicher
         .anhang_schreiben(&a, Protokoll::Merken)
@@ -329,6 +331,7 @@ pub(crate) async fn aus_dem_notizordner(
             groesse,
             abdruck: Some(abdruck.clone()),
             vorschau,
+            verlinkt: false,
         };
         if speicher.datei_schreiben(&b, Protokoll::Merken).is_ok()
             && speicher.anhang_schreiben(&a, Protokoll::Merken).is_ok()

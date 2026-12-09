@@ -16,6 +16,7 @@
  * JEDER `invoke` AUF EINER ZEILE — verdrahtung.rs liest genau diese Zeilen.
  */
 import { invoke } from '@tauri-apps/api/core';
+import { IOS } from '../plattform.js';
 
 const warte = (ms) => new Promise((weiter) => setTimeout(weiter, ms));
 
@@ -132,6 +133,9 @@ function webansichtAufnehmer(quelle, kannSystem) {
 export function tonAufnehmer(quelle) {
     if (typeof window === 'undefined') return null;
     if (window.openanyTon) return androidAufnehmer(window.openanyTon);
+    // iOS: noch ungeprüft -- ein iPad meldet sich als „Macintosh" und käme
+    // sonst hier durch.
+    if (IOS) return null;
     const ua = navigator.userAgent;
     if (!/Windows|Macintosh/.test(ua) || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return null;
     return webansichtAufnehmer(quelle, /Windows/.test(ua) && Boolean(navigator.mediaDevices.getDisplayMedia));

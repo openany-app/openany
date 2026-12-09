@@ -358,7 +358,9 @@ pub(crate) fn als_neue(pfad: &Path, zone: &str, ziel: Option<&str>) -> Option<Ne
 }
 
 /// Dateien in die Schlange stellen und den Lauf anstoßen -- nach einer
-/// Prüfung, ob der Platz auf dem Gerät reicht.
+/// Prüfung, ob der Platz auf dem Gerät reicht. Auf den Mobilgeräten ruft
+/// sie niemand auf -- dort wählt das System die Dateien.
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 pub(crate) async fn einreihen(
     app: &tauri::AppHandle,
     zustand: &Arc<Zustand>,

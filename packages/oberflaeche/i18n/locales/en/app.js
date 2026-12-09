@@ -240,6 +240,7 @@ export default {
     fehler: {
       passphrase: 'The passphrase is wrong.',
       keine: 'This is not an openany backup.',
+      keineImOrdner: 'No backup found. Put the file into the Files app under “On My iPhone › openany”.',
       neuer: 'This backup comes from a newer version of openany. Please update the app.',
       beschaedigt: 'The backup is damaged.',
       kurz: 'The passphrase is too short.',

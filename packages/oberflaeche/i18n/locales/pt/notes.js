@@ -47,8 +47,8 @@ export default {
   undo: 'Anular',
   redo: 'Refazer',
   moveToFolder: 'Mover para pasta',
-  downloadMd: 'Transferir como Markdown (.md)',
-  downloadPdf: 'Transferir como PDF',
+  downloadMd: 'Guardar como Markdown (.md)',
+  downloadPdf: 'Guardar como PDF',
   deletedOn: 'Eliminada a {date}',
   columnName: 'Nome',
   columnChanged: 'Alterado',
@@ -109,6 +109,14 @@ export default {
     fehler: 'Não foi possível ligar a pasta.',
   },
   // PDFs aus Notizen in einer Akte unter Dokumente (shared/ablage.js).
+  // Der Abschnitt „Verlinkt“ einer Mappe (notizen/MappenVerlinkungen.vue).
+  verlinkt: {
+    titel: 'Ligado',
+    oeffnenFehler: 'Não foi possível abrir o elemento.',
+    entfernen: 'Remover ligação',
+    loeschen: 'Eliminar',
+    loeschenFrage: 'Mover «{name}» para o lixo? A ligação desaparece também.',
+  },
   ablage: {
     gespeichert: 'Guardado em Documentos → {akte}.',
     oeffnen: 'Abrir',

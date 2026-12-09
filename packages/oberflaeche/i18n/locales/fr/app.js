@@ -240,6 +240,7 @@ export default {
     fehler: {
       passphrase: 'La phrase secrète est incorrecte.',
       keine: 'Ce n’est pas une sauvegarde openany.',
+      keineImOrdner: 'Aucune sauvegarde trouvée. Placez le fichier dans l’app Fichiers sous « Sur mon iPhone › openany ».',
       neuer: 'Cette sauvegarde provient d’une version plus récente d’openany. Mets l’application à jour.',
       beschaedigt: 'La sauvegarde est endommagée.',
       kurz: 'La phrase secrète est trop courte.',

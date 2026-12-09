@@ -23,7 +23,9 @@ const EINTRAEGE = [
   { id: 'agb', icon: FileText },
   { id: 'lizenzen', icon: Scale },
 ];
-const nichtDeutsch = computed(() => !String(locale.value).startsWith('de'));
+// Nur das Impressum bleibt deutsch; Datenschutz und Nutzungsbedingungen kommen
+// übersetzt und sagen selbst, dass die deutsche Fassung maßgeblich ist.
+const nichtDeutsch = computed(() => !String(locale.value).startsWith('de') && offen.value === 'impressum');
 
 const version = ref('');
 getVersion().then((v) => { version.value = v; }).catch(() => {});

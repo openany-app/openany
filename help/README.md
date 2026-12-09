@@ -68,6 +68,8 @@ The paperclip button in the toolbar inserts a file from your device into a note.
 
 Inserted content is filed automatically: images into an album in Media, text and office files into a document dossier, everything else into a file folder – each in a dedicated area for notes.
 
+Below the notes of a folder is the “Linked” section: everything the notes in this folder embed, plus the PDF and Markdown versions you saved from them. A tap opens an image full size or a PDF in the viewer; when you close it, you are back in the folder. Versions have a menu: “Remove link” leaves the file under Documents, “Delete” moves it to the trash. Embedded images disappear from the list as soon as no note in the folder contains them. In shared folders, only the folder’s owner sees the section.
+
 ### Citations and references
 
 For academic work every folder keeps a source list: open the folder and choose “Sources” under “…”, then enter books, articles, websites, court decisions or statutes. Each source gets a short name. The list is a CSL-JSON file in Files, so it also works with Zotero and Zettlr.
@@ -90,13 +92,15 @@ Added notes are linked to the board: in the graph it appears as a rounded square
 
 ### PDF export
 
-The PDF button in the open note offers four versions: “Standard” is the note with title, timestamp and bibliography. “Clean” is the text only, without title, timestamp, page numbers or bibliography; citations stay as you wrote them. “Letter” sets the note in DIN 5008 layout for window envelopes, with the title as subject. “Print version” outputs just this note with a title page. The PDF goes to the “Notizen” dossier under Storage → Documents (earlier versions are kept alongside), the print version to the “Druckfassungen” dossier; “Open” in the message shows it right away.
+The PDF button in the open note offers four versions: “Standard” is the note with title, timestamp and bibliography. “Clean” is the text only, without title, timestamp, page numbers or bibliography; citations stay as you wrote them. “Letter” sets the note in DIN 5008 layout for window envelopes, with the title as subject. “Print version” outputs just this note with a title page. The PDF goes to the “Notizen” dossier under Storage → Documents, the print version to the “Druckfassungen” dossier; “Open” in the message shows it right away.
+
+“Save as Markdown (.md)” puts the note as a text file in the same dossier. Every version also appears under “Linked” in the note’s folder. If you save a version with the same name again, it replaces the previous one; the old one goes to the trash.
 
 ### Print version
 
 A folder becomes a formal document to hand in or print: open the folder and choose “Print version” under “…”, enter title, subtitle, name, institution, date and additional details for the title page, and decide whether to include a table of contents. Each note in the folder becomes a chapter, alphabetically by title – prefixes such as “01 Introduction” set the order; the document then shows just “Introduction”. Subfolders are included when “Include subfolders” is ticked: a subfolder becomes a heading and its notes move beneath it (“2 Basics”, “2.1 Terms”); a note named like its subfolder appears as text directly under that heading.
 
-It is typeset in a Times-like font with sans-serif headings, 2.5 cm margins, 1.5 line spacing, justified with hyphenation; page numbers start after the title page. The details stay saved with the folder. The PDF is created on your device – the first time takes a few seconds – and goes to the “Druckfassungen” file under Storage → Documents; every version is kept.
+It is typeset in a Times-like font with sans-serif headings, 2.5 cm margins, 1.5 line spacing, justified with hyphenation; page numbers start after the title page. The details stay saved with the folder. The PDF is created on your device – the first time takes a few seconds – and goes to the “Druckfassungen” file under Storage → Documents; it also appears under “Linked” in the folder, and a new version replaces the previous one.
 
 Citations from the folder’s source list: in the text you write [{'@'}shortname] or [{'@'}shortname, p. 12], and ^[Text] for a footnote. In the PDF – note or print version – these become Harvard citations such as “(Miller, 2020, p. 12)” with a bibliography at the end.The editor toolbar has a button for footnotes (superscript number): it inserts the brackets, and selected text becomes the footnote.
 
@@ -133,6 +137,8 @@ Dossiers can be nested as deeply as you like. Dossiers and individual documents 
 ### Searchable documents
 
 Photograph a piece of paper and file it in a dossier – with the camera button or as a photo from your picture collection – and it becomes a PDF with an invisible text layer automatically. The document looks like your photo, but can be searched, selected, copied and read aloud. Recognition runs on your own device – the image is not sent anywhere for it.
+
+Before the PDF is created, Openany shows each photo for editing: drag the four points onto the corners of the page – while you drag, a magnifier enlarges the spot under your finger. Even a page photographed at an angle becomes straight and rectangular. “90° left” rotates the photo, pressed several times all the way round; the slider below rotates finely by up to 5° in steps of 0.1°. “Reset” brings back the suggestion. With several photos, “Next” moves to the next one; “Rest automatically” converts the remaining ones without editing.
 
 If you file several photos at once, you are asked whether they should become one multi-page document – the pages of a letter, say – or separate ones. The photo itself is not kept as well; if you want the image, put it in Media. The first run takes longer because text recognition is downloaded once and then kept.
 

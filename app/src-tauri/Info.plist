@@ -4,5 +4,7 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>openany records audio with the microphone for your media library.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>openany finds your own devices and hub members nearby and syncs with them directly, without a server.</string>
 </dict>
 </plist>

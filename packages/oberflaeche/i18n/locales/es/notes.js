@@ -47,8 +47,8 @@ export default {
   undo: 'Deshacer',
   redo: 'Rehacer',
   moveToFolder: 'Mover a carpeta',
-  downloadMd: 'Descargar como Markdown (.md)',
-  downloadPdf: 'Descargar como PDF',
+  downloadMd: 'Guardar como Markdown (.md)',
+  downloadPdf: 'Guardar como PDF',
   deletedOn: 'Eliminada el {date}',
   columnName: 'Nombre',
   columnChanged: 'Modificado',
@@ -109,6 +109,14 @@ export default {
     fehler: 'No se pudo vincular la carpeta.',
   },
   // PDFs aus Notizen in einer Akte unter Dokumente (shared/ablage.js).
+  // Der Abschnitt „Verlinkt“ einer Mappe (notizen/MappenVerlinkungen.vue).
+  verlinkt: {
+    titel: 'Vinculado',
+    oeffnenFehler: 'No se pudo abrir el elemento.',
+    entfernen: 'Quitar vínculo',
+    loeschen: 'Eliminar',
+    loeschenFrage: '¿Mover «{name}» a la papelera? El vínculo desaparece con él.',
+  },
   ablage: {
     gespeichert: 'Guardado en Documentos → {akte}.',
     oeffnen: 'Abrir',

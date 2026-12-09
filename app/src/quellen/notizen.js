@@ -18,9 +18,10 @@
  * Argumente gegen die Befehle.
  */
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-import { stueckeSchicken } from './dateien';
+import { stueckeSchicken, inhaltLesen, dateiExternOeffnen } from './dateien';
 import { sitzungOeffnen } from '../sitzung';
 import { i18n } from '@oberflaeche/i18n';
+import { SCHREIBTISCH } from '../plattform.js';
 
 const antwort = (data) => ({ data });
 
@@ -150,6 +151,16 @@ export function lokaleNotizenQuelle() {
          * weiter — wie bei Dateien. Auf dem Schreibtisch öffnet die Schale
          * selbst und gibt nichts zurück.
          */
+        // Der Abschnitt „Verlinkt“ einer Mappe (verlinkungen.rs): was ihre
+        // Notizen einbinden, dazu PDF- und Markdown-Fassungen. Die Einträge
+        // sind Dateien -- geöffnet wird über deren Kennung.
+        getFolderLinks: (folderId) => rufe(async () => antwort(await invoke('notizbuch_verlinkungen', { mappe: folderId ?? null }))),
+        verlinkungBytes: (v) => rufe(() => inhaltLesen(v.id)),
+        verlinkungEntfernen: (folderId, v, loeschen) => rufe(async () => await invoke('notizbuch_verlinkung_entfernen', { mappe: folderId ?? null, pfad: v.pfad, loeschen })),
+        verlinkungExtern: (v) => rufe(async () => {
+            if (!(await dateiExternOeffnen(v))) throw new Error(i18n.global.t('app.fehler.anhangOeffnen'));
+        }),
+
         openNoteAsset: (anhang, folderId) => rufe(async () => {
             const offen = await invoke('notizbuch_anhang_oeffnen', { mappe: folderId ?? null, path: anhang.path });
             if (offen && !window.openanyOeffnen?.oeffnen(offen.pfad, offen.mime)) {
@@ -171,9 +182,13 @@ export function lokaleNotizenQuelle() {
 
         // PDFs gehen in eine Akte unter Dokumente (shared/ablage.js), nicht
         // nach „Download". „Öffnen" springt dorthin (App.vue, `openany-gehzu`).
-        dokumentAblegen: async (akte, name, blob) => {
+        // Mit `verlinkenIn` steht die Fassung auch in der Mappe (verlinkungen.rs).
+        dokumentAblegen: async (akte, name, blob, verlinkenIn) => {
             const daten = await alsBase64(blob);
-            return rufe(async () => await invoke('dokument_ablegen', { akte, name, daten }));
+            const mime = blob.type || null;
+            const verlinken = Boolean(verlinkenIn);
+            const mappe = verlinkenIn?.mappe ?? null;
+            return rufe(async () => await invoke('dokument_ablegen', { akte, name, daten, mime, verlinken, mappe }));
         },
         dokumentOeffnen: (datei) => window.dispatchEvent(new CustomEvent('openany-gehzu', {
             detail: { id: 'files', mitgabe: { tab: 'documents', ordner: datei.parent_id, datei: datei.id } },
@@ -196,7 +211,7 @@ export function lokaleNotizenQuelle() {
     };
     // Auf Telefon und Tablet gibt es keinen Ordner für Zettlr -- ohne die
     // Methoden blendet die Arbeitsfläche das Menü aus.
-    if (/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+    if (!SCHREIBTISCH) {
         delete quelle.ordnerLage;
         delete quelle.ordnerVerbinden;
         delete quelle.ordnerTrennen;

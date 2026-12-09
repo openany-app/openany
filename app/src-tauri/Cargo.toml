@@ -103,9 +103,12 @@ tauri-plugin-single-instance = "2"
 [target.'cfg(not(target_os = "android"))'.dependencies]
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
 aes-gcm = "0.10"
+
 # Im verbundenen Ordner Gelöschtes geht in den Papierkorb des Systems
-# (dateiordnerbefehle.rs), nicht endgültig.
-trash = "5"
+# (dateiordnerbefehle.rs), nicht endgültig. Den Ordner gibt es nur auf dem
+# Schreibtisch, iOS hat auch keinen Papierkorb.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies.trash]
+version = "5"
 
 [dev-dependencies]
 tempfile = "3"

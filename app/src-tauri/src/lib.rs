@@ -94,6 +94,7 @@ mod systemkontakte;
 mod teilen;
 mod tresor;
 mod uebernahme;
+mod verlinkungen;
 mod wachdienst;
 
 use anyid_client::{AnyidClient, Tokenspeicher};
@@ -494,18 +495,26 @@ async fn einstellungen_speichern(
 
 /// Impressum, Datenschutz oder AGB von openany.de, fuer die Seite „Ueber". Auch
 /// ohne Kopplung: Diese Texte muss jeder lesen koennen.
+/// `sprache`: die der Oberflaeche. Gibt es eine Uebersetzung, kommt sie,
+/// sonst der deutsche Text -- maßgeblich ist der deutsche.
 #[tauri::command]
 async fn rechtstext_holen(
     zustand: tauri::State<'_, Arc<Zustand>>,
     art: String,
+    sprache: Option<String>,
 ) -> Result<String, String> {
     if !["impressum", "datenschutz", "agb"].contains(&art.as_str()) {
         return Err("Unknown text.".into());
     }
     let ca = zustand.einstellungen.lock().await.ca();
-    openany_client::rechtstext_der_instanz(einstellungen::OPENANY, &art, ca.as_deref())
-        .await
-        .ok_or_else(|| "openany.de is not reachable right now.".into())
+    openany_client::rechtstext_der_instanz(
+        einstellungen::OPENANY,
+        &art,
+        sprache.as_deref(),
+        ca.as_deref(),
+    )
+    .await
+    .ok_or_else(|| "openany.de is not reachable right now.".into())
 }
 
 /// „Mit openany.de verbinden": die feste Adresse setzen, bei
@@ -3727,6 +3736,8 @@ pub fn starten() {
         notizbuch_aendern,
         notizbuch_mappen,
         notizbuch_anhaenge,
+        verlinkungen::notizbuch_verlinkungen,
+        verlinkungen::notizbuch_verlinkung_entfernen,
         notizbuch_mappe_anlegen,
         notizbuch_mappe_umbenennen,
         notizbuch_druckfassung_setzen,

@@ -32,6 +32,7 @@ function meldung(e) {
     const text = String(e?.message ?? e);
     if (text === 'Wrong passphrase.') return t('app.sicherung.fehler.passphrase');
     if (text === 'This is not an openany backup.') return t('app.sicherung.fehler.keine');
+    if (text === 'No backup in the openany folder.') return t('app.sicherung.fehler.keineImOrdner');
     if (text.startsWith('This backup comes from a newer version')) return t('app.sicherung.fehler.neuer');
     if (text.startsWith('The backup is damaged')) return t('app.sicherung.fehler.beschaedigt');
     if (text.startsWith('The passphrase is too short')) return t('app.sicherung.fehler.kurz');
@@ -133,7 +134,7 @@ async function waehlen() {
         quelle.value = pfad;
         schritt.value = 'oeffnen';
     } catch (e) {
-        toast.error(String(e));
+        toast.error(meldung(e));
     }
 }
 

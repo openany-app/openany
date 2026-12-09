@@ -15,8 +15,8 @@
  * JEDER `invoke` AUF EINER ZEILE — verdrahtung.rs liest genau diese Zeilen.
  */
 import { invoke } from '@tauri-apps/api/core';
+import { SCHREIBTISCH } from '../plattform.js';
 
-const SCHREIBTISCH = typeof window !== 'undefined' && !window.openanyAblage;
 
 export function uebernahmeQuelle() {
     const quelle = {

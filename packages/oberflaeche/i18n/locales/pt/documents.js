@@ -92,4 +92,19 @@ export default {
     getrennt: 'Desligado. Os ficheiros ficam na pasta e aqui.',
     fehler: 'Não foi possível ligar a pasta.',
   },
+  // Der Bearbeiten-Schritt vor der Texterkennung (texterkennung/ZuschnittDialog.vue).
+  zuschnitt: {
+    titel: 'Recortar',
+    titelVon: 'Recortar ({nummer} de {gesamt})',
+    hinweis: 'Arrasta os quatro pontos para os cantos da folha.',
+    links: '90° à esquerda',
+    fein: 'Rotação fina',
+    weniger: '0,1° para a esquerda',
+    mehr: '0,1° para a direita',
+    zuruecksetzen: 'Repor',
+    restAutomatisch: 'Restantes automaticamente',
+    weiter: 'Seguinte',
+    uebernehmen: 'Aplicar',
+    abbrechen: 'Cancelar',
+  },
 };

@@ -10,7 +10,7 @@ export default {
   merkmale: {
     verschluesselt: {
       titel: 'Tylko ty możesz to przeczytać',
-      text: 'Wszystko jest szyfrowane na twoim urządzeniu, zanim trafi na serwer. Nie możemy czytać twoich treści – nawet gdybyśmy chcieli.',
+      text: 'Wszystko jest szyfrowane na twoim urządzeniu, zanim trafi na serwer. Na serwerze nikt nie może czytać twoich treści – nawet openany.',
     },
     geraet: {
       titel: 'Najpierw na twoim urządzeniu',
@@ -26,7 +26,7 @@ export default {
     },
     sparsam: {
       titel: 'Bez hasła, bez adresu e-mail',
-      text: 'Konto zakładasz w aplikacji i jest ono związane z twoimi urządzeniami: nowe urządzenie odblokowujesz 6 cyframi na tym, które już masz. Nie przechowujemy ani adresów e-mail, ani adresów IP. Konta pocztowe i Matrix konfigurujesz na urządzeniu; ono samo łączy się z ich serwerami.',
+      text: 'Konto zakładasz w aplikacji i jest ono związane z twoimi urządzeniami: nowe urządzenie odblokowujesz 6 cyframi na tym, które już masz. Nie są przechowywane ani adresy e-mail, ani adresy IP. Konta pocztowe i Matrix konfigurujesz na urządzeniu; ono samo łączy się z ich serwerami.',
     },
     beweglich: {
       titel: 'Twoje dane możesz zabrać',
@@ -38,7 +38,7 @@ export default {
       link: 'Zobacz kod źródłowy',
     },
     frei: {
-      titel: 'Twoje dane to nie nasz interes',
+      titel: 'Twoje dane to nie model biznesowy',
       text: 'Bez śledzenia, bez profili, bez sprzedaży danych. Na start każde konto ma 100 MB miejsca na openany.de.',
     },
   },
@@ -70,6 +70,7 @@ export default {
   },
   recht: {
     zurueck: 'Do strony głównej',
+    deutscheFassung: 'Wersja niemiecka (wiążąca)',
     nurDeutsch: 'Ten tekst obowiązuje tylko w wersji niemieckiej.',
     fehler: 'Nie można teraz wczytać tekstu. Spróbuj później.',
   },
@@ -359,7 +360,7 @@ export default {
     liste: [
       {
         frage: 'Co się stanie, jeśli zgubię urządzenie?',
-        antwort: 'Jeśli masz drugie urządzenie, odłączasz tam zgubione, a klucz się zmienia. Jeśli masz tylko jedno, jedyną drogą powrotu jest plik kopii zapasowej: ponieważ nie ma hasła, nawet my nie możemy przywrócić twojego konta. Aplikacja proponuje kopię zaraz po założeniu konta.',
+        antwort: 'Jeśli masz drugie urządzenie, odłączasz tam zgubione, a klucz się zmienia. Jeśli masz tylko jedno, jedyną drogą powrotu jest plik kopii zapasowej: ponieważ nie ma hasła, nawet openany nie może przywrócić twojego konta. Aplikacja proponuje kopię zaraz po założeniu konta.',
       },
       {
         frage: 'Czy potrzebuję openany.de?',

@@ -10,7 +10,7 @@ export default {
   merkmale: {
     verschluesselt: {
       titel: 'Nur du kannst es lesen',
-      text: 'Alles wird auf deinem Gerät verschlüsselt, bevor es den Server erreicht. Wir können deine Inhalte nicht lesen – auch nicht, wenn wir wollten.',
+      text: 'Alles wird auf deinem Gerät verschlüsselt, bevor es den Server erreicht. Auf dem Server kann niemand deine Inhalte lesen – auch nicht openany.',
     },
     geraet: {
       titel: 'Zuerst auf deinem Gerät',
@@ -26,7 +26,7 @@ export default {
     },
     sparsam: {
       titel: 'Kein Passwort, keine E-Mail-Adresse',
-      text: 'Dein Konto legst du in der App an, und es hängt an deinen Geräten: Ein neues Gerät schaltest du mit 6 Ziffern auf einem vorhandenen frei. Wir speichern weder E-Mail- noch IP-Adressen. Mail- und Matrix-Zugänge richtest du auf dem Gerät ein; es spricht selbst mit deren Servern.',
+      text: 'Dein Konto legst du in der App an, und es hängt an deinen Geräten: Ein neues Gerät schaltest du mit 6 Ziffern auf einem vorhandenen frei. Es werden weder E-Mail- noch IP-Adressen gespeichert. Mail- und Matrix-Zugänge richtest du auf dem Gerät ein; es spricht selbst mit deren Servern.',
     },
     beweglich: {
       titel: 'Deine Daten bleiben beweglich',
@@ -38,7 +38,7 @@ export default {
       link: 'Zum Quellcode',
     },
     frei: {
-      titel: 'Deine Daten sind nicht unser Geschäft',
+      titel: 'Deine Daten sind kein Geschäftsmodell',
       text: 'Kein Tracking, keine Profile, kein Verkauf von Daten. Zum Start sind 100 MB Speicher auf openany.de für jedes Konto dabei.',
     },
   },
@@ -70,6 +70,7 @@ export default {
   },
   recht: {
     zurueck: 'Zur Startseite',
+    deutscheFassung: 'Deutsche Fassung (maßgeblich)',
     nurDeutsch: 'Dieser Text gilt nur in der deutschen Fassung.',
     fehler: 'Der Text lässt sich gerade nicht laden. Versuch es später noch einmal.',
   },
@@ -359,7 +360,7 @@ export default {
     liste: [
       {
         frage: 'Was passiert, wenn ich mein Gerät verliere?',
-        antwort: 'Hast du ein zweites Gerät, ziehst du das verlorene dort zurück, und der Schlüssel wechselt. Hast du nur eins, ist die Sicherungsdatei der einzige Weg zurück: Weil es kein Passwort gibt, können auch wir dein Konto nicht wiederherstellen. Die App bietet dir die Sicherung gleich beim Anlegen an.',
+        antwort: 'Hast du ein zweites Gerät, ziehst du das verlorene dort zurück, und der Schlüssel wechselt. Hast du nur eins, ist die Sicherungsdatei der einzige Weg zurück: Weil es kein Passwort gibt, kann auch openany dein Konto nicht wiederherstellen. Die App bietet dir die Sicherung gleich beim Anlegen an.',
       },
       {
         frage: 'Brauche ich openany.de?',

@@ -1262,15 +1262,26 @@ pub const MAX_EINTRAEGE: usize = 500;
 /// nicht einmal mehr korrigieren laesst.
 /// Einen Rechtstext der Instanz holen (`impressum`, `datenschutz`, `agb`). Geht
 /// ohne Ausweis: Diese Texte muss jeder lesen koennen.
+///
+/// Mit `sprache` (`en`, `fr` …) die Uebersetzung, wenn die Instanz eine hat,
+/// sonst den deutschen Text -- maßgeblich ist der deutsche. Nur Kleinbuchstaben
+/// gehen hinaus; alles andere faellt auf Deutsch zurueck.
 pub async fn rechtstext_der_instanz(
     basis: &str,
     art: &str,
+    sprache: Option<&str>,
     ca_pem: Option<&[u8]>,
 ) -> Option<String> {
     let http = OpenanyClient::bauen(ca_pem).ok()?;
     let basis = basis.trim_end_matches('/');
+    let anhang = sprache
+        .filter(|s| {
+            !s.is_empty() && s.len() <= 5 && s.bytes().all(|b| b.is_ascii_lowercase()) && *s != "de"
+        })
+        .map(|s| format!("?sprache={s}"))
+        .unwrap_or_default();
     let antwort = http
-        .get(format!("{basis}/api/rechtstexte/{art}"))
+        .get(format!("{basis}/api/rechtstexte/{art}{anhang}"))
         .header("Accept", "application/json")
         .send()
         .await

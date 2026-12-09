@@ -39,6 +39,10 @@ export function useTexterkennungImSpeicher(quelle, zone) {
   const frage = ref(0); // Anzahl Fotos in der Nachfrage, 0 = keine
   const vorschlag = ref('');
   const wartendeBilder = ref([]);
+  // Der Bearbeiten-Schritt (ZuschnittDialog.vue, docs/plan-dokument-
+  // zuschnitt.md): { bilder, index, einstellungen } oder null.
+  const bearbeiten = ref(null);
+  let wartendeEinstellungen = [];
   let kontextJetzt = null;
   let fotosDanach = [];
 
@@ -53,9 +57,11 @@ export function useTexterkennungImSpeicher(quelle, zone) {
   async function umwandeln(bilder, { zusammen, name = '' }) {
     frage.value = 0;
     wartendeBilder.value = [];
+    const einstellungen = wartendeEinstellungen;
+    wartendeEinstellungen = [];
     const kontext = kontextJetzt;
     try {
-      const { abgelegt, ohneText, leer } = await intake.verarbeite(bilder, kontext.ordnerId, { zusammen, name });
+      const { abgelegt, ohneText, leer } = await intake.verarbeite(bilder, kontext.ordnerId, { zusammen, name, einstellungen });
       if (!abgelegt) return; // abgebrochen
       kontext.neuLaden();
       if (ohneText) toast.error(L('convertDoneNoText'));
@@ -70,7 +76,50 @@ export function useTexterkennungImSpeicher(quelle, zone) {
   function umwandlungAbbrechen() {
     frage.value = 0;
     wartendeBilder.value = [];
+    wartendeEinstellungen = [];
     intake.abbrechen();
+  }
+
+  /*
+   * Nach dem Bearbeiten: ein Foto gleich umwandeln, mehrere erst fragen, ob
+   * daraus ein mehrseitiges Dokument werden soll. Ein dreiseitiger Brief und
+   * drei Belege sehen von hier aus gleich aus.
+   */
+  async function bearbeitetFertig({ bilder, einstellungen }) {
+    bearbeiten.value = null;
+    wartendeEinstellungen = einstellungen;
+    if (bilder.length === 1) {
+      await umwandeln(bilder, { zusammen: false });
+      return;
+    }
+    wartendeBilder.value = bilder;
+    vorschlag.value = intake.ohneEndung(bilder[0].name);
+    frage.value = bilder.length;
+  }
+
+  function bearbeitetWeiter(einstellung) {
+    const b = bearbeiten.value;
+    const einstellungen = [...b.einstellungen, einstellung];
+    if (b.index + 1 < b.bilder.length) {
+      bearbeiten.value = { ...b, index: b.index + 1, einstellungen };
+      return;
+    }
+    bearbeitetFertig({ bilder: b.bilder, einstellungen });
+  }
+
+  // „Rest automatisch": dieses Foto wie eingestellt, die übrigen auf dem
+  // bisherigen Weg (Rechteck und gemessener Winkel).
+  function bearbeitetRest(einstellung) {
+    const b = bearbeiten.value;
+    const einstellungen = [...b.einstellungen, einstellung];
+    while (einstellungen.length < b.bilder.length) einstellungen.push(null);
+    bearbeitetFertig({ bilder: b.bilder, einstellungen });
+  }
+
+  // Abbrechen legt nichts ab -- auch die schon bearbeiteten Fotos nicht.
+  function bearbeitenAbbrechen() {
+    bearbeiten.value = null;
+    kontextJetzt = null;
   }
 
   // --- „Text erkennen" auf einem PDF ---
@@ -126,16 +175,8 @@ export function useTexterkennungImSpeicher(quelle, zone) {
         kontext.zeigeFehler(L('convertUnsupported'));
         return;
       }
-      if (bilder.length === 1) {
-        await umwandeln(bilder, { zusammen: false });
-        return;
-      }
-      // Mehrere Fotos: erst fragen, ob daraus ein mehrseitiges Dokument
-      // werden soll. Ein dreiseitiger Brief und drei Belege sehen von hier
-      // aus gleich aus.
-      wartendeBilder.value = bilder;
-      vorschlag.value = intake.ohneEndung(bilder[0].name);
-      frage.value = bilder.length;
+      // Erst jedes Foto bearbeiten (Ecken, Drehung), dann umwandeln.
+      bearbeiten.value = { bilder, index: 0, einstellungen: [] };
     },
 
     /** Die Zeilen-Aktion „Text erkennen" -- oder keine. */
@@ -150,6 +191,10 @@ export function useTexterkennungImSpeicher(quelle, zone) {
     // Für TexterkennungDialoge.vue
     frage,
     vorschlag,
+    bearbeiten,
+    bearbeitetWeiter,
+    bearbeitetRest,
+    bearbeitenAbbrechen,
     intakeStand: intake.stand,
     ocrStand: ocr.stand,
     einzeln: () => umwandeln(wartendeBilder.value, { zusammen: false }),

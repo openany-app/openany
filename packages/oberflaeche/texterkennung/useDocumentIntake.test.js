@@ -64,6 +64,14 @@ describe('verarbeite', () => {
     expect(zone).toBe('documents');
   });
 
+  it('gibt jedem Foto seine Einstellung aus dem Bearbeiten-Schritt mit', async () => {
+    const { verarbeite } = useDocumentIntake(quelle);
+    const bearbeitet = { viertel: 1, fein: 0.4, ecken: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }, { x: 0, y: 9 }] };
+    await verarbeite([foto('a.jpg'), foto('b.jpg')], null, { zusammen: true, einstellungen: [bearbeitet, null] });
+
+    expect(prepareForOcr.mock.calls.map((c) => c[1])).toEqual([bearbeitet, null]);
+  });
+
   it('legt einzeln je Foto ein eigenes Dokument ab', async () => {
     const { verarbeite } = useDocumentIntake(quelle);
     const ergebnis = await verarbeite([foto('a.jpg'), foto('b.jpg'), foto('c.jpg')], null, { zusammen: false });

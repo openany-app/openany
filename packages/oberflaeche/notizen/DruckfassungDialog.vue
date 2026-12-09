@@ -17,7 +17,7 @@ import BaseModal from '@oberflaeche/base/BaseModal.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { sanitizeFilename } from '@oberflaeche/shared/download';
-import { pdfAblegen } from '@oberflaeche/shared/ablage';
+import { inAkteAblegen } from '@oberflaeche/shared/ablage';
 
 const props = defineProps({
   mappe: { type: Object, default: null },
@@ -65,11 +65,13 @@ async function erstellen() {
     const res = props.notiz
       ? await props.api.druckfassungAlsPdf(null, werte, { notiz: props.notiz.id })
       : await props.api.druckfassungAlsPdf(props.mappe, werte);
-    // In die Akte „Druckfassungen" unter Dokumente; jede Fassung bleibt.
-    await pdfAblegen(props.api, {
+    // In die Akte „Druckfassungen" unter Dokumente, verlinkt in der Mappe
+    // (bei einer einzelnen Notiz in deren Mappe).
+    await inAkteAblegen(props.api, {
       akte: 'Druckfassungen',
       name: `${sanitizeFilename(werte.titel || props.mappe?.name || props.notiz?.title, 'druckfassung')}.pdf`,
       blob: res.data,
+      verlinkenIn: { mappe: props.notiz ? (props.notiz.note_folder_id ?? null) : (props.mappe?.id ?? null) },
     });
     emit('close');
   } catch (e) {

@@ -47,8 +47,8 @@ export default {
   undo: 'Cofnij',
   redo: 'Ponów',
   moveToFolder: 'Przenieś do teczki',
-  downloadMd: 'Pobierz jako Markdown (.md)',
-  downloadPdf: 'Pobierz jako PDF',
+  downloadMd: 'Zapisz jako Markdown (.md)',
+  downloadPdf: 'Zapisz jako PDF',
   deletedOn: 'Usunięto {date}',
   columnName: 'Nazwa',
   columnChanged: 'Zmieniono',
@@ -109,6 +109,14 @@ export default {
     fehler: 'Nie udało się połączyć folderu.',
   },
   // PDFs aus Notizen in einer Akte unter Dokumente (shared/ablage.js).
+  // Der Abschnitt „Verlinkt“ einer Mappe (notizen/MappenVerlinkungen.vue).
+  verlinkt: {
+    titel: 'Połączone',
+    oeffnenFehler: 'Nie udało się otworzyć elementu.',
+    entfernen: 'Usuń połączenie',
+    loeschen: 'Usuń',
+    loeschenFrage: 'Przenieść „{name}” do kosza? Połączenie zniknie razem z nim.',
+  },
   ablage: {
     gespeichert: 'Zapisano w Dokumenty → {akte}.',
     oeffnen: 'Otwórz',
