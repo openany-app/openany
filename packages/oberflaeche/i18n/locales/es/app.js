@@ -421,7 +421,7 @@ export default {
     mehrTreffer: '{anzahl} más. Afina la búsqueda para verlos.',
   },
   speicherAnsicht: {
-    uebersicht: 'Resumen',
+
     ohneOrdner: 'Sin carpeta',
     ohneAkte: 'Sin expediente',
     aufnahmen: 'ninguna grabación | 1 grabación | {count} grabaciones',
@@ -729,7 +729,7 @@ export default {
     titel: 'Aviso de mensajes',
     ton: 'Sonido con mensajes nuevos',
     vibrieren: 'Vibrar con mensajes nuevos',
-    hinweis: 'Vale mientras openany está abierto; dentro de Mensajes no suena. Con la app cerrada, Android decide el sonido y la vibración de la notificación.',
+    hinweis: 'Vale mientras openany está abierto; dentro de Mensajes no suena. Con la app cerrada, tu dispositivo decide el sonido y la vibración de la notificación.',
     systemEinstellungen: 'Abrir ajustes del sistema',
   },
   fotosAutomatisch: {

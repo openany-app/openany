@@ -107,4 +107,20 @@ export default {
     uebernehmen: 'Aplicar',
     abbrechen: 'Cancelar',
   },
+  // PDFs zusammenführen (speicher/PdfZusammenfuehren.vue).
+  zusammenfuehren: {
+    aktion: 'Juntar',
+    titel: 'Juntar PDF',
+    reihenfolge: 'Ordem',
+    hoch: 'Subir',
+    runter: 'Descer',
+    name: 'Nome',
+    vorgabe: '{name} (junto)',
+    wegwerfen: 'Depois, mover os PDF individuais para o lixo',
+    los: 'Juntar',
+    arbeitet: 'A juntar …',
+    fertig: '«{name}» criado.',
+    fehler: 'Não foi possível juntar os PDF.',
+    geschuetzt: '«{name}» está protegido por palavra-passe e não pode ser juntado.',
+  },
 };

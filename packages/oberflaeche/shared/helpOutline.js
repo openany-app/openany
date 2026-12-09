@@ -17,7 +17,7 @@ export const HELP_OUTLINE = [
   ] },
   // Notizen gibt es nur in der App (docs/plan-notizen-e2e.md).
   { id: 'notes', subs: [
-    { id: 'editor', p: 2 }, { id: 'mappen', p: 2 }, { id: 'wikilinks', p: 2 },
+    { id: 'editor', p: 2 }, { id: 'mappen', p: 3 }, { id: 'wikilinks', p: 2 },
     { id: 'tags', p: 1 }, { id: 'einfuegen', p: 3 }, { id: 'zitate', p: 2 },
     { id: 'graph', p: 3 }, { id: 'boards', p: 2 }, { id: 'export', p: 2 },
     { id: 'druckfassung', p: 3 }, { id: 'papierkorb', p: 1 },
@@ -26,7 +26,7 @@ export const HELP_OUTLINE = [
   // Dateien, Akten und Galerie nur in der App (docs/plan-dateien-e2e.md).
   { id: 'files', subs: [
     { id: 'aufbau', p: 2 }, { id: 'wechsel', p: 1 }, { id: 'dokumente', p: 2 }, { id: 'texterkennung', p: 4 },
-    { id: 'dateien', p: 2 }, { id: 'suche', p: 2 }, { id: 'pdf', p: 3 },
+    { id: 'dateien', p: 3 }, { id: 'suche', p: 2 }, { id: 'pdf', p: 3 },
     { id: 'galerie', p: 3 }, { id: 'fotosVomGeraet', p: 2 }, { id: 'videos', p: 2 }, { id: 'ton', p: 3 },
     { id: 'karte', p: 1 }, { id: 'papierkorbSpeicher', p: 1 },
     { id: 'dateienVerschluesselt', p: 1 },

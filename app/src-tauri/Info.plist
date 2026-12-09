@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>NSCameraUsageDescription</key>
+  <string>openany takes photos and videos with the camera for your media library and scans documents.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>openany records audio with the microphone for your media library.</string>
   <key>NSLocalNetworkUsageDescription</key>

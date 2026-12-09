@@ -10,13 +10,15 @@
 // bleiben.
 //
 // AUCH TON: In der Kachel Symbol, Name und Dauer, im Leuchtkasten TonSpieler.vue.
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue';
 import { istVideo, dauerText, standbildAusLaufendem } from './videoStandbild';
 import { istTon } from './ton';
 import TonSpieler from './TonSpieler.vue';
 import { vorschauAusBild } from './fotoVorschau';
 import { nachMonaten } from './aufnahme';
-import ZurueckSchliesst from '../base/ZurueckSchliesst.vue';
+import AuswahlLeiste from '../base/AuswahlLeiste.vue';
+import { useAuswahl } from '../composables/useAuswahl';
+import { medienFilter } from './medienFilter';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { useI18n } from 'vue-i18n';
 import { formatDateTime } from '@oberflaeche/shared/date';
@@ -180,63 +182,20 @@ watch(selectedImage, async (bild) => {
   }
 });
 onBeforeUnmount(tonFreigeben);
-/*
- * MEHRFACHAUSWAHL: Gedrückt halten wählt ein Foto aus, danach ergänzt jeder
- * Tipp die Auswahl. Scrollen bricht das Halten ab (`pointercancel`).
- */
-const auswahl = ref(new Set());
-const waehlt = ref(false);
+// MEHRFACHAUSWAHL (useAuswahl): halten wählt aus, danach ergänzt jeder Tipp.
 const kannWaehlen = computed(() => !props.readonly && Boolean(props.verschieben || props.loescheBilder));
-const auswahlBilder = computed(() => props.images.filter((b) => auswahl.value.has(b.id)));
-let halten = null;
-let klickSchlucken = false;
-const umschalten = (image) => {
-  const neu = new Set(auswahl.value);
-  if (neu.has(image.id)) neu.delete(image.id); else neu.add(image.id);
-  auswahl.value = neu;
-  if (!neu.size) waehlt.value = false;
-};
-const auswahlEnde = () => {
-  waehlt.value = false;
-  auswahl.value = new Set();
-};
-const haltenEnde = () => {
-  clearTimeout(halten);
-  halten = null;
-};
-const haltenBeginn = (image) => {
-  // Android meldet nach dem Halten nicht immer einen Tipp: Der nächste Druck
-  // ist eine neue Geste, und ihr Tipp zählt.
-  klickSchlucken = false;
-  if (!kannWaehlen.value || waehlt.value) return;
-  halten = setTimeout(() => {
-    klickSchlucken = true;
-    waehlt.value = true;
-    umschalten(image);
-  }, 500);
-};
-const kachelTipp = (image) => {
-  if (klickSchlucken) {
-    klickSchlucken = false;
-    return;
-  }
-  if (waehlt.value) umschalten(image);
-  else openLightbox(image);
-};
-const alleWaehlen = () => { auswahl.value = new Set(props.images.map((b) => b.id)); };
-const auswahlVerschieben = () => props.verschieben(auswahlBilder.value);
-// Verschoben oder gelöscht: Was nicht mehr hier liegt, fällt aus Auswahl und
-// großer Ansicht. Beim Abbrechen bleibt beides stehen.
+// reactive: Die Ansicht drumherum (Album, Medien) setzt ihr „Auswählen ▾“
+// neben „+ Album“ und braucht dieselbe Auswahl (defineExpose unten).
+const auswahl = reactive(useAuswahl({ eintraege: () => props.images, kannWaehlen, oeffnen: (image) => openLightbox(image) }));
+const filter = computed(() => medienFilter(t));
+const auswahlVerschieben = () => props.verschieben(auswahl.gewaehlte);
+// Verschoben oder gelöscht: Was nicht mehr hier liegt, fällt aus der großen
+// Ansicht (aus der Auswahl nimmt es useAuswahl). Beim Abbrechen bleibt es stehen.
 watch(() => props.images, (bilder) => {
-  const da = new Set(bilder.map((b) => b.id));
-  if (selectedImage.value && !da.has(selectedImage.value.id)) closeLightbox();
-  if ([...auswahl.value].some((id) => !da.has(id))) {
-    auswahl.value = new Set([...auswahl.value].filter((id) => da.has(id)));
-    if (!auswahl.value.size) waehlt.value = false;
-  }
+  if (selectedImage.value && !bilder.some((b) => b.id === selectedImage.value.id)) closeLightbox();
 });
 const auswahlLoeschen = async () => {
-  if (await props.loescheBilder(auswahlBilder.value)) auswahlEnde();
+  if (await props.loescheBilder(auswahl.gewaehlte)) auswahl.ende();
 };
 const onMove = (image) => props.verschieben([image]);
 const aktionFuerBild = computed(() => (props.bildAktion && selectedImage.value ? props.bildAktion(selectedImage.value) : null));
@@ -268,7 +227,7 @@ const openImage = (id) => {
 
   return !! bild;
 };
-defineExpose({ openImage });
+defineExpose({ openImage, auswahl, filter });
 
 const onDownload = async (image) => {
   isDownloadingImage.value = true;
@@ -310,28 +269,23 @@ const formatDate = (dateStr) => {
 
 <template>
   <div>
-    <ZurueckSchliesst v-if="waehlt" @schliessen="auswahlEnde" />
-    <div v-if="waehlt" class="fixed left-2 right-2 bottom-20 md:bottom-4 z-[60] karte shadow-lg px-3 py-2 flex items-center gap-2 max-w-xl mx-auto">
-      <button type="button" class="p-1.5 text-slate-400 hover:bg-auflage rounded-xl shrink-0" :aria-label="t('common.close')" @click="auswahlEnde"><X class="w-5 h-5" /></button>
-      <span class="text-sm font-bold text-schrift whitespace-nowrap">{{ t('albums.detail.selectedCount', { count: auswahl.size }) }}</span>
-      <button type="button" class="text-sm font-bold text-marke px-2 py-1 hover:underline" @click="alleWaehlen">{{ t('albums.detail.selectAll') }}</button>
-      <span class="flex-1"></span>
+    <AuswahlLeiste v-if="auswahl.waehlt" :auswahl="auswahl" :filter="filter">
       <button v-if="verschieben" type="button" class="p-2 text-fliess hover:bg-auflage rounded-xl shrink-0" :title="t('albums.detail.moveAlbum')" :aria-label="t('albums.detail.moveAlbum')" @click="auswahlVerschieben"><FolderInput class="w-5 h-5" /></button>
       <button v-if="loescheBilder" type="button" class="p-2 text-rose-500 hover:bg-auflage rounded-xl shrink-0" :title="t('albums.detail.delete')" :aria-label="t('albums.detail.delete')" @click="auswahlLoeschen"><Trash2 class="w-5 h-5" /></button>
-    </div>
+    </AuswahlLeiste>
     <!-- Je Monat eine Überschrift und darunter sein Raster. -->
     <section v-for="monat in monate" :key="monat.schluessel" class="pb-6 last:pb-10">
     <h3 v-if="monat.titel" class="sticky top-0 z-10 py-2 mb-2 text-sm font-extrabold text-schrift bg-flaeche/90 backdrop-blur-sm">{{ monat.titel }}</h3>
     <div class="columns-2 md:columns-3 lg:columns-4 gap-2 sm:gap-4 space-y-2 sm:space-y-4">
       <div
         v-for="image in monat.bilder" :key="image.id"
-        @click="kachelTipp(image)"
-        @pointerdown="haltenBeginn(image)"
-        @pointerup="haltenEnde"
-        @pointerleave="haltenEnde"
-        @pointercancel="haltenEnde"
+        @click="auswahl.tipp(image)"
+        @pointerdown="auswahl.haltenBeginn(image)"
+        @pointerup="auswahl.haltenEnde()"
+        @pointerleave="auswahl.haltenEnde()"
+        @pointercancel="auswahl.haltenEnde()"
         @contextmenu="kannWaehlen && $event.preventDefault()"
-        :class="auswahl.has(image.id) ? 'ring-4 ring-marke' : ''"
+        :class="auswahl.hat(image) ? 'ring-4 ring-marke' : ''"
         class="select-none break-inside-avoid relative group rounded-xl overflow-hidden cursor-pointer shadow-sm hover:shadow-xl transition-all duration-300 bg-auflage border border-slate-200/50 dark:border-slate-700/50"
       >
         <div v-if="istTon(image)"
@@ -358,10 +312,13 @@ const formatDate = (dateStr) => {
             {{ dauer(image) }}
           </span>
         </template>
-        <span v-if="waehlt" class="absolute top-2 left-2 z-10 w-6 h-6 rounded-full border-2 border-white flex items-center justify-center pointer-events-none"
-              :class="auswahl.has(image.id) ? 'bg-marke' : 'bg-black/30'">
-          <Check v-if="auswahl.has(image.id)" class="w-4 h-4 text-white" />
-        </span>
+        <!-- Der Kreis zum Ankreuzen: am Desktop immer, schmal erst in der Auswahl. -->
+        <button v-if="kannWaehlen" type="button" role="checkbox" :aria-checked="auswahl.hat(image)" :aria-label="image.name"
+              class="absolute top-2 left-2 z-10 w-6 h-6 rounded-full border-2 border-white items-center justify-center cursor-pointer"
+              :class="[auswahl.waehlt ? 'flex' : 'hidden md:flex', auswahl.hat(image) ? 'bg-marke' : 'bg-black/30 hover:bg-black/50']"
+              @click.stop="auswahl.kaestchen(image)" @pointerdown.stop>
+          <Check v-if="auswahl.hat(image)" class="w-4 h-4 text-white" />
+        </button>
         <!-- Hover overlay -->
         <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4">
           <div v-if="image.custom_properties?.exif" class="flex items-center gap-3 text-white/90">

@@ -25,7 +25,9 @@ import BehaelterZeile from '../container/BehaelterZeile.vue';
 import { albumZeile } from './albumZeile';
 import MediaGrid from './MediaGrid.vue';
 import { folderTreeOptions } from '../shared/folderTree';
-import { Upload, Loader2, Image as ImageIcon, Info, Plus, Download, Share2, FolderInput, Trash2 } from 'lucide-vue-next';
+import { Upload, Loader2, Image as ImageIcon, Info, Plus, Download, Share2, FolderInput, Trash2, SquareCheck } from 'lucide-vue-next';
+import AuswahlMenue from '../base/AuswahlMenue.vue';
+import { useBreit } from '../composables/useBreit';
 import { useToast } from '../composables/useToast';
 import { useConfirm } from '../composables/useConfirm';
 
@@ -186,8 +188,15 @@ const albumMenue = computed(() => {
     ...(props.albumAktionen ? props.albumAktionen(a, fetchAlbum) : []),
     { key: 'move', icon: FolderInput, title: t('albums.detail.moveAlbum'), onClick: () => openMoveModal(a) },
     { key: 'trash', icon: Trash2, title: t('albums.albums.deleteAlbum'), onClick: () => trashAlbum(a), danger: true },
+    // Schmal: „Auswählen“ hier im Menü, am Desktop der eigene Knopf davor.
+    ...(rasterAuswahl.value && !breit.value
+      ? [{ key: 'auswaehlen', icon: SquareCheck, title: t('common.auswahl.auswaehlen'), onClick: () => rasterAuswahl.value.start() }]
+      : []),
   ];
 });
+// Die Auswahl des Rasters (MediaGrid, defineExpose), solange es wählbare Bilder hat.
+const breit = useBreit();
+const rasterAuswahl = computed(() => (raster.value?.auswahl?.waehlbare?.length ? raster.value.auswahl : null));
 
 const zuVerschieben = ref(null);
 const loescheBilder = async (bilder) => {
@@ -307,7 +316,8 @@ const submitSubAlbum = async () => {
         <!-- Was man mit diesem Album tun kann (nicht als Knöpfe auf der
              Kachel). -->
         <template #right>
-          <AktionenMenue v-if="albumMenue.length" :actions="albumMenue" :label="t('albums.albums.album')" class="ml-3 shrink-0" />
+          <AuswahlMenue v-if="rasterAuswahl" :auswahl="rasterAuswahl" :filter="raster.filter" class="hidden md:flex ml-3 shrink-0" />
+          <AktionenMenue v-if="albumMenue.length" :actions="albumMenue" :label="t('albums.albums.album')" class="ml-2 shrink-0" />
         </template>
       </ContainerBreadcrumbs>
 

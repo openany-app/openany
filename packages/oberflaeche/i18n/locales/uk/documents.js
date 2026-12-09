@@ -107,4 +107,20 @@ export default {
     uebernehmen: 'Застосувати',
     abbrechen: 'Скасувати',
   },
+  // PDFs zusammenführen (speicher/PdfZusammenfuehren.vue).
+  zusammenfuehren: {
+    aktion: 'Об’єднати',
+    titel: 'Об’єднати PDF',
+    reihenfolge: 'Порядок',
+    hoch: 'Вгору',
+    runter: 'Униз',
+    name: 'Назва',
+    vorgabe: '{name} (об’єднано)',
+    wegwerfen: 'Потім перемістити окремі PDF у кошик',
+    los: 'Об’єднати',
+    arbeitet: 'Об’єднання …',
+    fertig: '«{name}» створено.',
+    fehler: 'Не вдалося об’єднати PDF.',
+    geschuetzt: '«{name}» захищено паролем, його не можна об’єднати.',
+  },
 };

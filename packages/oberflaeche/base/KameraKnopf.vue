@@ -12,12 +12,16 @@
  * Programm nur die Videoaufnahme (Tauri entscheidet sich bei beidem für
  * Video). Deshalb je Art ein Feld und ein Knopf.
  *
- * NUR AUF TOUCH-GERÄTEN. Am Schreibtisch ignoriert der Browser `capture` und
- * öffnet die Dateiauswahl -- ein Knopf „Foto aufnehmen", der eine
- * Dateiauswahl zeigt, wäre irreführend. `pointer: coarse` ist dieselbe
- * Unterscheidung, mit der die Oberfläche sonst Telefon und Rechner trennt.
+ * AM SCHREIBTISCH ignoriert der Browser `capture` und öffnet die
+ * Dateiauswahl. Dort öffnet der Knopf statt dessen das KameraFenster
+ * (Webcam über getUserMedia) -- in den Medien (Foto und Video) und zum
+ * Scannen in den Akten (ein Foto, danach derselbe Weg wie am Telefon: Ecken,
+ * Texterkennung, PDF), nicht für Anhänge, und nur unter Windows und macOS, wie die Tonaufnahme: Die Webansicht unter
+ * Linux gibt Kamera und Mikrofon nicht zuverlässig frei. `pointer: coarse`
+ * trennt wie sonst Telefon und Rechner.
  */
 import { ref } from 'vue';
+import KameraFenster from './KameraFenster.vue';
 import { useI18n } from 'vue-i18n';
 import { Camera, ScanText, Video } from 'lucide-vue-next';
 
@@ -34,6 +38,13 @@ const beruehrbar = typeof window !== 'undefined'
   && typeof window.matchMedia === 'function'
   && window.matchMedia('(pointer: coarse)').matches;
 
+const webcam = !beruehrbar
+  && ['foto-video', 'scan'].includes(props.arten)
+  && typeof navigator !== 'undefined'
+  && /Windows|Macintosh/.test(navigator.userAgent)
+  && Boolean(navigator.mediaDevices?.getUserMedia)
+  && typeof MediaRecorder !== 'undefined';
+const fenster = ref(null); // 'foto' | 'video'
 const scan = props.arten === 'scan';
 const fotoTitel = () => t(scan ? 'common.kameraScan' : 'common.kameraFoto');
 
@@ -63,5 +74,14 @@ const knopf = 'flex items-center justify-center h-8 w-8 bg-slate-100 hover:bg-sl
       </button>
       <input ref="videoFeld" type="file" accept="video/*" capture="environment" class="hidden" @change="genommen" />
     </template>
+  </template>
+  <template v-else-if="webcam">
+    <button type="button" :class="knopf" :disabled="disabled" :title="fotoTitel()" :aria-label="fotoTitel()" @click="fenster = 'foto'">
+      <component :is="scan ? ScanText : Camera" class="w-4 h-4" />
+    </button>
+    <button v-if="!scan" type="button" :class="knopf" :disabled="disabled" :title="t('common.kameraVideo')" :aria-label="t('common.kameraVideo')" @click="fenster = 'video'">
+      <Video class="w-4 h-4" />
+    </button>
+    <KameraFenster v-if="fenster" :art="fenster" :titel="fenster === 'foto' ? fotoTitel() : ''" :spiegeln="!scan" @close="fenster = null" @aufgenommen="(d) => emit('aufgenommen', d)" />
   </template>
 </template>

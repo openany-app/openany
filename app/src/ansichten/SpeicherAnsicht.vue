@@ -274,7 +274,8 @@ onBeforeUnmount(schliessen);
 
 <template>
   <ModulePage>
-    <ModuleHeader :icon="FolderIcon" :icon-titel="t('app.speicherAnsicht.uebersicht')" @icon="zurUebersicht">
+    <!-- Ohne Kachel vorn; zur Übersicht führt der aktive Reiter (reiterTippen). -->
+    <ModuleHeader>
       <div class="flex items-center gap-1 sm:gap-1.5 min-w-0">
         <button
           v-for="tab in TABS"

@@ -41,7 +41,7 @@
  * Gesucht wird über den ganzen Speicher (SpeicherSuche.vue), nicht hier.
  * PDFs zeigt die Arbeitsfläche selbst (PdfBetrachter), vor `oeffnen`.
  */
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, reactive, computed, watch, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ActionButtons from '../container/ActionButtons.vue';
 import ModuleHeader from '../base/ModuleHeader.vue';
@@ -51,10 +51,15 @@ import ContainerBreadcrumbs from '../container/ContainerBreadcrumbs.vue';
 import AktionenMenue from '../container/AktionenMenue.vue';
 import ZeilenAktionen from '../container/ZeilenAktionen.vue';
 import ExplorerTable from '../container/ExplorerTable.vue';
+import AuswahlKopf from '../container/AuswahlKopf.vue';
+import AuswahlMenue from '../base/AuswahlMenue.vue';
+import { useAuswahl } from '../composables/useAuswahl';
+import { useBreit } from '../composables/useBreit';
 import MoveTargetModal from '../container/MoveTargetModal.vue';
 import NameModal from '../container/NameModal.vue';
 import KameraKnopf from '../base/KameraKnopf.vue';
 import PdfBetrachter from './PdfBetrachter.vue';
+import PdfZusammenfuehren from './PdfZusammenfuehren.vue';
 import BaseButton from '../base/BaseButton.vue';
 import UebernahmeZeile from '../base/UebernahmeZeile.vue';
 import AblageRahmen from '../base/AblageRahmen.vue';
@@ -63,7 +68,7 @@ import { useZurueckEineEbene } from '../composables/useZurueckEineEbene';
 import {
   Folder, Upload, Plus, Trash2, Loader2, Download, Archive,
   CheckCircle, AlertCircle, FolderInput, Pencil, Cloud, CloudOff, Pin, ExternalLink,
-  FolderSync, FolderOpen, Unlink, Images,
+  FolderSync, FolderOpen, Unlink, Images, SquareCheck, Merge,
 } from 'lucide-vue-next';
 import { useToast } from '../composables/useToast';
 import { hierGelassen, hierLassen } from './hierLassen';
@@ -333,20 +338,21 @@ const handleDelete = async (item) => {
 // --- Verschieben ---
 const moveModal = ref(null);
 const folderTree = ref([]);
-const openMoveModal = async (item) => {
+// `items`: einer aus dem Zeilenmenü, mehrere aus der Auswahl.
+const openMoveModal = async (...items) => {
   try {
     folderTree.value = (await quelle.getFileTree(props.zone)).data.folders;
-    moveModal.value = { item };
+    moveModal.value = { items };
   } catch (e) {
     toast.error(L('moveFailed'));
   }
 };
-// Bei Ordnern ohne sich selbst und die eigenen Nachfahren.
+// Ohne die verschobenen Ordner selbst und ihre Nachfahren.
 const moveOptions = computed(() => {
-  const item = moveModal.value?.item;
-  if (!item) return [];
-  if (item.type !== 'folder') return folderTreeOptions(folderTree.value);
-  const excluded = new Set([item.id]);
+  const items = moveModal.value?.items;
+  if (!items) return [];
+  const excluded = new Set(items.filter((i) => i.type === 'folder').map((i) => i.id));
+  if (!excluded.size) return folderTreeOptions(folderTree.value);
   let grew = true;
   while (grew) {
     grew = false;
@@ -360,14 +366,86 @@ const moveOptions = computed(() => {
   return folderTreeOptions(folderTree.value.filter((f) => !excluded.has(f.id)));
 });
 const moveItem = async (parentId) => {
-  try {
-    await quelle.moveFileNode(moveModal.value.item.id, parentId);
-    moveModal.value = null;
-    loadFiles();
-  } catch (e) {
-    toast.error(fehlertext(e, L('moveFailed')));
+  const items = moveModal.value.items;
+  let fehler = null;
+  for (const item of items) {
+    try {
+      await quelle.moveFileNode(item.id, parentId);
+    } catch (e) {
+      fehler = fehler ?? e;
+    }
   }
+  moveModal.value = null;
+  if (items.length > 1) auswahl.ende();
+  loadFiles();
+  if (fehler) toast.error(fehlertext(fehler, L('moveFailed')));
 };
+const moveTitel = computed(() => {
+  const items = moveModal.value?.items ?? [];
+  return items.length === 1 ? L('moveTitle', { name: items[0].name }) : t('common.auswahl.verschiebenTitel', { count: items.length });
+});
+// Wo sie gerade liegen: bei einem sein Elternordner, sonst der geöffnete.
+const moveAktuell = computed(() => {
+  const items = moveModal.value?.items ?? [];
+  return items.length === 1 && items[0].parent_id !== undefined ? items[0].parent_id : currentFolderId.value;
+});
+
+/*
+ * MEHRFACHAUSWAHL (useAuswahl): am Desktop Kästchen in jeder Zeile, schmal
+ * nach Halten. Während gewählt wird, steht der AuswahlKopf statt des Pfads.
+ */
+const auswahl = reactive(useAuswahl({ eintraege: filesList, oeffnen: (item) => openFileViewer(item) }));
+watch(currentFolderId, () => auswahl.ende());
+const auswahlFilter = computed(() => (isDocuments
+  ? [
+    { key: 'akten', label: t('common.auswahl.nur.akten'), passt: (e) => e.type === 'folder' },
+    { key: 'pdfs', label: t('common.auswahl.nur.pdfs'), passt: (e) => e.type === 'pdf' },
+  ]
+  : [
+    { key: 'ordner', label: t('common.auswahl.nur.ordner'), passt: (e) => e.type === 'folder' },
+    { key: 'dateien', label: t('common.auswahl.nur.dateien'), passt: (e) => e.type !== 'folder' },
+  ]));
+const auswahlLoeschen = async () => {
+  const items = [...auswahl.gewaehlte];
+  if (!(await confirmDialog(t('common.auswahl.loeschenFrage', { count: items.length }), { title: L('moveToTrashTitle'), confirmLabel: L('moveAction') }))) return;
+  let fehler = false;
+  for (const item of items) {
+    try {
+      await quelle.deleteFileOrFolder(item.id);
+    } catch (err) {
+      console.error(L('deleteFailed'), err);
+      fehler = true;
+    }
+  }
+  auswahl.ende();
+  loadFiles();
+  if (fehler) toast.error(L('deleteFileFailed'));
+};
+// Zusammenführen: nur in den Dokumenten, ab zwei PDFs und nur, wenn nichts
+// anderes gewählt ist (PdfZusammenfuehren.vue).
+const zusammenfuehren = ref(null); // die PDFs, in der Reihenfolge der Liste
+const kannZusammenfuehren = computed(() => isDocuments && Boolean(quelle.downloadFileContent && quelle.uploadFile)
+  && auswahl.gewaehlte.length >= 2 && auswahl.gewaehlte.every((e) => e.type === 'pdf'));
+const zusammengefuehrt = () => {
+  zusammenfuehren.value = null;
+  auswahl.ende();
+  loadFiles();
+};
+const auswahlAktionen = computed(() => [
+  ...(kannZusammenfuehren.value
+    ? [{ key: 'merge', icon: Merge, label: t('documents.zusammenfuehren.aktion'), onClick: () => { zusammenfuehren.value = [...auswahl.gewaehlte]; } }]
+    : []),
+  { key: 'move', icon: FolderInput, label: t('common.auswahl.verschieben'), onClick: () => openMoveModal(...auswahl.gewaehlte) },
+  { key: 'trash', icon: Trash2, label: t('common.auswahl.loeschen'), onClick: auswahlLoeschen, danger: true },
+]);
+// Schmal steht „Auswählen“ im Menü neben „+ Neu“, am Desktop der eigene Knopf.
+const breit = useBreit();
+const kopfMenue = computed(() => [
+  ...ordnerAktionen.value,
+  ...(filesList.value.length && !breit.value
+    ? [{ key: 'auswaehlen', icon: SquareCheck, title: t('common.auswahl.auswaehlen'), onClick: () => auswahl.start() }]
+    : []),
+]);
 
 const herunterladen = async (datei) => {
   try {
@@ -546,15 +624,19 @@ onMounted(loadFiles);
     <!-- EIN Block aus Pfad und Inhalt: So hängen beide ohne den Abstand des
          Rahmens aneinander, statt ihn mit einem negativen Rand zurückzunehmen. -->
     <div class="randlos-stapel">
+      <AuswahlKopf v-if="auswahl.waehlt" :auswahl="auswahl" :filter="auswahlFilter" :aktionen="auswahlAktionen" />
       <ContainerBreadcrumbs
+        v-else
         :crumbs="displayBreadcrumbs"
         :attached="true"
         @navigate="navigateTo"
       >
         <!-- Was man mit dem geöffneten Ordner tun kann (statt Knöpfen in
-             jeder Ordnerzeile, wie bei den Notizen). -->
+             jeder Ordnerzeile, wie bei den Notizen). Davor am Desktop
+             „Auswählen ▾“, schmal steht es im Menü. -->
         <template #right>
-          <AktionenMenue v-if="ordnerAktionen.length" :actions="ordnerAktionen" :label="L('newFolder')" class="ml-3 shrink-0" />
+          <AuswahlMenue v-if="filesList.length" :auswahl="auswahl" :filter="auswahlFilter" class="hidden md:flex ml-3 shrink-0" />
+          <AktionenMenue v-if="kopfMenue.length" :actions="kopfMenue" :label="L('newFolder')" class="ml-2 shrink-0" />
         </template>
       </ContainerBreadcrumbs>
 
@@ -583,6 +665,7 @@ onMounted(loadFiles);
           :items="filesList"
           :mobile-actions="true"
           :attached-top="true"
+          :auswahl="auswahl"
           @open="openFileViewer"
         >
           <template #icon="{ item }">
@@ -655,13 +738,16 @@ onMounted(loadFiles);
 
     <MoveTargetModal
       v-if="moveModal"
-      :title="L('moveTitle', { name: moveModal.item.name })"
+      :title="moveTitel"
       :options="moveOptions"
-      :current-id="moveModal.item.parent_id !== undefined ? moveModal.item.parent_id : currentFolderId"
+      :current-id="moveAktuell"
       :top-label="L('home')"
       @select="moveItem"
       @close="moveModal = null"
     />
+
+    <PdfZusammenfuehren v-if="zusammenfuehren" :dateien="zusammenfuehren" :quelle="quelle" :zone="zone" :ordner-id="currentFolderId"
+                        @close="zusammenfuehren = null" @fertig="zusammengefuehrt" />
 
     <PdfBetrachter v-if="pdfDatei" :key="pdfDatei.id" :name="pdfDatei.name" :laden="pdfLaden" :speichern="pdfSpeichern" @close="pdfDatei = null">
       <template #aktionen>

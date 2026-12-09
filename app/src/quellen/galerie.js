@@ -102,18 +102,21 @@ export function lokaleGalerieQuelle() {
         fotosVomGeraet: fotosVomGeraetQuelle(),
         deleteGalleryMedia: async (id) => ({ data: await invoke('datei_papierkorb', { id }) }),
 
-        bildUrl: (bild) => adresse(bild.pfad || bild.vorschau_pfad),
+        // Videos spielt die Oberfläche selbst, über den Medienserver auf dem
+        // Gerät (medienserver.rs); die Adresse holt bildVorbereiten.
+        bildUrl: (bild) => (istVideo(bild) && bild.abspiel_url) || adresse(bild.pfad || bild.vorschau_pfad),
         // Ohne Vorschau fällt ein BILD aufs Original zurück, ein Video nicht:
         // Die Kachel soll ihr Film-Symbol zeigen, statt ein Video in ein <img>
         // zu laden (siehe bild_anzeige in galeriebefehle.rs).
         vorschauUrl: (bild) => adresse(bild.vorschau_pfad || (istVideo(bild) ? '' : bild.pfad)),
 
         /*
-         * VIDEOS SPIELT DER PLAYER DES SYSTEMS (galerie_oeffnen). Liegt der
-         * Inhalt noch nicht hier, erst holen. Auf Android kommt ein Pfad
-         * zurück, den MainActivity.kt über den FileProvider weitergibt.
+         * IM PLAYER DES SYSTEMS öffnen (galerie_oeffnen) -- nur noch für Ton,
+         * der zu groß für den Blob ist. Videos spielt die Oberfläche selbst.
+         * Liegt der Inhalt noch nicht hier, erst holen. Auf Android kommt ein
+         * Pfad zurück, den MainActivity.kt über den FileProvider weitergibt.
          */
-        videoOeffnen: async (bild) => {
+        systemOeffnen: async (bild) => {
             if (!bild.vorhanden) {
                 bild.pfad = await invoke('galerie_bild_holen', { id: bild.id });
                 bild.vorhanden = true;
@@ -136,7 +139,7 @@ export function lokaleGalerieQuelle() {
                 return { url, blob };
             }
             if (bild.size > TON_HOECHSTENS) {
-                await this.videoOeffnen(bild);
+                await this.systemOeffnen(bild);
                 return null;
             }
             const bytes = alsBytes(await invoke('galerie_inhalt', { id: bild.id }));
@@ -149,9 +152,15 @@ export function lokaleGalerieQuelle() {
 
         /** Liegt nur die Vorschau hier, das Original von einem anderen Gerät holen. */
         bildVorbereiten: async (bild) => {
-            if (bild.vorhanden) return;
-            bild.pfad = await invoke('galerie_bild_holen', { id: bild.id });
-            bild.vorhanden = true;
+            if (!bild.vorhanden) {
+                bild.pfad = await invoke('galerie_bild_holen', { id: bild.id });
+                bild.vorhanden = true;
+            }
+            // Ein Player liest in Abschnitten; das kann der Medienserver,
+            // die Ablage-Adresse auf Android nicht (medienserver.rs).
+            if (istVideo(bild) && !bild.abspiel_url) {
+                bild.abspiel_url = await invoke('galerie_abspieladresse', { id: bild.id });
+            }
         },
     };
     quelle.tonAufnehmer = tonAufnehmer(quelle);

@@ -62,6 +62,7 @@ mod kalenderschloss;
 mod kontoanlage;
 mod mappenteilen;
 mod medien;
+mod medienserver;
 mod meldungsbefehle;
 mod nahtakt;
 mod notizordnerbefehle;
@@ -3840,6 +3841,7 @@ pub fn starten() {
         dateibefehle::datei_ersetzen_fertig,
         rechtstext_holen,
         galeriebefehle::galerie_oeffnen,
+        galeriebefehle::galerie_abspieladresse,
         galeriebefehle::galerie_ton_dauer,
         galeriebefehle::galerie_inhalt,
         galeriebefehle::galerie_aufnahme_ablegen,

@@ -421,7 +421,7 @@ export default {
     mehrTreffer: 'Jeszcze {anzahl}. Zawęź wyszukiwanie, aby je zobaczyć.',
   },
   speicherAnsicht: {
-    uebersicht: 'Przegląd',
+
     ohneOrdner: 'Bez folderu',
     ohneAkte: 'Bez segregatora',
     aufnahmen: 'brak nagrań | 1 nagranie | {count} nagrań',
@@ -729,7 +729,7 @@ export default {
     titel: 'Sygnał wiadomości',
     ton: 'Dźwięk przy nowej wiadomości',
     vibrieren: 'Wibracja przy nowej wiadomości',
-    hinweis: 'Działa, gdy openany jest otwarte; w Wiadomościach jest cicho. Gdy aplikacja jest zamknięta, o dźwięku i wibracji powiadomienia decyduje Android.',
+    hinweis: 'Działa, gdy openany jest otwarte; w Wiadomościach jest cicho. Gdy aplikacja jest zamknięta, o dźwięku i wibracji powiadomienia decyduje twoje urządzenie.',
     systemEinstellungen: 'Otwórz ustawienia systemu',
   },
   fotosAutomatisch: {

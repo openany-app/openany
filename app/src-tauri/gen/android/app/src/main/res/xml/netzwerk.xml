@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Unverschlüsselt NUR zu 127.0.0.1: Dort liefert der Medienserver der App
+  (medienserver.rs) Videos und Ton an die Webansicht. Alles andere bleibt
+  wie vorher ohne Klartext.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

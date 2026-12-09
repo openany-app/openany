@@ -421,7 +421,7 @@ export default {
     mehrTreffer: 'Mais {anzahl}. Restringe a pesquisa para os ver.',
   },
   speicherAnsicht: {
-    uebersicht: 'Visão geral',
+
     ohneOrdner: 'Sem pasta',
     ohneAkte: 'Sem dossiê',
     aufnahmen: 'nenhuma gravação | 1 gravação | {count} gravações',
@@ -729,7 +729,7 @@ export default {
     titel: 'Sinal de mensagens',
     ton: 'Som para novas mensagens',
     vibrieren: 'Vibrar para novas mensagens',
-    hinweis: 'Vale enquanto o openany está aberto; dentro de Mensagens fica em silêncio. Com a app fechada, o Android decide o som e a vibração da notificação.',
+    hinweis: 'Vale enquanto o openany está aberto; dentro de Mensagens fica em silêncio. Com a app fechada, o teu dispositivo decide o som e a vibração da notificação.',
     systemEinstellungen: 'Abrir definições do sistema',
   },
   fotosAutomatisch: {

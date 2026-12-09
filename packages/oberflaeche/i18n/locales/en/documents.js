@@ -116,4 +116,20 @@ export default {
     uebernehmen: 'Apply',
     abbrechen: 'Cancel',
   },
+  // PDFs zusammenführen (speicher/PdfZusammenfuehren.vue).
+  zusammenfuehren: {
+    aktion: 'Merge',
+    titel: 'Merge PDFs',
+    reihenfolge: 'Order',
+    hoch: 'Move up',
+    runter: 'Move down',
+    name: 'Name',
+    vorgabe: '{name} (merged)',
+    wegwerfen: 'Move the individual PDFs to the trash afterwards',
+    los: 'Merge',
+    arbeitet: 'Merging …',
+    fertig: '“{name}” created.',
+    fehler: 'The PDFs could not be merged.',
+    geschuetzt: '“{name}” is password-protected and cannot be merged.',
+  },
 };

@@ -418,7 +418,10 @@ onMounted(async () => {
 
 <template>
   <ModulePage>
-    <ModuleHeader :icon="ContactIcon">
+    <!-- Oben fest: Kachel und Name -- in der Navigation steht das Adressbuch
+         nicht. Darunter die Knöpfe. -->
+    <ModuleHeader :icon="ContactIcon" :titel="t('shell.modules.contacts.label')" />
+    <ModuleHeader :fest="false">
       <!-- DER WEG ZURÜCK. Das Adressbuch ist nur über die Nachrichten
            erreichbar, nicht aus dem Menü; ohne diesen Knopf wäre es eine
            Sackgasse, denn auf dem Telefon in der App gibt es keinen
@@ -437,7 +440,7 @@ onMounted(async () => {
           <span class="hidden sm:inline">{{ t('shell.header.messages') }}</span>
         </BaseButton>
 
-        <BaseButton @click="oeffnen()" groesse="kopf" class="shrink-0">
+        <BaseButton @click="oeffnen()" variant="secondary" groesse="kopf" class="shrink-0">
           <Plus class="w-4 h-4" />
           <span>{{ t('contacts.add') }}</span>
         </BaseButton>

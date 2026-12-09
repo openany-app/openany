@@ -44,6 +44,7 @@ export default {
           title: 'Classeurs et structure',
           p1: 'Les notes sont rangées dans des classeurs imbricables à volonté. Tu peux renommer, déplacer et réorganiser notes et classeurs – ainsi se construit peu à peu ta propre base de connaissances. La loupe en haut ouvre un champ de recherche qui parcourt toutes les notes à la fois, titre et contenu ; ouverte dans un classeur, « uniquement dans ce classeur » la limite à celui-ci. Ce que tu peux faire avec le classeur ouvert se trouve sous « … », à droite de la barre de chemin.',
           p2: 'Tu remontes par le chemin ou avec la touche Retour, qui monte d’un niveau ; la croix dans la barre de chemin ferme une note ouverte. À côté de chaque classeur, tu vois quand une note qu’il contient a changé pour la dernière fois, sous-classeurs compris. Un classeur sans notes n’affiche pas de date.',
+          p3: 'Tu déplaces ou supprimes plusieurs notes d’un coup : cases sur l’ordinateur, appui long sur le téléphone. Les classeurs en sont exclus.',
         },
         wikilinks: {
           title: 'Wikiliens et rétroliens',
@@ -106,7 +107,7 @@ export default {
       subs: {
         aufbau: {
           title: 'Médias, fichiers, documents',
-          p1: 'Le stockage a trois domaines : Fichiers pour tout et n’importe quoi, Médias pour les photos, vidéos et sons, et Documents pour les écrits rangés en classeurs. En ouvrant le stockage, tu vois les trois l’un sous l’autre avec leurs dossiers, albums et classeurs, et en dessous ce qui n’est dans aucun d’eux. Toucher un onglet en haut n’affiche que ce domaine ; le toucher à nouveau, ou toucher le symbole à gauche, te ramène à l’aperçu. Quand tu changes d’onglet, l’autre domaine reste tel que tu l’as laissé.',
+          p1: 'Le stockage a trois domaines : Fichiers pour tout et n’importe quoi, Médias pour les photos, vidéos et sons, et Documents pour les écrits rangés en classeurs. En ouvrant le stockage, tu vois les trois l’un sous l’autre avec leurs dossiers, albums et classeurs, et en dessous ce qui n’est dans aucun d’eux. Toucher un onglet en haut n’affiche que ce domaine ; le toucher à nouveau te ramène à l’aperçu. Quand tu changes d’onglet, l’autre domaine reste tel que tu l’as laissé.',
           p2: 'Dans l’aperçu, chaque domaine propose « Ajouter », les Médias en plus l’appareil photo et l’enregistrement audio, les Documents la numérisation avec reconnaissance de texte. Ce que tu y ajoutes arrive au premier niveau du domaine, et tu te retrouves ensuite dans ce domaine. À côté, « Nouveau dossier », « Nouvel album » ou « Nouveau classeur » crée tout de suite un nouveau contenant dans ce domaine.',
         },
         wechsel: {
@@ -115,7 +116,7 @@ export default {
         },
         dokumente: {
           title: 'Archivage de documents',
-          p1: 'Dans l’onglet « Documents », tu ranges fichiers PDF, Office et texte dans des classeurs. Le téléversement se fait par bouton ou en glissant simplement les fichiers dans le classeur ouvert. Sur téléphone et tablette, un bouton appareil photo se trouve à côté : il photographie un papier et le range aussitôt comme document dans le classeur.',
+          p1: 'Dans l’onglet « Documents », tu ranges fichiers PDF, Office et texte dans des classeurs. Le téléversement se fait par bouton ou en glissant simplement les fichiers dans le classeur ouvert. À côté se trouve un bouton appareil photo : il photographie un papier et le range aussitôt comme document dans le classeur.',
           p2: 'Les classeurs s’imbriquent à volonté. Tu peux renommer et déplacer classeurs et documents ; des classeurs entiers peuvent aussi être partagés avec un hub sous « Éléments ». À côté de chaque classeur, tu vois quand quelque chose y a changé pour la dernière fois, sous-classeurs compris.',
         },
         texterkennung: {
@@ -129,6 +130,7 @@ export default {
           title: 'Gérer les fichiers',
           p1: 'Dans l’onglet « Fichiers », tu crées des dossiers et téléverses des fichiers de tout type – un par un ou plusieurs à la fois. Toucher un fichier l’ouvre avec une application adaptée de ton appareil. L’icône de téléchargement enregistre une copie dans le dossier Download ou, sur ordinateur, à l’endroit de ton choix ; pour les PDF, elle se trouve dans la visionneuse. Dossiers et fichiers se renomment et se déplacent ; les dossiers peuvent aussi être partagés avec un hub sous « Éléments ». Ce que tu peux faire avec un dossier ou un classeur ouvert se trouve sous « … », à droite de la barre de chemin. Tu remontes par le chemin ou avec la touche Retour, qui monte d’un niveau.',
           p2: 'Tu vois combien tu occupes sur la tuile de l’accueil. Ce qui reste sur cet appareil se règle dans les paramètres sous « Stockage sur cet appareil ».',
+          p3: 'Plusieurs à la fois : sur l’ordinateur, une case précède chaque élément, et dans Médias un cercle se trouve sur chaque image ; sur le téléphone, tu maintiens un élément appuyé. Avec « Sélectionner », tu choisis tout, rien ou un seul type, par exemple seulement les PDF ou seulement les vidéos. Ce qui est sélectionné, tu le déplaces ou le supprimes d’un coup. Dans Documents, « Fusionner » réunit plusieurs PDF en un seul. Dans la corbeille, tu restaures ainsi plusieurs éléments à la fois ou tu les supprimes définitivement.',
         },
         suche: {
           title: 'Rechercher',
@@ -154,8 +156,8 @@ export default {
         },
         videos: {
           title: 'Vidéos et appareil photo',
-          p1: 'En plus des photos, la section Médias accepte aussi les vidéos. Elles apparaissent sous forme de tuile avec une image fixe ; les toucher les ouvre avec l’application vidéo de ton appareil.',
-          p2: 'Sur téléphone et tablette, la section Médias et chaque album ont deux boutons appareil photo : l’un pour une photo, l’autre pour une vidéo. L’enregistrement arrive directement là où tu te trouves. Sur ordinateur, ces boutons n’existent pas ; tu téléverses comme d’habitude.',
+          p1: 'En plus des photos, la section Médias accepte aussi les vidéos. Elles apparaissent sous forme de tuile avec une image fixe ; les toucher les lit directement dans openany.',
+          p2: 'La section Médias et chaque album ont deux boutons appareil photo : l’un pour une photo, l’autre pour une vidéo. L’enregistrement arrive directement là où tu te trouves.',
         },
         ton: {
           title: 'Enregistrements audio et musique',
@@ -256,7 +258,7 @@ export default {
       subs: {
         direkt: {
           title: 'Messages directs',
-          p1: 'Tu ouvres tes messages depuis le menu. Avec « Message » en haut à droite, tu écris directement à n\'importe quel autre utilisateur – son nom Openany suffit. Les liens dans les messages sont cliquables. En haut se trouvent aussi « Carnet d’adresses » et « Paramètres » ; ce dernier mène directement aux paramètres des messages, où tu connectes Matrix et l’e-mail.',
+          p1: 'Tu ouvres tes messages depuis le menu. Avec « Message » en haut à droite, tu écris directement à n\'importe quel autre utilisateur – comme destinataire, tu tapes son nom du carnet d’adresses ou son nom Openany. Les liens dans les messages sont cliquables. En haut se trouvent aussi « Carnet d’adresses » et « Paramètres » ; ce dernier mène directement aux paramètres des messages, où tu connectes Matrix et l’e-mail.',
           p2: 'Sous chaque message reçu, « Répondre » ouvre l\'éditeur avec l\'expéditeur déjà renseigné, par le même canal que le message. Les longs messages sont repliés ; « Lire la suite » les affiche en entier. Le compteur de non-lus sur le bouton de menu indique si quelque chose de nouveau t\'attend.',
           p3: 'Les messages directs sont chiffrés de bout en bout : openany.de ne stocke que des données illisibles, seuls tes appareils peuvent les lire. Tous tes appareils partagent une clé. Un nouvel appareil affiche 6 chiffres ; tu les saisis sur un appareil déjà configuré, et il est connecté et reçoit la clé. La clé se trouve aussi dans ton fichier de sauvegarde. Si tu perds un appareil, retire-le dans les réglages sous « Mes appareils » ; la clé change alors. Tu peux écrire à toute personne qui a ouvert l\'application au moins une fois.',
         },
@@ -336,7 +338,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Apparence et langue',
-          p1: 'Sous « Apparence », tu choisis entre deux designs : « Net », bleu pétrole avec des angles plus marqués et une surface calme, ou « Lilas », avec des angles arrondis et un fond à motif. Les deux existent en clair et en sombre – ce que tu règles indépendamment avec le bouton de l’en-tête ou du menu mobile. Sous « Langue », tu choisis la langue dans laquelle Openany te parle : allemand, anglais, espagnol, français, portugais, polonais ou ukrainien. Tant que tu n’as pas choisi, il suit la langue de ton appareil ou de ton navigateur ; si elle n’est pas disponible, Openany parle anglais.',
+          p1: 'Sous « Apparence », tu choisis entre deux designs : « Net », avec des angles plus marqués et une surface calme, dans l’une de six couleurs, ou « Lilas », avec des angles arrondis et un fond à motif. Les deux existent en clair et en sombre – ce que tu règles indépendamment avec le bouton de l’en-tête ou du menu mobile. Sous « Langue », tu choisis la langue dans laquelle Openany te parle : allemand, anglais, espagnol, français, portugais, polonais ou ukrainien. Tant que tu n’as pas choisi, il suit la langue de ton appareil ou de ton navigateur ; si elle n’est pas disponible, Openany parle anglais.',
         },
         abgleich: {
           title: 'Synchroniser avec Openany',
@@ -372,7 +374,7 @@ export default {
         signal: {
           title: 'Signal de message',
           p1: 'Quand un nouveau message arrive alors qu’openany est ouvert, l’application joue un bref son – et, si tu le souhaites, l’appareil vibre. Si tu es déjà dans Messages, rien ne sonne, puisque tu le vois de toute façon. Son et vibration se règlent sous Paramètres → Messages → « Signal de message » ; cela vaut pour cet appareil seulement.',
-          p2: 'Si openany est fermé ou en arrière-plan et que « Notifier immédiatement » est activé, une notification du système apparaît à la place. Son volume et sa vibration se règlent dans les paramètres système d’Android ; le bouton de la tuile y mène.',
+          p2: 'Si openany est fermé ou en arrière-plan et que « Notifier immédiatement » est activé, une notification du système apparaît à la place. Son volume et sa vibration se règlent dans les paramètres système de ton appareil ; le bouton de la tuile y mène.',
         },
         sicherung: {
           title: 'Sauvegarde dans un fichier',

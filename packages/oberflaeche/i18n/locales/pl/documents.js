@@ -107,4 +107,20 @@ export default {
     uebernehmen: 'Zastosuj',
     abbrechen: 'Anuluj',
   },
+  // PDFs zusammenführen (speicher/PdfZusammenfuehren.vue).
+  zusammenfuehren: {
+    aktion: 'Scal',
+    titel: 'Scal pliki PDF',
+    reihenfolge: 'Kolejność',
+    hoch: 'W górę',
+    runter: 'W dół',
+    name: 'Nazwa',
+    vorgabe: '{name} (scalony)',
+    wegwerfen: 'Następnie przenieś pojedyncze pliki PDF do kosza',
+    los: 'Scal',
+    arbeitet: 'Scalanie …',
+    fertig: 'Utworzono „{name}”.',
+    fehler: 'Nie udało się scalić plików PDF.',
+    geschuetzt: '„{name}” jest chroniony hasłem i nie można go scalić.',
+  },
 };

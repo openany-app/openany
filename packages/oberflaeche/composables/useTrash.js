@@ -75,5 +75,34 @@ export function useTrash({ fetchPage, restore, forceDelete, label, onRemoved }) 
     }
   };
 
-  return { items, nextPage, isLoading, loadingMore, load, loadMore, restoreItem, forceDeleteItem };
+  // Mehrere aus der Auswahl (PapierkorbAnsicht): eine Meldung am Ende statt
+  // einer je Eintrag; was klappt, verschwindet aus der Liste.
+  const restoreMany = async (liste) => {
+    let fehler = null;
+    for (const item of liste) {
+      try {
+        await restore(item);
+        drop(item);
+      } catch (err) {
+        fehler = fehler ?? err;
+      }
+    }
+    if (fehler) toast.error(fehler.response?.data?.message || t('common.restoreFailed'));
+  };
+  const forceDeleteMany = async (liste) => {
+    if (!(await confirmDelete(t('common.auswahl.endgueltigFrage', { count: liste.length })))) return false;
+    let fehler = false;
+    for (const item of liste) {
+      try {
+        await forceDelete(item);
+        drop(item);
+      } catch (err) {
+        fehler = true;
+      }
+    }
+    if (fehler) toast.error(t('common.deleteFailed'));
+    return true;
+  };
+
+  return { items, nextPage, isLoading, loadingMore, load, loadMore, restoreItem, forceDeleteItem, restoreMany, forceDeleteMany };
 }

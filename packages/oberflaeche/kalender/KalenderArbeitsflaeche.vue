@@ -490,7 +490,7 @@ async function deleteEvent(event) {
   <ModulePage>
 
     <!-- Titel + Toolbar -->
-    <ModuleHeader :icon="Calendar" icon-nur-breit>
+    <ModuleHeader>
       <!-- Monatsauswahl, Kalender-Umschalter und Termin – in einer Zeile (auch mobil) -->
       <!--
         EINE ZEILE, UND DER PLATZ KOMMT VON DEN KNÖPFEN.
@@ -501,8 +501,7 @@ async function deleteEvent(event) {
         die Zeile da ist.
 
         Drei Stellen geben den Platz her, und alle drei kosten nichts:
-        „Termin" wird auf dem Telefon zum reinen Plus (der Knopf bleibt in
-        seiner Farbe erkennbar), die Innenabstände der Knöpfe schrumpfen um
+        „Termin" wird auf dem Telefon zum reinen Plus, die Innenabstände der Knöpfe schrumpfen um
         ein paar Pixel, und die Beschriftung verliert ihre MINDESTBREITE –
         die war es, die den Abstand zwischen Pfeil und Monatsname erzeugte,
         weil der Text darin zentriert stand statt zu passen.
@@ -534,7 +533,7 @@ async function deleteEvent(event) {
         </div>
 
         <button @click="isSidebarOpen = !isSidebarOpen" :title="t('calendar.calendar.calendars')" class="flex items-center justify-center h-8 gap-1.5 px-2 sm:px-3.5 py-1.5 border border-linie bg-flaeche text-fliess text-sm font-bold rounded-xl shadow-sm hover:bg-auflage shrink-0" :class="isSidebarOpen ? 'ring-2 ring-marke' : ''"><CalendarDays class="w-4 h-4 shrink-0" /> <span class="hidden sm:inline">{{ t('calendar.calendar.calendars') }}</span></button>
-        <BaseButton @click="openAdd(istGeteilt ? gewaehltString : '')" :title="t('calendar.calendar.newEvent')" class="shrink-0" groesse="kopf"><Plus class="w-4 h-4 shrink-0" /> <span class="hidden sm:inline">{{ t('calendar.calendar.newEvent') }}</span></BaseButton>
+        <BaseButton @click="openAdd(istGeteilt ? gewaehltString : '')" :title="t('calendar.calendar.newEvent')" variant="secondary" class="shrink-0" groesse="kopf"><Plus class="w-4 h-4 shrink-0" /> <span class="hidden sm:inline">{{ t('calendar.calendar.newEvent') }}</span></BaseButton>
       </div>
     </ModuleHeader>
 

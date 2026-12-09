@@ -963,6 +963,19 @@ pub async fn galerie_bild_holen(
         .ok_or_else(|| "The picture did not arrive.".into())
 }
 
+/// Wo die Oberfläche ein Video (oder Ton) abspielt: eine Adresse beim
+/// Medienserver auf diesem Gerät (medienserver.rs). Liegt der Inhalt noch
+/// nicht hier, holt ihn vorher `galerie_bild_holen`.
+#[tauri::command]
+pub async fn galerie_abspieladresse(
+    zustand: tauri::State<'_, Arc<Zustand>>,
+    id: String,
+) -> Result<String, String> {
+    let b = medium(&*zustand.speicher.lock().await, &id)?;
+    let abdruck = b.abdruck.ok_or("This video has no content.")?;
+    crate::medienserver::adresse(&zustand.inhalte, &abdruck, &b.mime).await
+}
+
 /// Ein Bild aufs Gerät legen; siehe `dateibefehle::original_aufs_geraet`.
 #[tauri::command]
 pub async fn galerie_bild_aufs_geraet(

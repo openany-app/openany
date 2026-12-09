@@ -48,6 +48,7 @@ export default {
           title: 'Mappen und Struktur',
           p1: 'Notizen liegen in Mappen, die sich beliebig tief verschachteln lassen. Notizen und Mappen kannst du umbenennen, verschieben und neu anordnen – so wächst mit der Zeit eine eigene Wissenssammlung. „Finden“ oben (Lupe) öffnet ein Suchfeld, das alle Notizen auf einmal durchsucht, Titel und Inhalt; öffnest du sie in einer Mappe, lässt sich die Suche mit „nur in dieser Mappe“ darauf beschränken. Was sich mit der geöffneten Mappe tun lässt, steht rechts in der Pfadleiste im Menü „…“.',
           p2: 'Nach oben kommst du über den Pfad oder mit der Zurück-Taste, die eine Ebene höher geht; eine offene Notiz schließt das Kreuz in der Pfadleiste. Neben jeder Mappe steht, wann sich zuletzt eine Notiz darin geändert hat, auch in ihren Untermappen. Eine Mappe ohne Notizen zeigt kein Datum.',
+          p3: 'Mehrere Notizen verschiebst oder löschst du gemeinsam: Kästchen am Computer, gedrückt halten auf dem Telefon. Mappen sind davon ausgenommen.',
         },
         wikilinks: {
           title: 'Wikilinks und Rückverweise',
@@ -110,7 +111,7 @@ export default {
       subs: {
         aufbau: {
           title: 'Dateien, Medien, Dokumente',
-          p1: 'Speicher hat drei Bereiche: Dateien für alles Mögliche, Medien für Fotos, Videos und Ton und Dokumente für Schriftstücke in Akten. Öffnest du Speicher, siehst du alle drei untereinander mit ihren Ordnern, Alben und Akten und darunter, was in keinem davon liegt. Ein Tipp auf einen Reiter oben zeigt nur diesen Bereich; ein zweiter Tipp darauf oder auf das Symbol links bringt dich zurück zur Übersicht. Wechselst du den Reiter, bleibt der andere Bereich, wie du ihn verlassen hast.',
+          p1: 'Speicher hat drei Bereiche: Dateien für alles Mögliche, Medien für Fotos, Videos und Ton und Dokumente für Schriftstücke in Akten. Öffnest du Speicher, siehst du alle drei untereinander mit ihren Ordnern, Alben und Akten und darunter, was in keinem davon liegt. Ein Tipp auf einen Reiter oben zeigt nur diesen Bereich; ein zweiter Tipp darauf bringt dich zurück zur Übersicht. Wechselst du den Reiter, bleibt der andere Bereich, wie du ihn verlassen hast.',
           p2: 'In der Übersicht steht bei jedem Bereich „Hinzufügen“, bei Medien dazu Kamera und Tonaufnahme, bei Dokumenten das Scannen mit Texterkennung. Was du dort hinzufügst, kommt auf die oberste Ebene des Bereichs, und du stehst danach in diesem Bereich. Daneben legt „Neuer Ordner“, „Neues Album“ bzw. „Neue Akte“ gleich einen neuen Behälter in diesem Bereich an.',
         },
         wechsel: {
@@ -119,7 +120,7 @@ export default {
         },
         dokumente: {
           title: 'Dokumentenablage',
-          p1: 'Im Reiter „Dokumente" organisierst du PDF-, Office- und Textdateien in Akten. Hochladen geht per Knopf oder indem du Dateien einfach in die geöffnete Akte ziehst. Auf Handy und Tablet steht daneben ein Kamera-Knopf: Er fotografiert ein Schriftstück und legt es gleich als Dokument in die Akte.',
+          p1: 'Im Reiter „Dokumente" organisierst du PDF-, Office- und Textdateien in Akten. Hochladen geht per Knopf oder indem du Dateien einfach in die geöffnete Akte ziehst. Daneben steht ein Kamera-Knopf: Er fotografiert ein Schriftstück und legt es gleich als Dokument in die Akte.',
           p2: 'Akten lassen sich beliebig tief verschachteln. Akten wie einzelne Dokumente kannst du umbenennen und verschieben; ganze Akten außerdem in einem Hub unter „Elemente“ teilen. Neben jeder Akte steht, wann sich zuletzt etwas darin geändert hat, auch in ihren Unterakten.',
         },
         texterkennung: {
@@ -133,6 +134,7 @@ export default {
           title: 'Dateien verwalten',
           p1: 'Im Reiter „Dateien" legst du Ordner an und lädst Dateien jeder Art hoch – einzeln oder mehrere auf einmal. Ein Tipp auf eine Datei öffnet sie mit einem passenden Programm deines Geräts. Das Symbol zum Herunterladen legt eine Kopie in den Download-Ordner, am Computer an einen Ort deiner Wahl; bei PDFs steht es im Betrachter. Ordner wie Dateien lassen sich umbenennen und verschieben; Ordner kannst du außerdem in einem Hub unter „Elemente“ teilen. Was sich mit einem geöffneten Ordner oder einer Akte tun lässt, steht rechts in der Pfadleiste im Menü „…“. Nach oben kommst du über den Pfad oder mit der Zurück-Taste, die eine Ebene höher geht.',
           p2: 'Wie viel du belegst, siehst du auf der Startseiten-Kachel. Wie viel davon auf diesem Gerät liegt, legst du in den Einstellungen unter „Speicher auf diesem Gerät“ fest.',
+          p3: 'Mehrere auf einmal: Am Computer steht vor jedem Eintrag ein Kästchen, in den Medien ein Kreis auf jedem Bild; auf dem Telefon hältst du einen Eintrag gedrückt. Über „Auswählen“ wählst du alle, keine oder nur eine Art, etwa nur PDFs oder nur Videos. Was gewählt ist, verschiebst oder löschst du gemeinsam. In den Dokumenten führt „Zusammenführen“ mehrere PDFs zu einem zusammen. Im Papierkorb stellst du so mehrere Einträge auf einmal wieder her oder löschst sie endgültig.',
         },
         suche: {
           title: 'Suchen',
@@ -158,8 +160,8 @@ export default {
         },
         videos: {
           title: 'Videos und Kamera',
-          p1: 'Neben Fotos liegen unter Medien auch Videos. Sie erscheinen als Kachel mit einem Standbild; ein Tipp öffnet sie mit dem Video-Programm deines Geräts.',
-          p2: 'Auf Handy und Tablet stehen unter Medien und in jedem Album zwei Kamera-Knöpfe: einer für ein Foto, einer für ein Video. Die Aufnahme landet ohne Umweg an der Stelle, die gerade geöffnet ist. Am Computer gibt es die Knöpfe nicht, dort lädst du wie gewohnt hoch.',
+          p1: 'Neben Fotos liegen unter Medien auch Videos. Sie erscheinen als Kachel mit einem Standbild; ein Tipp spielt sie gleich in openany ab.',
+          p2: 'Unter Medien und in jedem Album stehen zwei Kamera-Knöpfe: einer für ein Foto, einer für ein Video. Die Aufnahme landet ohne Umweg an der Stelle, die gerade geöffnet ist.',
         },
         ton: {
           title: 'Tonaufnahmen und Musik',
@@ -260,7 +262,7 @@ export default {
       subs: {
         direkt: {
           title: 'Direktnachrichten',
-          p1: 'Die Nachrichten öffnest du über das Menü. Mit „Nachricht" oben rechts schreibst du jedem anderen Nutzer direkt – als Empfänger genügt sein Openany-Name. Links in Nachrichten sind anklickbar. Oben stehen außerdem „Adressbuch“ und „Einstellungen“; Letzteres führt direkt zu den Einstellungen für Nachrichten, wo du Matrix und E-Mail verbindest.',
+          p1: 'Die Nachrichten öffnest du über das Menü. Mit „Nachricht" oben rechts schreibst du jedem anderen Nutzer direkt – als Empfänger tippst du seinen Namen aus dem Adressbuch oder seinen Openany-Namen. Links in Nachrichten sind anklickbar. Oben stehen außerdem „Adressbuch“ und „Einstellungen“; Letzteres führt direkt zu den Einstellungen für Nachrichten, wo du Matrix und E-Mail verbindest.',
           p2: 'Unter jeder empfangenen Nachricht öffnet „Antworten" das Schreibfeld mit dem Absender schon eingetragen, auf demselben Weg, auf dem die Nachricht kam. Lange Nachrichten sind eingeklappt; „Weiterlesen" zeigt sie ganz. Der Ungelesen-Zähler am Menü-Knopf zeigt, ob etwas Neues wartet.',
           p3: 'Direktnachrichten sind Ende-zu-Ende verschlüsselt: openany.de speichert nur Unlesbares, lesen können sie nur deine Geräte. Alle deine Geräte teilen dafür einen Schlüssel. Ein neues Gerät zeigt 6 Ziffern; du tippst sie auf einem schon eingerichteten ein, und es ist angemeldet und hat den Schlüssel. Der Schlüssel steckt auch in deiner Sicherungsdatei. Geht ein Gerät verloren, ziehst du es in den Einstellungen unter „Meine Geräte" zurück; dabei wechselt der Schlüssel. Schreiben kannst du jedem, der die App mindestens einmal geöffnet hat.',
         },
@@ -340,7 +342,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Aussehen und Sprache',
-          p1: 'Unter „Aussehen" wählst du zwischen zwei Designs: „Klar" in Petrol mit kantigeren Ecken und ruhiger Fläche oder „Flieder" mit runden Ecken und gemustertem Hintergrund. Beide gibt es hell und dunkel – das stellst du unabhängig davon über den Umschalter in der Kopfzeile oder im Handy-Menü um. Unter „Sprache" stellst du ein, in welcher Sprache Openany mit dir spricht: Deutsch, Englisch, Spanisch, Französisch, Portugiesisch, Polnisch oder Ukrainisch. Bis du selbst wählst, richtet es sich nach der Sprache deines Geräts oder Browsers; gibt es die hier nicht, spricht Openany Englisch.',
+          p1: 'Unter „Aussehen" wählst du zwischen zwei Designs: „Klar" mit kantigeren Ecken und ruhiger Fläche, in einer von sechs Farben, oder „Flieder" mit runden Ecken und gemustertem Hintergrund. Beide gibt es hell und dunkel – das stellst du unabhängig davon über den Umschalter in der Kopfzeile oder im Handy-Menü um. Unter „Sprache" stellst du ein, in welcher Sprache Openany mit dir spricht: Deutsch, Englisch, Spanisch, Französisch, Portugiesisch, Polnisch oder Ukrainisch. Bis du selbst wählst, richtet es sich nach der Sprache deines Geräts oder Browsers; gibt es die hier nicht, spricht Openany Englisch.',
         },
         abgleich: {
           title: 'Abgleich mit Openany',
@@ -376,7 +378,7 @@ export default {
         signal: {
           title: 'Nachrichten-Signal',
           p1: 'Kommt eine neue Nachricht, während openany offen ist, spielt die App einen kurzen Ton – auf Wunsch vibriert das Gerät dazu. Bist du gerade in den Nachrichten, bleibt es still, weil du sie dort ohnehin siehst. Ton und Vibrieren schaltest du unter Einstellungen → Nachrichten → „Nachrichten-Signal“; das gilt nur für dieses Gerät.',
-          p2: 'Ist openany geschlossen oder im Hintergrund und „Sofort benachrichtigen“ an, meldet sich stattdessen eine Benachrichtigung des Systems. Wie laut sie ist und ob sie vibriert, stellst du unter Android in den Systemeinstellungen ein; der Knopf in der Kachel führt dorthin.',
+          p2: 'Ist openany geschlossen oder im Hintergrund und „Sofort benachrichtigen“ an, meldet sich stattdessen eine Benachrichtigung des Systems. Wie laut sie ist und ob sie vibriert, stellst du in den Systemeinstellungen deines Geräts ein; der Knopf in der Kachel führt dorthin.',
         },
         sicherung: {
           title: 'Sicherung in einer Datei',

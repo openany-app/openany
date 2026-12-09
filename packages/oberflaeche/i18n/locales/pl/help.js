@@ -44,6 +44,7 @@ export default {
           title: 'Teczki i struktura',
           p1: 'Notatki leżą w teczkach, które można dowolnie zagnieżdżać. Notatkom i teczkom możesz zmieniać nazwy, przenosić je i porządkować – tak z czasem rośnie własny zbiór wiedzy. Lupa u góry otwiera pole wyszukiwania, które przeszukuje wszystkie notatki naraz, tytuł i treść; otwarte w teczce, „tylko w tej teczce” ogranicza je do niej. Co można zrobić z otwartą teczką, znajdziesz w „…” po prawej stronie paska ścieżki.',
           p2: 'W górę przechodzisz przez ścieżkę albo przyciskiem Wstecz, który cofa o jeden poziom; krzyżyk na pasku ścieżki zamyka otwartą notatkę. Obok każdej teczki widać, kiedy ostatnio zmieniła się w niej notatka, także w podteczkach. Teczka bez notatek nie pokazuje daty.',
+          p3: 'Kilka notatek przenosisz lub usuwasz razem: pola wyboru na komputerze, przytrzymanie na telefonie. Teczki są wyłączone.',
         },
         wikilinks: {
           title: 'Wikilinki i linki zwrotne',
@@ -106,7 +107,7 @@ export default {
       subs: {
         aufbau: {
           title: 'Multimedia, pliki, dokumenty',
-          p1: 'Dysk ma trzy obszary: Pliki na cokolwiek, Multimedia na zdjęcia, filmy i dźwięk oraz Dokumenty na pisma w segregatorach. Po otwarciu Dysku widzisz wszystkie trzy jeden pod drugim, z ich folderami, albumami i segregatorami, a pod nimi to, co nie leży w żadnym z nich. Dotknięcie karty u góry pokazuje tylko ten obszar; ponowne dotknięcie albo dotknięcie symbolu po lewej wraca do przeglądu. Gdy zmieniasz kartę, drugi obszar zostaje taki, jak go zostawiłeś.',
+          p1: 'Dysk ma trzy obszary: Pliki na cokolwiek, Multimedia na zdjęcia, filmy i dźwięk oraz Dokumenty na pisma w segregatorach. Po otwarciu Dysku widzisz wszystkie trzy jeden pod drugim, z ich folderami, albumami i segregatorami, a pod nimi to, co nie leży w żadnym z nich. Dotknięcie karty u góry pokazuje tylko ten obszar; ponowne dotknięcie wraca do przeglądu. Gdy zmieniasz kartę, drugi obszar zostaje taki, jak go zostawiłeś.',
           p2: 'W przeglądzie każdy obszar ma „Dodaj”, Multimedia dodatkowo aparat i nagrywanie dźwięku, Dokumenty skanowanie z rozpoznawaniem tekstu. To, co tam dodasz, trafia na najwyższy poziom obszaru, a potem jesteś w tym obszarze. Obok „Nowy folder”, „Nowy album” lub „Nowy segregator” od razu tworzy nowy pojemnik w tym obszarze.',
         },
         wechsel: {
@@ -115,7 +116,7 @@ export default {
         },
         dokumente: {
           title: 'Archiwum dokumentów',
-          p1: 'W karcie „Dokumenty” porządkujesz pliki PDF, Office i tekstowe w segregatorach. Przesyłasz przyciskiem lub po prostu przeciągając pliki do otwartego segregatora. Na telefonie i tablecie obok jest przycisk aparatu: fotografuje pismo i od razu zapisuje je jako dokument w segregatorze.',
+          p1: 'W karcie „Dokumenty” porządkujesz pliki PDF, Office i tekstowe w segregatorach. Przesyłasz przyciskiem lub po prostu przeciągając pliki do otwartego segregatora. Obok jest przycisk aparatu: fotografuje pismo i od razu zapisuje je jako dokument w segregatorze.',
           p2: 'Segregatory można dowolnie zagnieżdżać. Segregatorom i dokumentom możesz zmieniać nazwy i przenosić je; całe segregatory można też udostępnić hubowi w „Elementy”. Obok każdego segregatora widać, kiedy ostatnio coś się w nim zmieniło, także w podsegregatorach.',
         },
         texterkennung: {
@@ -129,6 +130,7 @@ export default {
           title: 'Zarządzanie plikami',
           p1: 'W karcie „Pliki” tworzysz foldery i przesyłasz pliki dowolnego rodzaju – pojedynczo lub po kilka naraz. Dotknięcie pliku otwiera go w odpowiedniej aplikacji na urządzeniu. Ikona pobierania zapisuje kopię w folderze Download, a na komputerze w wybranym miejscu; przy PDF-ach jest w przeglądarce. Foldery i pliki można przenosić i zmieniać im nazwy; foldery można też udostępnić hubowi w „Elementy”. Co można zrobić z otwartym folderem lub segregatorem, znajdziesz w „…” po prawej stronie paska ścieżki. W górę przechodzisz przez ścieżkę albo przyciskiem Wstecz, który cofa o jeden poziom.',
           p2: 'Ile zajmujesz, widać na kafelku strony startowej. Ile z tego zostaje na tym urządzeniu, ustawiasz w ustawieniach w „Pamięć na tym urządzeniu”.',
+          p3: 'Kilka naraz: na komputerze przed każdym elementem jest pole wyboru, a w Multimediach kółko na każdym obrazie; na telefonie przytrzymujesz element. Przez „Zaznacz” wybierasz wszystkie, żadne albo tylko jeden rodzaj, na przykład tylko PDF albo tylko filmy. Zaznaczone przenosisz lub usuwasz razem. W Dokumentach „Scal” łączy kilka plików PDF w jeden. W koszu przywracasz w ten sposób kilka elementów naraz albo usuwasz je trwale.',
         },
         suche: {
           title: 'Wyszukiwanie',
@@ -154,8 +156,8 @@ export default {
         },
         videos: {
           title: 'Filmy i aparat',
-          p1: 'Oprócz zdjęć Multimedia przyjmuje też filmy. Pojawiają się jako kafelek z kadrem; dotknięcie otwiera je w aplikacji wideo na urządzeniu.',
-          p2: 'Na telefonie i tablecie Multimedia i każdy album mają dwa przyciski aparatu: jeden do zdjęcia, drugi do filmu. Nagranie trafia od razu tam, gdzie jesteś. Na komputerze tych przycisków nie ma; przesyłasz jak zwykle.',
+          p1: 'Oprócz zdjęć Multimedia przyjmuje też filmy. Pojawiają się jako kafelek z kadrem; dotknięcie odtwarza je od razu w openany.',
+          p2: 'Multimedia i każdy album mają dwa przyciski aparatu: jeden do zdjęcia, drugi do filmu. Nagranie trafia od razu tam, gdzie jesteś.',
         },
         ton: {
           title: 'Nagrania dźwięku i muzyka',
@@ -256,7 +258,7 @@ export default {
       subs: {
         direkt: {
           title: 'Wiadomości bezpośrednie',
-          p1: 'Wiadomości otwierasz z menu. Przyciskiem „Wiadomość" w prawym górnym rogu piszesz bezpośrednio do każdego innego użytkownika – wystarczy jego nazwa w Openany. Linki w wiadomościach są klikalne. Na górze są też „Książka adresowa” i „Ustawienia”; to drugie prowadzi prosto do ustawień wiadomości, gdzie łączysz Matrix i e-mail.',
+          p1: 'Wiadomości otwierasz z menu. Przyciskiem „Wiadomość" w prawym górnym rogu piszesz bezpośrednio do każdego innego użytkownika – jako odbiorcę wpisujesz jego imię z książki adresowej albo nazwę w Openany. Linki w wiadomościach są klikalne. Na górze są też „Książka adresowa” i „Ustawienia”; to drugie prowadzi prosto do ustawień wiadomości, gdzie łączysz Matrix i e-mail.',
           p2: 'Pod każdą odebraną wiadomością „Odpowiedz" otwiera edytor z wpisanym już nadawcą, tym samym kanałem, którym przyszła wiadomość. Długie wiadomości są zwinięte; „Czytaj dalej" pokazuje je w całości. Licznik nieprzeczytanych na przycisku menu pokazuje, czy czeka coś nowego.',
           p3: 'Wiadomości bezpośrednie są szyfrowane end-to-end: openany.de przechowuje tylko nieczytelne dane, a czytać je mogą tylko twoje urządzenia. Wszystkie twoje urządzenia dzielą jeden klucz. Nowe urządzenie pokazuje 6 cyfr; wpisujesz je na już skonfigurowanym i jest zalogowane oraz ma klucz. Klucz jest też w twoim pliku kopii zapasowej. Jeśli zgubisz urządzenie, wycofaj je w ustawieniach w sekcji „Moje urządzenia"; klucz się wtedy zmienia. Możesz pisać do każdego, kto choć raz otworzył aplikację.',
         },
@@ -336,7 +338,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Wygląd i język',
-          p1: 'W „Wygląd” wybierasz jeden z dwóch wyglądów: „Klarowny” w morskim odcieniu z ostrzejszymi rogami i spokojnym tłem albo „Liliowy” z zaokrąglonymi rogami i tłem we wzór. Oba są w wersji jasnej i ciemnej – to przełączasz niezależnie przełącznikiem w nagłówku lub w menu na telefonie. W „Język” ustawiasz, w jakim języku Openany do ciebie mówi: niemieckim, angielskim, hiszpańskim, francuskim, portugalskim, polskim lub ukraińskim. Dopóki nie wybierzesz, podąża za językiem urządzenia lub przeglądarki; jeśli go tu nie ma, Openany mówi po angielsku.',
+          p1: 'W „Wygląd” wybierasz jeden z dwóch wyglądów: „Klarowny” z ostrzejszymi rogami i spokojnym tłem, w jednym z sześciu kolorów, albo „Liliowy” z zaokrąglonymi rogami i tłem we wzór. Oba są w wersji jasnej i ciemnej – to przełączasz niezależnie przełącznikiem w nagłówku lub w menu na telefonie. W „Język” ustawiasz, w jakim języku Openany do ciebie mówi: niemieckim, angielskim, hiszpańskim, francuskim, portugalskim, polskim lub ukraińskim. Dopóki nie wybierzesz, podąża za językiem urządzenia lub przeglądarki; jeśli go tu nie ma, Openany mówi po angielsku.',
         },
         abgleich: {
           title: 'Synchronizacja z Openany',
@@ -372,7 +374,7 @@ export default {
         signal: {
           title: 'Sygnał wiadomości',
           p1: 'Gdy przyjdzie nowa wiadomość, a openany jest otwarte, aplikacja odtwarza krótki dźwięk – a na życzenie urządzenie wibruje. Jeśli jesteś już w Wiadomościach, jest cicho, bo i tak ją tam widzisz. Dźwięk i wibrację włączasz w Ustawienia → Wiadomości → „Sygnał wiadomości”; dotyczy to tylko tego urządzenia.',
-          p2: 'Gdy openany jest zamknięte lub w tle, a „Powiadamiaj od razu” jest włączone, pojawia się zamiast tego powiadomienie systemowe. Jego głośność i wibrację ustawiasz w ustawieniach systemu Android; przycisk na kafelku tam prowadzi.',
+          p2: 'Gdy openany jest zamknięte lub w tle, a „Powiadamiaj od razu” jest włączone, pojawia się zamiast tego powiadomienie systemowe. Jego głośność i wibrację ustawiasz w ustawieniach systemowych twojego urządzenia; przycisk na kafelku tam prowadzi.',
         },
         sicherung: {
           title: 'Kopia zapasowa w jednym pliku',

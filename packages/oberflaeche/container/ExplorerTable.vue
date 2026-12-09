@@ -4,6 +4,7 @@
 // Leerzustand und Fußzeile (Mehr-laden) als Slots. Die Darstellung des
 // Inhalts (Icons, Aktionen) bleibt Sache der jeweiligen Ansicht.
 import { computed } from 'vue';
+import { Square, SquareCheck } from 'lucide-vue-next';
 import { useHighlight } from '@oberflaeche/composables/useHighlight';
 
 const props = defineProps({
@@ -17,9 +18,17 @@ const props = defineProps({
   // gesetzt, wenn man aus einem [[Verweis]] im Chat hierherkommt. In einem
   // langen Ordner steht die gemeinte Datei sonst irgendwo unterhalb.
   highlightId: { type: [Number, String], default: null },
+  // Mehrfachauswahl: reactive(useAuswahl(...)). Am Desktop (ab md) stehen
+  // die Kästchen immer da, schmal erst, wenn Halten die Auswahl begonnen hat.
+  auswahl: { type: Object, default: null },
 });
 
-defineEmits(['open']);
+const emit = defineEmits(['open']);
+const zeileKlick = (item) => {
+  if (props.auswahl) props.auswahl.tipp(item);
+  else emit('open', item);
+};
+const kaestchenSichtbar = (item) => Boolean(props.auswahl?.waehlbar(item));
 
 const { highlighted, merkeEintrag } = useHighlight(
   () => props.highlightId,
@@ -76,11 +85,31 @@ const kopfMobil = computed(() => (props.mobileActions && props.columns.metaMobil
         v-for="item in items"
         :key="item.type + '-' + item.id"
         :ref="(el) => merkeEintrag(item.id, el)"
-        @click="$emit('open', item)"
+        @click="zeileKlick(item)"
+        @pointerdown="auswahl?.haltenBeginn(item)"
+        @pointerup="auswahl?.haltenEnde()"
+        @pointerleave="auswahl?.haltenEnde()"
+        @pointercancel="auswahl?.haltenEnde()"
+        @contextmenu="auswahl && auswahl.waehlbar(item) && $event.preventDefault()"
         class="grid grid-cols-12 px-3 py-2.5 sm:px-6 sm:py-4 items-center hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group"
-        :class="item.id === highlighted ? 'bg-marke-leise ring-1 ring-inset ring-marke' : ''"
+        :class="[
+          item.id === highlighted ? 'bg-marke-leise ring-1 ring-inset ring-marke' : '',
+          auswahl?.hat(item) ? 'bg-marke-leise' : '',
+          auswahl ? 'select-none' : '',
+        ]"
       >
         <div :class="nameClass" class="flex items-center gap-3 sm:gap-4 min-w-0">
+          <!-- Das Kästchen der Mehrfachauswahl; der Platz bleibt auch bei
+               nicht wählbaren Zeilen, damit die Namen untereinander stehen. -->
+          <span v-if="auswahl" class="shrink-0 -mr-1 sm:-mr-2" :class="auswahl.waehlt ? 'flex' : 'hidden md:flex'">
+            <button v-if="kaestchenSichtbar(item)" type="button" role="checkbox" :aria-checked="auswahl.hat(item)"
+                    :aria-label="item.name" class="p-1 -m-1 rounded-md cursor-pointer"
+                    @click.stop="auswahl.kaestchen(item)" @pointerdown.stop>
+              <SquareCheck v-if="auswahl.hat(item)" class="w-5 h-5 text-marke" />
+              <Square v-else class="w-5 h-5 text-slate-300 dark:text-slate-600 hover:text-marke" />
+            </button>
+            <span v-else class="w-5 h-5"></span>
+          </span>
           <slot name="icon" :item="item" />
           <span class="text-sm font-extrabold text-schrift truncate group-hover:text-marke transition-colors">
             {{ item.name }}

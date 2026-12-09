@@ -27,7 +27,7 @@ const { t } = useI18n();
       ? 'p-2 sm:p-2.5 rounded-t-xl rounded-b-none border-b-0'
       : 'p-2.5 sm:p-4 rounded-xl shadow-sm'"
   >
-    <div class="flex items-center gap-2 text-sm font-bold overflow-x-auto">
+    <div class="flex items-center gap-2 text-sm font-bold overflow-x-auto overflow-y-hidden">
       <div
         v-for="(bc, idx) in crumbs"
         :key="idx"

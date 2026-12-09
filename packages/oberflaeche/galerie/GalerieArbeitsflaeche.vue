@@ -49,6 +49,7 @@ import MediaGrid from './MediaGrid.vue';
 import AlbumAnsicht from './AlbumAnsicht.vue';
 import BilderVerschieben from './BilderVerschieben.vue';
 import { Image as ImageIcon, Camera, Loader2, Plus, Upload, Smartphone, RefreshCw } from 'lucide-vue-next';
+import AuswahlMenue from '../base/AuswahlMenue.vue';
 import { useToast } from '../composables/useToast';
 import { useConfirm } from '../composables/useConfirm';
 
@@ -140,6 +141,8 @@ onMounted(() => { if (!props.oeffnen) fetchRoot(); });
 // Das Bild, das nach dem Aufschlagen gleich groß erscheinen soll.
 const startBild = ref(null);
 const wurzelRaster = ref(null);
+// Die Auswahl des Rasters (MediaGrid, defineExpose) für „Auswählen ▾“ am Desktop.
+const rasterAuswahl = computed(() => (wurzelRaster.value?.auswahl?.waehlbare?.length ? wurzelRaster.value.auswahl : null));
 watch(() => props.oeffnen, async (ziel) => {
   if (!ziel) return;
   startBild.value = ziel.bild ?? null;
@@ -297,6 +300,7 @@ const submitNewAlbum = async () => {
   <AblageRahmen v-else :uebernahme="quelle.uebernahme ?? null" zone="galerie" class="randlos-stapel space-y-1 sm:space-y-6 md:space-y-2">
     <ModuleHeader :icon="ImageIcon" :fest="false">
       <div class="flex items-center gap-2 sm:gap-3">
+        <AuswahlMenue v-if="rasterAuswahl" :auswahl="rasterAuswahl" :filter="wurzelRaster.filter" class="hidden md:flex" />
         <BaseButton groesse="kopf" variant="secondary" @click="isCreateModalOpen = true">
           <Plus class="w-4 h-4" />
           <span>{{ t('albums.albums.album') }}</span>

@@ -13,6 +13,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { einsortieren } from './ablage';
 import { i18n } from '@oberflaeche/i18n';
 import { sicherheitQuelle } from './sicherheit';
+import { lokaleAdressbuchQuelle } from './adressbuch';
 
 /*
  * WARUM DER SATZ HIER ENTSTEHT UND NICHT IN DER FLÄCHE: Dass nur der
@@ -201,6 +202,8 @@ export const nachrichtenQuelle = {
     pgpStatus: (von, an) => invoke('mail_pgp_status', { von, an }),
     // Absender ohne Kontakt: einen anlegen, mit dem Schlüssel aus seiner Mail.
     alsKontakt: (adresse, name) => invoke('mail_als_kontakt', { adresse, name }),
+    // Für das Empfängerfeld: Vorschläge aus dem Adressbuch (EmpfaengerFeld.vue).
+    kontakte: () => lokaleAdressbuchQuelle().getContacts(),
     anhang: anhangBytes,
     anhangSpeichern,
     anhangAufsGeraet,

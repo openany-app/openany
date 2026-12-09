@@ -4,7 +4,7 @@
 // api-Service aufzurufen, nutzt sie eine injizierte Datenquelle
 // (dataSource) mit denselben Methodennamen – so kann dieselbe Komponente
 // persönliche UND (später) projekt-scoped Notizen bedienen.
-import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch, nextTick, defineAsyncComponent } from 'vue';
+import { ref, reactive, shallowRef, computed, onMounted, onBeforeUnmount, watch, nextTick, defineAsyncComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
 import MarkdownEditor from '@oberflaeche/editor/MarkdownEditor.vue';
 import Anwesende from '@oberflaeche/editor/Anwesende.vue';
@@ -14,6 +14,10 @@ import ZeilenAktionen from '../container/ZeilenAktionen.vue';
 import Willkommen from '@oberflaeche/base/Willkommen.vue';
 import ContainerBreadcrumbs from '@oberflaeche/container/ContainerBreadcrumbs.vue';
 import ExplorerTable from '@oberflaeche/container/ExplorerTable.vue';
+import AuswahlKopf from '@oberflaeche/container/AuswahlKopf.vue';
+import AuswahlMenue from '@oberflaeche/base/AuswahlMenue.vue';
+import { useAuswahl } from '@oberflaeche/composables/useAuswahl';
+import { useBreit } from '@oberflaeche/composables/useBreit';
 import MoveTargetModal from '@oberflaeche/container/MoveTargetModal.vue';
 import NameModal from '@oberflaeche/container/NameModal.vue';
 import MappenVerlinkungen from './MappenVerlinkungen.vue';
@@ -22,7 +26,7 @@ import IconPdf from '@oberflaeche/icons/IconPdf.vue';
 import IconMd from '@oberflaeche/icons/IconMd.vue';
 import {
   FileText, Folder, FolderInput, Plus, Trash2, X, Quote,
-  Loader2, Download, Pencil, Share2, Undo, Redo,
+  Loader2, Download, Pencil, Share2, Undo, Redo, SquareCheck,
   Link2, Waypoints, Search, ChevronRight, Tag, Users,
   AlertTriangle, Check, AlertCircle, FolderSync, FolderOpen, Unlink, Presentation,
 } from 'lucide-vue-next';
@@ -198,7 +202,7 @@ const filterByTagFromNote = (tag) => {
 // Modals
 const folderModal = ref(null);      // { mode: 'create'|'rename', id, name }
 const deleteFolderModal = ref(null); // { folder }
-const moveNoteModal = ref(null);     // { note }
+const moveNoteModal = ref(null);     // { notes } -- eine aus dem Zeilenmenü, mehrere aus der Auswahl
 const shareModal = ref(null);        // { folder } → In Projekt freigeben
 const druckfassungMappe = ref(null); // die Mappe, deren Druckfassung gerade entsteht
 // PDF einer Notiz: Gibt die Quelle mehr als den Standard her, wird erst
@@ -631,11 +635,30 @@ const moveNote = async (note, folderId) => {
       if (idx !== -1) notes.value[idx] = { ...notes.value[idx], ...res.data };
     }
     if (openNote.value?.id === note.id) openNote.value = { ...openNote.value, note_folder_id: folderId };
-    moveNoteModal.value = null;
+    return true;
   } catch (err) {
     toast.error(err.response?.data?.message || t('notes.moveFailed'));
+    return false;
   }
 };
+const notizenVerschieben = async (folderId) => {
+  const liste = moveNoteModal.value.notes;
+  moveNoteModal.value = null;
+  for (const note of liste) {
+    if (!(await moveNote(note, folderId))) break;
+  }
+  auswahl.ende();
+};
+const moveNoteTitel = computed(() => {
+  const liste = moveNoteModal.value?.notes ?? [];
+  return liste.length === 1
+    ? t('notes.moveNoteTitle', { name: liste[0].title || t('notes.untitled') })
+    : t('common.auswahl.verschiebenTitel', { count: liste.length });
+});
+const moveNoteAktuell = computed(() => {
+  const liste = moveNoteModal.value?.notes ?? [];
+  return liste.length === 1 ? (liste[0].note_folder_id ?? null) : currentFolderId.value;
+});
 
 // --- Mappen CRUD ---
 const openCreateFolder = () => {
@@ -742,6 +765,52 @@ const kopfAktionen = computed(() => {
   if (currentFolderId.value === null) return [];
   return currentFolder.value ? folderActions(currentFolder.value) : [];
 });
+/*
+ * MEHRFACHAUSWAHL (useAuswahl): Notizen und Boards, keine Mappen -- die
+ * lassen sich hier nicht verschieben, und ihr Löschen fragt eigens, was mit
+ * dem Inhalt geschieht. Ohne deleteNote (geteilte Mappe) gar nicht.
+ */
+const auswahl = reactive(useAuswahl({
+  eintraege: () => currentItems.value,
+  kannWaehlen: () => Boolean(api.deleteNote) && !openNote.value,
+  waehlbar: (e) => e.type !== 'folder',
+  schluessel: (e) => `${e.type}-${e.id}`,
+  oeffnen: (item) => openItem(item),
+}));
+watch([currentFolderId, searchQuery, activeTag, openNote], () => auswahl.ende());
+const auswahlFilter = computed(() => [
+  { key: 'notizen', label: t('common.auswahl.nur.notizen'), passt: (e) => !e.board },
+  { key: 'boards', label: t('common.auswahl.nur.boards'), passt: (e) => Boolean(e.board) },
+]);
+const auswahlLoeschen = async () => {
+  const liste = [...auswahl.gewaehlte];
+  if (!(await confirmDialog(t('common.auswahl.loeschenFrage', { count: liste.length }), { title: t('notes.moveToTrashTitle'), confirmLabel: t('notes.moveAction') }))) return;
+  let fehler = false;
+  for (const note of liste) {
+    try {
+      await api.deleteNote(note.id);
+      notes.value = notes.value.filter((n) => n.id !== note.id);
+    } catch (e) {
+      fehler = true;
+    }
+  }
+  auswahl.ende();
+  if (fehler) toast.error(t('notes.deleteNoteFailed'));
+};
+const auswahlAktionen = computed(() => [
+  { key: 'move', icon: FolderInput, label: t('common.auswahl.verschieben'), onClick: () => { moveNoteModal.value = { notes: [...auswahl.gewaehlte] }; } },
+  { key: 'trash', icon: Trash2, label: t('common.auswahl.loeschen'), onClick: auswahlLoeschen, danger: true },
+]);
+const auswahlMoeglich = computed(() => auswahl.waehlbare.length > 0);
+// Schmal steht „Auswählen“ im Menü neben „+ Neu“, am Desktop der eigene Knopf.
+const breit = useBreit();
+const kopfMenue = computed(() => [
+  ...kopfAktionen.value,
+  ...(auswahlMoeglich.value && !breit.value
+    ? [{ key: 'auswaehlen', icon: SquareCheck, title: t('common.auswahl.auswaehlen'), onClick: () => auswahl.start() }]
+    : []),
+]);
+
 const noteActions = (item) => ([
   // Ein Board hat keinen Editor mit Titelzeile: Umbenennen steht hier.
   ...(item.board && api.updateNote && item.access !== 'read'
@@ -750,7 +819,7 @@ const noteActions = (item) => ([
   // Ohne deleteNote (geteilte Mappe im Projekt) weder verschieben noch löschen.
   ...(api.deleteNote
     ? [
-        { key: 'move', icon: FolderInput, title: t('notes.moveToFolder'), onClick: () => { moveNoteModal.value = { note: item }; } },
+        { key: 'move', icon: FolderInput, title: t('notes.moveToFolder'), onClick: () => { moveNoteModal.value = { notes: [item] }; } },
         { key: 'trash', icon: Trash2, title: t('notes.delete'), onClick: () => handleDeleteNote(item), danger: true },
       ]
     : []),
@@ -780,10 +849,11 @@ onMounted(async () => {
     <!-- Titel + Aktionen: Mobil ohne Icon-Kachel/Titel, die Buttons
          rücken in die Titelzeile. Der Papierkorb wohnt zentral unter
          /papierkorb (Profil-/Burgermenü). -->
-    <ModuleHeader :icon="FileText" :fest="!embedded">
+    <ModuleHeader :fest="!embedded">
       <div class="flex items-center gap-2 sm:gap-3">
         <!-- Alle Kopf-Knöpfe aus BaseButton: gleiche Schrift, gleiche Höhe.
-             Ausgewählt (Suche/Graph offen) in der Themenfarbe. -->
+             Nur Ausgewähltes (Suche/Graph offen) in der Themenfarbe; dann
+             ist Anlegen gesperrt. -->
         <BaseButton
           groesse="kopf"
           :variant="sucheOffen ? 'primary' : 'secondary'"
@@ -810,6 +880,8 @@ onMounted(async () => {
         <BaseButton
           v-if="!currentFolderIsOwnerGroup && !nurLesen"
           groesse="kopf"
+          variant="secondary"
+          :disabled="sucheOffen || showGraph"
           @click="openCreateFolder"
         >
           <Plus class="w-4 h-4" />
@@ -820,6 +892,8 @@ onMounted(async () => {
             v-if="!currentFolderIsOwnerGroup && !nurLesen"
             @click="handleCreateNote"
             groesse="kopf"
+            variant="secondary"
+            :disabled="sucheOffen || showGraph"
           >
             <Plus class="w-4 h-4" />
             <span>{{ t('notes.newNote') }}</span>
@@ -829,6 +903,8 @@ onMounted(async () => {
             v-if="!currentFolderIsOwnerGroup && !nurLesen"
             @click="boardModal = { mode: 'create' }"
             groesse="kopf"
+            variant="secondary"
+            :disabled="sucheOffen || showGraph"
           >
             <Plus class="w-4 h-4" />
             <span>{{ t('notes.board.neu') }}</span>
@@ -873,6 +949,7 @@ onMounted(async () => {
         </label>
       </div>
 
+      <AuswahlKopf v-else-if="!showGraph && !openNote && auswahl.waehlt" :auswahl="auswahl" :filter="auswahlFilter" :aktionen="auswahlAktionen" />
       <ContainerBreadcrumbs
         v-else-if="!showGraph"
         :crumbs="displayBreadcrumbs"
@@ -883,7 +960,8 @@ onMounted(async () => {
         @navigate="navigateTo"
       >
         <template #right>
-          <AktionenMenue v-if="kopfAktionen.length" :actions="kopfAktionen" :label="t('notes.newFolder')" class="ml-3 shrink-0" />
+          <AuswahlMenue v-if="auswahlMoeglich" :auswahl="auswahl" :filter="auswahlFilter" class="hidden md:flex ml-3 shrink-0" />
+          <AktionenMenue v-if="kopfMenue.length" :actions="kopfMenue" :label="t('notes.newFolder')" class="ml-2 shrink-0" />
         </template>
       </ContainerBreadcrumbs>
 
@@ -909,6 +987,14 @@ onMounted(async () => {
                 class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors"><Undo class="w-4 h-4" /></button>
               <button @click="editorRef?.redo()" :title="t('notes.redo')"
                 class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors"><Redo class="w-4 h-4" /></button>
+              <!-- Quelltext, nur lesen: der Text, wie er in der .md-Datei steht. -->
+              <button @click="editorRef?.quelltextUmschalten()"
+                :title="editorRef?.showSource ? t('editor.switchToEditor') : t('editor.showSource')"
+                :aria-label="editorRef?.showSource ? t('editor.switchToEditor') : t('editor.showSource')"
+                :aria-pressed="Boolean(editorRef?.showSource)"
+                class="p-1.5 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors"
+                :class="editorRef?.showSource ? 'text-marke bg-marke-leise' : 'text-slate-400'">
+                <component :is="editorRef?.showSource ? Pencil : FileText" class="w-4 h-4" /></button>
               <button @click="exportNoteMd(openNote)" :title="t('notes.downloadMd')"
                 class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors"><IconMd class="w-4 h-4" /></button>
               <button v-if="api.exportNotePdf" @click="pdfKnopf(openNote)" :disabled="exportingPdfId === openNote.id" :title="t('notes.downloadPdf')"
@@ -1017,6 +1103,7 @@ onMounted(async () => {
           :items="currentItems"
           :mobile-actions="true"
           :attached-top="true"
+          :auswahl="api.deleteNote ? auswahl : null"
           @open="openItem"
         >
           <template #icon="{ item }">
@@ -1162,12 +1249,12 @@ onMounted(async () => {
     <!-- MODAL: Notiz in Mappe verschieben -->
     <MoveTargetModal
       v-if="moveNoteModal"
-      :title="t('notes.moveNoteTitle', { name: moveNoteModal.note.title || t('notes.untitled') })"
+      :title="moveNoteTitel"
       :options="folderOptions"
-      :current-id="moveNoteModal.note.note_folder_id ?? null"
+      :current-id="moveNoteAktuell"
       :top-label="t('notes.topLevel')"
       :empty-label="t('notes.noFoldersYet')"
-      @select="(id) => moveNote(moveNoteModal.note, id)"
+      @select="notizenVerschieben"
       @close="moveNoteModal = null"
     />
 

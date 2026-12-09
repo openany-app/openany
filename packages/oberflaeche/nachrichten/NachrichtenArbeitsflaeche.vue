@@ -22,6 +22,7 @@ import { Mail, Plus, Send, Trash2, X, MessageSquare, Search, Paperclip, MailOpen
 import SicherheitsnummerDialog from '../sicherheit/SicherheitsnummerDialog.vue';
 import ModulePage from '@oberflaeche/base/ModulePage.vue';
 import Willkommen from '@oberflaeche/base/Willkommen.vue';
+import EmpfaengerFeld from './EmpfaengerFeld.vue';
 import ModuleHeader from '@oberflaeche/base/ModuleHeader.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
@@ -598,7 +599,10 @@ const klappen = (n) => {
 
 <template>
   <ModulePage>
-    <ModuleHeader :icon="Mail">
+    <!-- Oben fest: Kachel und Name -- in der Navigation stehen die
+         Nachrichten nicht als Ort. Darunter die Knöpfe. -->
+    <ModuleHeader :icon="Mail" :titel="t('shell.header.messages')" />
+    <ModuleHeader :fest="false">
       <!-- EIN Wurzel-Element im Schlitz, und kein Titel: Welches Modul offen
            ist, zeigt die Navigation (siehe ModuleHeader).
 
@@ -631,7 +635,7 @@ const klappen = (n) => {
           <span class="hidden sm:inline">{{ t('contacts.add') }}</span>
         </BaseButton>
 
-        <BaseButton v-if="kannSchreiben" groesse="kopf" class="shrink-0" :disabled="!bereit" @click="oeffneSchreiben()">
+        <BaseButton v-if="kannSchreiben" variant="secondary" groesse="kopf" class="shrink-0" :disabled="!bereit" @click="oeffneSchreiben()">
           <Plus class="w-4 h-4" />
           <span>{{ t('settings.messages.newMessage') }}</span>
         </BaseButton>
@@ -967,19 +971,9 @@ const klappen = (n) => {
               {{ t('settings.messages.nahSuchen') }}
             </button>
           </label>
-          <label v-else class="block space-y-1.5">
-            <span class="block text-sm font-bold text-fliess">
-              {{ entwurf.weg === 'matrix' ? t('settings.messages.recipientMatrix')
-                : entwurf.weg === 'email' ? t('settings.messages.recipientEmail') : t('settings.messages.recipient') }}
-            </span>
-            <input v-model="empfaenger" required autocorrect="off" autocapitalize="off"
-                   :type="entwurf.weg === 'email' ? 'email' : 'text'"
-                   :placeholder="entwurf.weg === 'matrix'
-                     ? t('settings.messages.recipientMatrixPlaceholder')
-                     : entwurf.weg === 'email' ? t('settings.messages.recipientEmailPlaceholder')
-                       : t('settings.messages.recipientPlaceholder')"
-                   class="w-full px-4 py-3 bg-vertieft border border-linie rounded-xl focus:ring-2 focus:ring-marke text-schrift font-medium text-sm" />
-          </label>
+          <!-- Sucht beim Tippen im Adressbuch; freie Eingabe bleibt. -->
+          <EmpfaengerFeld v-else v-model="empfaenger" :weg="entwurf.weg"
+                          :laden="typeof quelle.kontakte === 'function' ? quelle.kontakte : null" />
 
           <!-- Von welchem eigenen Konto -- erst ab zweien eine Wahl. Eine
                Antwort geht von dem, bei dem die Nachricht ankam. -->

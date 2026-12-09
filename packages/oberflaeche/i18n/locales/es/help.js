@@ -44,6 +44,7 @@ export default {
           title: 'Carpetas y estructura',
           p1: 'Las notas están en carpetas que se pueden anidar sin límite. Puedes renombrar, mover y reordenar notas y carpetas: así crece con el tiempo tu propia colección de conocimiento. La lupa de arriba abre un campo de búsqueda que busca en todas las notas a la vez, en título y contenido; si la abres dentro de una carpeta, «solo en esta carpeta» la limita a ella. Lo que puedes hacer con la carpeta abierta está en «…», a la derecha de la barra de ruta.',
           p2: 'Subes por la ruta o con la tecla Atrás, que sube un nivel; una nota abierta se cierra con la cruz de la barra de ruta. Junto a cada carpeta ves cuándo cambió por última vez una nota en ella, también en sus subcarpetas. Una carpeta sin notas no muestra fecha.',
+          p3: 'Varias notas las mueves o eliminas de una vez: casillas en el ordenador, mantener pulsado en el teléfono. Las carpetas quedan excluidas.',
         },
         wikilinks: {
           title: 'Wikilinks y referencias inversas',
@@ -106,7 +107,7 @@ export default {
       subs: {
         aufbau: {
           title: 'Medios, archivos, documentos',
-          p1: 'Disco tiene tres áreas: Archivos para cualquier cosa, Medios para fotos, vídeos y audio, y Documentos para escritos en expedientes. Al abrir Disco ves las tres una debajo de otra con sus carpetas, álbumes y expedientes, y debajo lo que no está en ninguno de ellos. Al tocar una pestaña arriba solo se muestra esa área; si la vuelves a tocar, o tocas el símbolo de la izquierda, vuelves a la vista general. Al cambiar de pestaña, la otra área queda como la dejaste.',
+          p1: 'Disco tiene tres áreas: Archivos para cualquier cosa, Medios para fotos, vídeos y audio, y Documentos para escritos en expedientes. Al abrir Disco ves las tres una debajo de otra con sus carpetas, álbumes y expedientes, y debajo lo que no está en ninguno de ellos. Al tocar una pestaña arriba solo se muestra esa área; si la vuelves a tocar, vuelves a la vista general. Al cambiar de pestaña, la otra área queda como la dejaste.',
           p2: 'En la vista general cada área tiene «Añadir»; Medios, además, la cámara y la grabación de audio, y Documentos el escaneo con reconocimiento de texto. Lo que añades ahí va al primer nivel del área, y después estás en esa área. Al lado, «Nueva carpeta», «Nuevo álbum» o «Nuevo expediente» crea al momento un contenedor nuevo en esa área.',
         },
         wechsel: {
@@ -115,7 +116,7 @@ export default {
         },
         dokumente: {
           title: 'Archivo de documentos',
-          p1: 'En la pestaña «Documentos» organizas archivos PDF, de Office y de texto en expedientes. Se suben con el botón o simplemente arrastrando los archivos al expediente abierto. En móviles y tabletas hay al lado un botón de cámara: fotografía un papel y lo guarda directamente como documento en el expediente.',
+          p1: 'En la pestaña «Documentos» organizas archivos PDF, de Office y de texto en expedientes. Se suben con el botón o simplemente arrastrando los archivos al expediente abierto. Al lado hay un botón de cámara: fotografía un papel y lo guarda directamente como documento en el expediente.',
           p2: 'Los expedientes se pueden anidar sin límite. Puedes renombrar y mover expedientes y documentos; los expedientes enteros también se pueden compartir con un hub en «Elementos». Junto a cada expediente ves cuándo cambió algo en él por última vez, también en sus subexpedientes.',
         },
         texterkennung: {
@@ -129,6 +130,7 @@ export default {
           title: 'Gestionar archivos',
           p1: 'En la pestaña «Archivos» creas carpetas y subes archivos de cualquier tipo, uno a uno o varios a la vez. Al tocar un archivo se abre con un programa adecuado de tu dispositivo. El icono de descarga guarda una copia en la carpeta Download o, en el ordenador, donde elijas; en los PDF está en el visor. Carpetas y archivos se pueden renombrar y mover; las carpetas también se pueden compartir con un hub en «Elementos». Lo que puedes hacer con una carpeta o un expediente abierto está en «…», a la derecha de la barra de ruta. Subes por la ruta o con la tecla Atrás, que sube un nivel.',
           p2: 'Cuánto ocupas lo ves en el mosaico de la página de inicio. Cuánto se queda en este dispositivo lo decides en los ajustes, en «Almacenamiento en este dispositivo».',
+          p3: 'Varios a la vez: en el ordenador hay una casilla delante de cada elemento y, en Medios, un círculo en cada imagen; en el teléfono mantienes pulsado un elemento. Con «Seleccionar» eliges todos, ninguno o solo un tipo, por ejemplo solo PDF o solo vídeos. Lo seleccionado lo mueves o eliminas de una vez. En Documentos, «Combinar» junta varios PDF en uno. En la papelera recuperas así varios elementos a la vez o los eliminas definitivamente.',
         },
         suche: {
           title: 'Buscar',
@@ -154,8 +156,8 @@ export default {
         },
         videos: {
           title: 'Vídeos y cámara',
-          p1: 'Además de fotos, la sección Medios admite vídeos. Aparecen como mosaico con una imagen fija; al tocarlos se abren con el programa de vídeo de tu dispositivo.',
-          p2: 'En móviles y tabletas, la sección Medios y cada álbum tienen dos botones de cámara: uno para foto y otro para vídeo. La grabación va directamente al lugar que tienes abierto. En el ordenador no hay botones; allí subes como siempre.',
+          p1: 'Además de fotos, la sección Medios admite vídeos. Aparecen como mosaico con una imagen fija; al tocarlos se reproducen directamente en openany.',
+          p2: 'La sección Medios y cada álbum tienen dos botones de cámara: uno para foto y otro para vídeo. La grabación va directamente al lugar que tienes abierto.',
         },
         ton: {
           title: 'Grabaciones de audio y música',
@@ -256,7 +258,7 @@ export default {
       subs: {
         direkt: {
           title: 'Mensajes directos',
-          p1: 'Abres tus mensajes desde el menú. Con «Mensaje» arriba a la derecha escribes directamente a cualquier otro usuario – basta con su nombre de Openany. Los enlaces de los mensajes se pueden pulsar. Arriba están también «Libreta de direcciones» y «Ajustes»; este último lleva directamente a los ajustes de mensajes, donde conectas Matrix y el correo.',
+          p1: 'Abres tus mensajes desde el menú. Con «Mensaje» arriba a la derecha escribes directamente a cualquier otro usuario – como destinatario escribes su nombre de la libreta de direcciones o su nombre de Openany. Los enlaces de los mensajes se pueden pulsar. Arriba están también «Libreta de direcciones» y «Ajustes»; este último lleva directamente a los ajustes de mensajes, donde conectas Matrix y el correo.',
           p2: 'Debajo de cada mensaje recibido, «Responder» abre el editor con el remitente ya puesto, por el mismo canal por el que llegó el mensaje. Los mensajes largos aparecen plegados; «Leer más» los muestra enteros. El contador de no leídos en el botón de menú indica si hay algo nuevo.',
           p3: 'Los mensajes directos están cifrados de extremo a extremo: openany.de solo guarda datos ilegibles y solo tus dispositivos pueden leerlos. Todos tus dispositivos comparten una clave. Un dispositivo nuevo muestra 6 dígitos; los introduces en otro ya configurado y queda conectado y con la clave. La clave también está en tu archivo de copia de seguridad. Si pierdes un dispositivo, lo retiras en los ajustes en «Mis dispositivos»; al hacerlo, la clave cambia. Puedes escribir a cualquiera que haya abierto la app al menos una vez.',
         },
@@ -336,7 +338,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Apariencia e idioma',
-          p1: 'En «Apariencia» eliges entre dos diseños: «Nítido», en petróleo con esquinas más marcadas y superficie tranquila, o «Lila», con esquinas redondeadas y fondo con patrón. Ambos existen en claro y oscuro; eso lo cambias por separado con el interruptor de la cabecera o del menú del móvil. En «Idioma» eliges en qué idioma te habla Openany: alemán, inglés, español, francés, portugués, polaco o ucraniano. Mientras no elijas, sigue el idioma de tu dispositivo o navegador; si no está disponible, Openany habla inglés.',
+          p1: 'En «Apariencia» eliges entre dos diseños: «Nítido», con esquinas más marcadas y superficie tranquila, en uno de seis colores, o «Lila», con esquinas redondeadas y fondo con patrón. Ambos existen en claro y oscuro; eso lo cambias por separado con el interruptor de la cabecera o del menú del móvil. En «Idioma» eliges en qué idioma te habla Openany: alemán, inglés, español, francés, portugués, polaco o ucraniano. Mientras no elijas, sigue el idioma de tu dispositivo o navegador; si no está disponible, Openany habla inglés.',
         },
         abgleich: {
           title: 'Sincronizar con Openany',
@@ -372,7 +374,7 @@ export default {
         signal: {
           title: 'Aviso de mensajes',
           p1: 'Si llega un mensaje nuevo mientras openany está abierto, la app emite un sonido breve y, si quieres, el dispositivo vibra. Si ya estás en Mensajes, no suena, porque allí lo ves de todos modos. El sonido y la vibración se activan en Ajustes → Mensajes → «Aviso de mensajes»; solo para este dispositivo.',
-          p2: 'Si openany está cerrado o en segundo plano y «Avisar al instante» está activado, aparece en su lugar una notificación del sistema. Su volumen y si vibra se ajustan en los ajustes del sistema de Android; el botón de la tarjeta te lleva allí.',
+          p2: 'Si openany está cerrado o en segundo plano y «Avisar al instante» está activado, aparece en su lugar una notificación del sistema. Su volumen y si vibra se ajustan en los ajustes del sistema de tu dispositivo; el botón de la tarjeta te lleva allí.',
         },
         sicherung: {
           title: 'Copia de seguridad en un archivo',

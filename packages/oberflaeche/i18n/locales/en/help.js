@@ -48,6 +48,7 @@ export default {
           title: 'Folders and structure',
           p1: 'Notes live in folders that can be nested as deeply as you like. Notes and folders can be renamed, moved and rearranged – over time this grows into your own knowledge base. “Find” at the top (magnifier) opens a search field that searches all notes at once, title and content; opened inside a folder, “this folder only” limits it to that folder. What you can do with the open folder is under “…” on the right of the path bar.',
           p2: 'You go up through the path or with the back button, which goes one level higher; the cross in the path bar closes an open note. Next to each folder you see when a note in it last changed, including its subfolders. A folder without notes shows no date.',
+          p3: 'You move or delete several notes together: checkboxes on a computer, press and hold on a phone. Folders are excluded.',
         },
         wikilinks: {
           title: 'Wikilinks and backlinks',
@@ -110,7 +111,7 @@ export default {
       subs: {
         aufbau: {
           title: 'Files, media, documents',
-          p1: 'Storage has three areas: Files for anything at all, Media for photos, videos and audio, and Documents for paperwork in dossiers. When you open Storage you see all three one below the other with their folders, albums and dossiers, and below them whatever is in none of them. Tapping a tab at the top shows only that area; tapping it again, or the symbol on the left, takes you back to the overview. When you switch tabs, the other area stays as you left it.',
+          p1: 'Storage has three areas: Files for anything at all, Media for photos, videos and audio, and Documents for paperwork in dossiers. When you open Storage you see all three one below the other with their folders, albums and dossiers, and below them whatever is in none of them. Tapping a tab at the top shows only that area; tapping it again takes you back to the overview. When you switch tabs, the other area stays as you left it.',
           p2: 'In the overview each area has “Add”, Media also the camera and audio recording, Documents scanning with text recognition. What you add there goes to the top level of the area, and afterwards you are in that area. Next to it, “New folder”, “New album” or “New dossier” creates a new container in that area right away.',
         },
         wechsel: {
@@ -119,7 +120,7 @@ export default {
         },
         dokumente: {
           title: 'Document filing',
-          p1: 'In the "Documents" tab you organise PDFs, office files and text files into dossiers. Upload them with the button, or simply drag them into the open dossier. On phones and tablets there is a camera button next to it: it photographs a piece of paper and files it straight into the dossier as a document.',
+          p1: 'In the "Documents" tab you organise PDFs, office files and text files into dossiers. Upload them with the button, or simply drag them into the open dossier. Next to it there is a camera button: it photographs a piece of paper and files it straight into the dossier as a document.',
           p2: 'Dossiers can be nested as deeply as you like. Dossiers and individual documents can be renamed and moved; whole dossiers can also be shared with a hub under “Items”. Next to each dossier you see when something in it last changed, including its sub-dossiers.',
         },
         texterkennung: {
@@ -133,6 +134,7 @@ export default {
           title: 'Managing files',
           p1: 'In the "Files" tab you create folders and upload files of any kind – one at a time or several at once. Tapping a file opens it with a suitable app on your device. The download icon saves a copy to the Download folder, or on the computer to a place of your choice; for PDFs it is in the viewer. Folders and files can be renamed and moved; folders can also be shared with a hub under “Items”. What you can do with an open folder or dossier is under “…” on the right of the path bar. You go up through the path or with the back button, which goes one level higher.',
           p2: 'You can see how much you use on the home page tile. How much of it stays on this device is set in the settings under “Storage on this device”.',
+          p3: 'Several at once: on a computer there is a checkbox in front of every entry, and in Media a circle on every picture; on a phone you press and hold an entry. With “Select” you choose all, none or just one kind, for example only PDFs or only videos. Whatever is selected you move or delete together. In Documents, “Merge” combines several PDFs into one. In the trash you restore several entries at once this way, or delete them forever.',
         },
         suche: {
           title: 'Searching',
@@ -158,8 +160,8 @@ export default {
         },
         videos: {
           title: 'Videos and camera',
-          p1: 'Besides photos, Media also holds videos. They appear as a tile with a still image; tapping one opens it with your device’s video app.',
-          p2: 'On phones and tablets Media and every album have two camera buttons: one for a photo, one for a video. The recording lands directly wherever is currently open. On a computer the buttons are not there; you upload as usual.',
+          p1: 'Besides photos, Media also holds videos. They appear as a tile with a still image; tapping one plays it right in openany.',
+          p2: 'Media and every album have two camera buttons: one for a photo, one for a video. The recording lands directly wherever is currently open.',
         },
         ton: {
           title: 'Audio recordings and music',
@@ -260,7 +262,7 @@ export default {
       subs: {
         direkt: {
           title: 'Direct messages',
-          p1: 'You open your messages from the menu. With "Message" at the top right you write to any other user directly – their Openany name is all you need. Links in messages are clickable. At the top there are also “Address book” and “Settings”; the latter leads straight to the settings for messages, where you connect Matrix and email.',
+          p1: 'You open your messages from the menu. With "Message" at the top right you write to any other user directly – as recipient you type their name from the address book or their Openany name. Links in messages are clickable. At the top there are also “Address book” and “Settings”; the latter leads straight to the settings for messages, where you connect Matrix and email.',
           p2: 'Under every received message, "Reply" opens the editor with the sender already filled in, on the same channel the message came through. Long messages are collapsed; "Read more" shows them in full. The unread counter on the menu button shows whether something new is waiting.',
           p3: 'Direct messages are end-to-end encrypted: openany.de only stores unreadable data, and only your devices can read them. All your devices share one key for this. A new device shows 6 digits; you type them in on one that is already set up, and it is signed in and has the key. The key is also in your backup file. If you lose a device, revoke it in the settings under "My devices"; the key changes when you do. You can write to anyone who has opened the app at least once.',
         },
@@ -340,7 +342,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Appearance and language',
-          p1: 'Under "Appearance" you choose between two designs: "Clear" in teal with squarer corners and a calm surface, or "Lilac" with round corners and a patterned background. Both come in light and dark – you switch that independently with the toggle in the header or in the phone menu. Under "Language" you set which language Openany speaks to you in: German, English, Spanish, French, Portuguese, Polish or Ukrainian. Until you choose, it follows the language of your device or browser; if that one is not available, Openany speaks English.',
+          p1: 'Under "Appearance" you choose between two designs: "Clear" with squarer corners and a calm surface, in one of six colours, or "Lilac" with round corners and a patterned background. Both come in light and dark – you switch that independently with the toggle in the header or in the phone menu. Under "Language" you set which language Openany speaks to you in: German, English, Spanish, French, Portuguese, Polish or Ukrainian. Until you choose, it follows the language of your device or browser; if that one is not available, Openany speaks English.',
         },
         abgleich: {
           title: 'Syncing with Openany',
@@ -376,7 +378,7 @@ export default {
         signal: {
           title: 'Message alert',
           p1: 'When a new message arrives while openany is open, the app plays a short sound – and, if you like, the device vibrates. If you are in Messages already, it stays quiet, since you see the message there anyway. Switch sound and vibration under Settings → Messages → "Message alert"; this applies to this device only.',
-          p2: 'If openany is closed or in the background and "Notify immediately" is on, a system notification appears instead. How loud it is and whether it vibrates is set in the Android system settings; the button in the tile takes you there.',
+          p2: 'If openany is closed or in the background and "Notify immediately" is on, a system notification appears instead. How loud it is and whether it vibrates is set in your device’s system settings; the button in the tile takes you there.',
         },
         sicherung: {
           title: 'Backup in one file',

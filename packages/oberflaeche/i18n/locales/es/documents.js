@@ -107,4 +107,20 @@ export default {
     uebernehmen: 'Aplicar',
     abbrechen: 'Cancelar',
   },
+  // PDFs zusammenführen (speicher/PdfZusammenfuehren.vue).
+  zusammenfuehren: {
+    aktion: 'Combinar',
+    titel: 'Combinar PDF',
+    reihenfolge: 'Orden',
+    hoch: 'Subir',
+    runter: 'Bajar',
+    name: 'Nombre',
+    vorgabe: '{name} (combinado)',
+    wegwerfen: 'Después, mover los PDF individuales a la papelera',
+    los: 'Combinar',
+    arbeitet: 'Combinando …',
+    fertig: '«{name}» creado.',
+    fehler: 'No se pudieron combinar los PDF.',
+    geschuetzt: '«{name}» está protegido con contraseña y no se puede combinar.',
+  },
 };

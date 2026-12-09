@@ -421,7 +421,7 @@ export default {
     mehrTreffer: '{anzahl} more. Narrow your search to see them.',
   },
   speicherAnsicht: {
-    uebersicht: 'Overview',
+
     ohneOrdner: 'No folder',
     ohneAkte: 'No dossier',
     aufnahmen: 'no recordings | 1 recording | {count} recordings',
@@ -729,7 +729,7 @@ export default {
     titel: 'Message alert',
     ton: 'Sound for new messages',
     vibrieren: 'Vibrate for new messages',
-    hinweis: 'Applies while openany is open; inside Messages it stays quiet. When the app is closed, Android decides on sound and vibration of the notification.',
+    hinweis: 'Applies while openany is open; inside Messages it stays quiet. When the app is closed, your device decides on sound and vibration of the notification.',
     systemEinstellungen: 'Open system settings',
   },
   fotosAutomatisch: {

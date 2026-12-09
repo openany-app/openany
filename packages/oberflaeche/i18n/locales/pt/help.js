@@ -44,6 +44,7 @@ export default {
           title: 'Pastas e estrutura',
           p1: 'As notas ficam em pastas que se podem aninhar sem limite. Podes mudar o nome, mover e reordenar notas e pastas – assim cresce com o tempo a tua própria coleção de conhecimento. A lupa em cima abre um campo de pesquisa que procura em todas as notas de uma vez, título e conteúdo; aberta dentro de uma pasta, «só nesta pasta» limita-a a essa pasta. O que podes fazer com a pasta aberta está em «…», à direita da barra de caminho.',
           p2: 'Sobes pelo caminho ou com a tecla Retroceder, que sobe um nível; a cruz na barra de caminho fecha uma nota aberta. Ao lado de cada pasta vês quando uma nota nela mudou pela última vez, incluindo subpastas. Uma pasta sem notas não mostra data.',
+          p3: 'Várias notas moves ou eliminas de uma vez: caixas no computador, manter premido no telemóvel. As pastas ficam de fora.',
         },
         wikilinks: {
           title: 'Wikilinks e retroligações',
@@ -106,7 +107,7 @@ export default {
       subs: {
         aufbau: {
           title: 'Multimédia, ficheiros, documentos',
-          p1: 'O Disco tem três áreas: Ficheiros para tudo e mais alguma coisa, Multimédia para fotografias, vídeos e som, e Documentos para papéis em processos. Ao abrires o Disco vês as três umas por baixo das outras com as suas pastas, álbuns e processos e, por baixo, o que não está em nenhum deles. Tocar num separador em cima mostra só essa área; tocar outra vez, ou no símbolo à esquerda, leva-te de volta à vista geral. Ao mudares de separador, a outra área fica como a deixaste.',
+          p1: 'O Disco tem três áreas: Ficheiros para tudo e mais alguma coisa, Multimédia para fotografias, vídeos e som, e Documentos para papéis em processos. Ao abrires o Disco vês as três umas por baixo das outras com as suas pastas, álbuns e processos e, por baixo, o que não está em nenhum deles. Tocar num separador em cima mostra só essa área; tocar outra vez leva-te de volta à vista geral. Ao mudares de separador, a outra área fica como a deixaste.',
           p2: 'Na vista geral cada área tem «Adicionar»; a Multimédia também a câmara e a gravação de som, os Documentos a digitalização com reconhecimento de texto. O que adicionas aí vai para o primeiro nível da área, e a seguir ficas nessa área. Ao lado, «Nova pasta», «Novo álbum» ou «Novo dossiê» cria de imediato um novo contentor nessa área.',
         },
         wechsel: {
@@ -115,7 +116,7 @@ export default {
         },
         dokumente: {
           title: 'Arquivo de documentos',
-          p1: 'No separador «Documentos» organizas ficheiros PDF, Office e de texto em dossiês. Carregas com o botão ou simplesmente arrastando os ficheiros para o dossiê aberto. No telemóvel e no tablet há ao lado um botão de câmara: fotografa um papel e guarda-o logo como documento no dossiê.',
+          p1: 'No separador «Documentos» organizas ficheiros PDF, Office e de texto em dossiês. Carregas com o botão ou simplesmente arrastando os ficheiros para o dossiê aberto. Ao lado há um botão de câmara: fotografa um papel e guarda-o logo como documento no dossiê.',
           p2: 'Os processos podem aninhar-se sem limite. Podes mudar o nome e mover processos e documentos; processos inteiros também se podem partilhar com um hub em «Elementos». Ao lado de cada processo vês quando algo nele mudou pela última vez, incluindo subprocessos.',
         },
         texterkennung: {
@@ -129,6 +130,7 @@ export default {
           title: 'Gerir ficheiros',
           p1: 'No separador «Ficheiros» crias pastas e carregas ficheiros de qualquer tipo – um a um ou vários de uma vez. Tocar num ficheiro abre-o com uma aplicação adequada do teu dispositivo. O ícone de transferência guarda uma cópia na pasta Download ou, no computador, onde escolheres; nos PDF está no visualizador. Pastas e ficheiros podem mudar de nome e ser movidos; as pastas também se podem partilhar com um hub em «Elementos». O que podes fazer com uma pasta ou um processo aberto está em «…», à direita da barra de caminho. Sobes pelo caminho ou com a tecla Retroceder, que sobe um nível.',
           p2: 'Quanto ocupas vê-se no mosaico da página inicial. Quanto fica neste dispositivo defines nas definições, em «Armazenamento neste dispositivo».',
+          p3: 'Vários de uma vez: no computador há uma caixa antes de cada item e, em Multimédia, um círculo em cada imagem; no telemóvel manténs um item premido. Com «Selecionar» escolhes todos, nenhum ou só um tipo, por exemplo só PDF ou só vídeos. O que está selecionado moves ou eliminas de uma vez. Em Documentos, «Juntar» junta vários PDF num só. No lixo, restauras assim vários itens de uma vez ou eliminas-os definitivamente.',
         },
         suche: {
           title: 'Pesquisar',
@@ -154,8 +156,8 @@ export default {
         },
         videos: {
           title: 'Vídeos e câmara',
-          p1: 'Além de fotografias, a secção Multimédia também aceita vídeos. Aparecem como mosaico com uma imagem fixa; tocar neles abre-os com a aplicação de vídeo do teu dispositivo.',
-          p2: 'No telemóvel e no tablet, a secção Multimédia e cada álbum têm dois botões de câmara: um para fotografia, outro para vídeo. A gravação vai diretamente para o sítio que está aberto. No computador não há estes botões; carregas como de costume.',
+          p1: 'Além de fotografias, a secção Multimédia também aceita vídeos. Aparecem como mosaico com uma imagem fixa; um toque reprodu-lo logo no openany.',
+          p2: 'A secção Multimédia e cada álbum têm dois botões de câmara: um para fotografia, outro para vídeo. A gravação vai diretamente para o sítio que está aberto.',
         },
         ton: {
           title: 'Gravações de áudio e música',
@@ -256,7 +258,7 @@ export default {
       subs: {
         direkt: {
           title: 'Mensagens diretas',
-          p1: 'Abres as mensagens a partir do menu. Com «Mensagem» em cima à direita escreves diretamente a qualquer outro utilizador – basta o nome dele no Openany. As ligações nas mensagens são clicáveis. Em cima estão também «Livro de endereços» e «Definições»; este último leva diretamente às definições das mensagens, onde ligas o Matrix e o e-mail.',
+          p1: 'Abres as mensagens a partir do menu. Com «Mensagem» em cima à direita escreves diretamente a qualquer outro utilizador – como destinatário escreves o nome dele no livro de endereços ou o nome dele no Openany. As ligações nas mensagens são clicáveis. Em cima estão também «Livro de endereços» e «Definições»; este último leva diretamente às definições das mensagens, onde ligas o Matrix e o e-mail.',
           p2: 'Por baixo de cada mensagem recebida, «Responder» abre o editor com o remetente já preenchido, pelo mesmo canal por onde a mensagem chegou. As mensagens longas aparecem recolhidas; «Ler mais» mostra-as por inteiro. O contador de não lidas no botão de menu mostra se há algo novo.',
           p3: 'As mensagens diretas são encriptadas de ponta a ponta: o openany.de só guarda dados ilegíveis e só os teus dispositivos as podem ler. Todos os teus dispositivos partilham uma chave. Um dispositivo novo mostra 6 dígitos; introduze-los noutro já configurado e ele fica com sessão iniciada e com a chave. A chave também está no teu ficheiro de cópia de segurança. Se perderes um dispositivo, retira-o nas definições em «Os meus dispositivos»; a chave muda nessa altura. Podes escrever a qualquer pessoa que tenha aberto a app pelo menos uma vez.',
         },
@@ -336,7 +338,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Aspeto e idioma',
-          p1: 'Em «Aspeto» escolhes entre dois designs: «Nítido», em petróleo com cantos mais marcados e superfície calma, ou «Lilás», com cantos arredondados e fundo com padrão. Ambos existem em claro e escuro – isso mudas à parte com o interruptor no cabeçalho ou no menu do telemóvel. Em «Idioma» escolhes em que idioma o Openany fala contigo: alemão, inglês, espanhol, francês, português, polaco ou ucraniano. Enquanto não escolheres, segue o idioma do teu dispositivo ou navegador; se não estiver disponível, o Openany fala inglês.',
+          p1: 'Em «Aspeto» escolhes entre dois designs: «Nítido», com cantos mais marcados e superfície calma, numa de seis cores, ou «Lilás», com cantos arredondados e fundo com padrão. Ambos existem em claro e escuro – isso mudas à parte com o interruptor no cabeçalho ou no menu do telemóvel. Em «Idioma» escolhes em que idioma o Openany fala contigo: alemão, inglês, espanhol, francês, português, polaco ou ucraniano. Enquanto não escolheres, segue o idioma do teu dispositivo ou navegador; se não estiver disponível, o Openany fala inglês.',
         },
         abgleich: {
           title: 'Sincronizar com o Openany',
@@ -372,7 +374,7 @@ export default {
         signal: {
           title: 'Sinal de mensagens',
           p1: 'Quando chega uma nova mensagem com o openany aberto, a app toca um som curto – e, se quiseres, o dispositivo vibra. Se já estiveres em Mensagens, fica em silêncio, porque a vês lá de qualquer forma. Som e vibração ligam-se em Definições → Mensagens → «Sinal de mensagens»; vale só para este dispositivo.',
-          p2: 'Se o openany estiver fechado ou em segundo plano e «Notificar de imediato» estiver ligado, aparece em vez disso uma notificação do sistema. O volume e a vibração ajustam-se nas definições do sistema Android; o botão no cartão leva-te lá.',
+          p2: 'Se o openany estiver fechado ou em segundo plano e «Notificar de imediato» estiver ligado, aparece em vez disso uma notificação do sistema. O volume e a vibração ajustam-se nas definições do sistema do teu dispositivo; o botão no cartão leva-te lá.',
         },
         sicherung: {
           title: 'Cópia de segurança num ficheiro',

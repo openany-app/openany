@@ -425,7 +425,7 @@ export default {
     mehrTreffer: '{anzahl} weitere. Grenze die Suche ein, um sie zu sehen.',
   },
   speicherAnsicht: {
-    uebersicht: 'Übersicht',
+
     ohneOrdner: 'Ohne Ordner',
     ohneAkte: 'Ohne Akte',
     aufnahmen: 'keine Aufnahmen | 1 Aufnahme | {count} Aufnahmen',
@@ -738,7 +738,7 @@ export default {
     titel: 'Nachrichten-Signal',
     ton: 'Ton bei neuer Nachricht',
     vibrieren: 'Vibrieren bei neuer Nachricht',
-    hinweis: 'Gilt, solange openany offen ist; in den Nachrichten selbst bleibt es still. Ist die App geschlossen, bestimmt Android Ton und Vibration der Benachrichtigung.',
+    hinweis: 'Gilt, solange openany offen ist; in den Nachrichten selbst bleibt es still. Ist die App geschlossen, bestimmt dein Gerät Ton und Vibration der Benachrichtigung.',
     systemEinstellungen: 'Systemeinstellungen öffnen',
   },
   fotosAutomatisch: {

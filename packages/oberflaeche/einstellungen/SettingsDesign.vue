@@ -14,7 +14,9 @@ import HilfeLink from '@oberflaeche/base/HilfeLink.vue';
 
 const { t } = useI18n();
 const toast = useToast();
-const { design, setDesign } = useDesign();
+const { design, setDesign, farbe, FARBEN, setFarbe } = useDesign();
+// Der Tupfer bei „Klar“ zeigt die gewählte Farbe.
+const tonVon = (d) => (d.id === 'klar' ? (FARBEN.find((f) => f.id === farbe.value)?.ton ?? d.ton) : d.ton);
 
 // Ein Farbtupfer je Design, damit man sieht, worum es geht, bevor man klickt.
 // Einer, denn jedes Design hat EINE Farbe (style.css, `--marke`).
@@ -47,9 +49,8 @@ const waehlen = async (id) => {
     </p>
 
     <div class="space-y-3">
+      <template v-for="d in DESIGNS" :key="d.id">
       <button
-        v-for="d in DESIGNS"
-        :key="d.id"
         type="button"
         role="radio"
         :aria-checked="design === d.id"
@@ -62,7 +63,7 @@ const waehlen = async (id) => {
         <div class="flex items-center gap-3 min-w-0">
           <!-- Der Ton dieses Designs; er gilt in heller wie dunkler Ansicht. -->
           <span class="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 shrink-0"
-                aria-hidden="true" :style="{ backgroundColor: d.ton }"></span>
+                aria-hidden="true" :style="{ backgroundColor: tonVon(d) }"></span>
           <span class="min-w-0">
             <span
               class="block font-bold transition-colors"
@@ -77,6 +78,19 @@ const waehlen = async (id) => {
         </div>
         <Check v-if="design === d.id" class="w-5 h-5 text-marke shrink-0" />
       </button>
+      <!-- Die Farbe von „Klar“: nur, solange Klar gewählt ist. Die Wahl gilt
+           sofort und bleibt auf dem Gerät (useDesign). -->
+      <div v-if="d.id === 'klar' && design === 'klar'" class="flex flex-wrap items-center gap-3 px-4 -mt-1">
+        <span class="text-sm font-bold text-fliess">{{ t('settings.design.farbe') }}</span>
+        <div role="radiogroup" :aria-label="t('settings.design.farbe')" class="flex flex-wrap gap-2.5">
+          <button v-for="f in FARBEN" :key="f.id" type="button" role="radio" :aria-checked="farbe === f.id"
+                  :title="t(`settings.design.farben.${f.id}`)" :aria-label="t(`settings.design.farben.${f.id}`)"
+                  class="w-7 h-7 rounded-full cursor-pointer transition-transform hover:scale-110"
+                  :class="farbe === f.id ? 'ring-2 ring-offset-2 ring-offset-flaeche ring-schrift' : ''"
+                  :style="{ backgroundColor: f.ton }" @click="setFarbe(f.id)"></button>
+        </div>
+      </div>
+      </template>
     </div>
   </div>
 </template>

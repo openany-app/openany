@@ -5,11 +5,20 @@ export default {
     loadFailed: 'Failed to load settings',
   },
   design: {
+    farbe: 'Colour',
+    farben: {
+      gruen: 'Green',
+      rot: 'Red',
+      orange: 'Orange',
+      blau: 'Blue',
+      lila: 'Purple',
+      grau: 'Grey',
+    },
     title: 'Appearance',
     description: 'How openany looks. Light and dark are switched in the page header or in the menu – that applies to both designs.',
     klar: {
       label: 'Clear',
-      hint: 'Teal, squarer corners, a calm surface without a pattern.',
+      hint: 'Squarer corners, a calm surface without a pattern, in the colour of your choice.',
     },
     flieder: {
       label: 'Lilac',
@@ -43,8 +52,6 @@ export default {
     encryptNewContact: 'Sending creates a contact with this address for it.',
     kontakteAngelegt: 'Contact added for {adressen}.',
     channel_email: 'Email',
-    recipientEmail: 'Email address',
-    recipientEmailPlaceholder: "name{'@'}example.com",
     subject: 'Subject',
     subjectPlaceholder: 'What is it about?',
     deleteEmailTitle: 'Delete email',
@@ -89,19 +96,25 @@ export default {
     nahSuchen: 'Search again',
     recipientNah: 'To (nearby)',
     recipientNahWaehlen: 'Please choose …',
-    recipientMatrix: 'Matrix ID',
-    // Das @ MUSS escaped werden: vue-i18n liest `@name:` als Verweis auf
-    // eine andere Zeile (Linked Messages) und bricht beim Uebersetzen ab.
-    // Der i18n-Test faengt genau das.
-    recipientMatrixPlaceholder: "{'@'}name:matrix.org",
     viaMatrix: 'Matrix',
     title: 'Direct messages',
     readMore: 'Read more',
     showLess: 'Show less',
     newMessage: 'Message',
     writeMessage: 'Write a message',
-    recipient: 'Recipient (login name)',
-    recipientPlaceholder: 'e.g. hannah',
+    recipient: 'Recipient',
+    // Der Platzhalter je Weg; das Feld sucht im Adressbuch (EmpfaengerFeld.vue).
+    recipientHint: {
+      openany: 'Name or login name',
+      matrix: 'Name or Matrix ID',
+      email: 'Name or email address',
+    },
+    recipientFrei: {
+      openany: 'Use “{eingabe}” as login name',
+      matrix: 'Use “{eingabe}” as Matrix ID',
+      email: 'Use “{eingabe}” as email address',
+    },
+    recipientEntfernen: 'Remove recipient',
     message: 'Message',
     messagePlaceholder: 'Write your message...',
     send: 'Send',

@@ -107,4 +107,20 @@ export default {
     uebernehmen: 'Appliquer',
     abbrechen: 'Annuler',
   },
+  // PDFs zusammenführen (speicher/PdfZusammenfuehren.vue).
+  zusammenfuehren: {
+    aktion: 'Fusionner',
+    titel: 'Fusionner des PDF',
+    reihenfolge: 'Ordre',
+    hoch: 'Monter',
+    runter: 'Descendre',
+    name: 'Nom',
+    vorgabe: '{name} (fusionné)',
+    wegwerfen: 'Mettre ensuite les PDF individuels à la corbeille',
+    los: 'Fusionner',
+    arbeitet: 'Fusion en cours …',
+    fertig: '« {name} » créé.',
+    fehler: 'Les PDF n’ont pas pu être fusionnés.',
+    geschuetzt: '« {name} » est protégé par un mot de passe et ne peut pas être fusionné.',
+  },
 };

@@ -207,6 +207,25 @@ html.dark {
 /* Design „flieder": Flieder (#A47DAB), Tailwinds runde Ecken, fette Schrift
    und die gekachelte Tapete weiter unten. Gilt in heller wie dunkler
    Ansicht – der Ton war dort noch nie ein anderer. */
+/* DIE FARBE VON „KLAR“ (useDesign.js, FARBEN): ein Ton je Wahl, Grün ist
+   das Petrol oben und trägt kein Attribut. Im Dunkelmodus wird der Ton nur
+   so weit aufgehellt (Helligkeit mindestens 0,52 in OKLCH; 0,58 wie das
+   Petrol machte das Rot lachsfarben), dass Schrift in Markenfarbe auf dem
+   fast schwarzen Grund lesbar bleibt -- praktisch betrifft es nur das Rot; Farbton und Sättigung bleiben. Petrol und Flieder ändert das nicht.
+   NICHT VERGESSEN: Die Töne stehen auch in useDesign.js (Farbpunkte). */
+html[data-farbe="rot"]    { --farbe: #742128; }
+html[data-farbe="orange"] { --farbe: #b8390f; }
+html[data-farbe="blau"]   { --farbe: #3a6cc4; }
+html[data-farbe="lila"]   { --farbe: #7a5bb8; }
+html[data-farbe="grau"]   { --farbe: #5b6b80; }
+html[data-farbe] { --marke: var(--farbe); }
+html.dark[data-farbe] { --marke: oklch(from var(--farbe) max(l, 0.52) c h); }
+/* Das Bordeaux hat zu wenig Sättigung, um nur heller zu werden (es würde
+   lachsfarben) -- im Dunkeln ein eigenes, kräftigeres Rot. */
+html.dark[data-farbe="rot"] { --marke: #b3303f; }
+/* Grau ist als Schrift auf dem dunklen Grund sonst zu schwach. */
+html.dark[data-farbe="grau"] { --marke: #7a8aa0; }
+
 html.design-flieder {
   /* Eine Zeile, wie „klar": Die Abstufungen leiten sich daraus ab. */
   --marke: #885c8f;

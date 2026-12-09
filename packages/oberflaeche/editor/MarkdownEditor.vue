@@ -19,7 +19,7 @@ import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import {
   Bold, Italic, Strikethrough, Heading1, Heading2, Heading3,
   List, ListOrdered, ListChecks, Quote, Code, Code2, Link as LinkIcon,
-  Minus, Table as TableIcon, Loader, Save, AlertCircle, Pencil,
+  Minus, Table as TableIcon, Loader, Save, AlertCircle,
   Hash, Brackets, Paperclip, BookMarked, X, Superscript,
 } from 'lucide-vue-next';
 import { zitateUndFussnotenFreilegen } from './markdownFreilegen';
@@ -62,6 +62,9 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'retry', 'wikilink', 'insert', 'paste-image', 'asset-open']);
 
 const editor = shallowRef(null);
+// Quelltext NUR ZUM LESEN: In der Sitzung (gemeinsam schreiben) gleicht der
+// Editor Zeichen für Zeichen ab; ein Rohtext-Feld schriebe daran vorbei.
+// Umgeschaltet wird aus der Titelzeile der Notiz (quelltextUmschalten).
 const showSource = ref(false);
 const rawMarkdown = ref(props.modelValue);
 // Zuletzt nach außen emittiertes Markdown – verhindert Setz-/Emit-Schleifen.
@@ -399,9 +402,7 @@ watch(() => props.modelValue, (val) => {
   if (val === lastEmitted) return;
   lastEmitted = val;
   rawMarkdown.value = val;
-  if (editor.value && !showSource.value) {
-    editor.value.commands.setContent(val || '', { emitUpdate: false });
-  }
+  editor.value?.commands.setContent(val || '', { emitUpdate: false });
 });
 
 watch(() => props.readOnly, (ro) => {
@@ -484,22 +485,31 @@ onBeforeUnmount(() => {
   window.visualViewport?.removeEventListener('scroll', updateKeyboard);
 });
 
-// Umschalten WYSIWYG <-> Rohtext (verlustfrei über Markdown).
-const toggleSource = () => {
-  if (!showSource.value) {
+// Der Text, wie er in der .md-Datei steht. Der Editor bleibt dabei
+// eingehängt (v-show), damit eine Sitzung weiterläuft und fremde Änderungen
+// über onUpdate auch hier ankommen.
+const quelltextUmschalten = () => {
+  if (!showSource.value && editor.value) {
     rawMarkdown.value = zitateUndFussnotenFreilegen(editor.value.storage.markdown.getMarkdown());
-    showSource.value = true;
-  } else {
-    editor.value.commands.setContent(rawMarkdown.value || '', { emitUpdate: false });
-    lastEmitted = rawMarkdown.value;
-    emit('update:modelValue', rawMarkdown.value);
-    showSource.value = false;
   }
+  showSource.value = !showSource.value;
 };
 
-const onRawInput = () => {
-  lastEmitted = rawMarkdown.value;
-  emit('update:modelValue', rawMarkdown.value);
+// Ein Klick neben die Schreibspalte (breiter Bildschirm) oder unter den
+// Text setzt den Cursor an die nächste Stelle im Text, statt ins Leere zu
+// gehen. Klicks in der Spalte behandelt ProseMirror selbst.
+const daneben = (event) => {
+  const ed = editor.value;
+  if (!ed || props.readOnly || event.button !== 0) return;
+  const dom = ed.view.dom;
+  if (dom.contains(event.target)) return;
+  event.preventDefault();
+  const r = dom.getBoundingClientRect();
+  const left = Math.min(Math.max(event.clientX, r.left + 1), r.right - 1);
+  const top = Math.min(Math.max(event.clientY, r.top + 1), r.bottom - 1);
+  const pos = ed.view.posAtCoords({ left, top });
+  if (pos) ed.chain().focus().setTextSelection(pos.pos).run();
+  else ed.commands.focus('end');
 };
 
 // --- Toolbar-Helfer ---
@@ -632,7 +642,7 @@ const insertFileAsset = (path, name) => {
 };
 
 // Undo/Redo für die Kopfzeile der Notiz-Kachel (Notes.vue).
-defineExpose({ undo, redo, insertImageAsset, insertFileAsset });
+defineExpose({ undo, redo, insertImageAsset, insertFileAsset, quelltextUmschalten, showSource });
 </script>
 
 <template>
@@ -640,7 +650,7 @@ defineExpose({ undo, redo, insertImageAsset, insertFileAsset });
     <!-- Toolbar (nur editierbar). Mobil: nur bei offener Tastatur sichtbar,
          fix direkt über der Tastatur, einzeilig & horizontal scrollbar.
          @mousedown.prevent hält den Editor-Fokus (Tastatur bleibt offen). -->
-    <div v-if="!readOnly" ref="toolbarEl" @mousedown.prevent
+    <div v-if="!readOnly && !showSource" ref="toolbarEl" @mousedown.prevent
       :style="kbOpen ? { top: kbTop + 'px', bottom: 'auto' } : null"
       :class="[
         'items-center gap-0.5 px-2 py-1.5 border-b border-linie',
@@ -708,7 +718,7 @@ defineExpose({ undo, redo, insertImageAsset, insertFileAsset });
 
       </div>
 
-      <!-- Status + Quelltext-Schalter: außerhalb des Scroll-Streifens und
+      <!-- Status: außerhalb des Scroll-Streifens und
            shrink-0, damit sie bei offener Tastatur immer am rechten Rand
            stehen bleiben, egal wie weit die Knöpfe gescrollt sind. -->
       <div class="ml-1 md:ml-auto flex items-center gap-2 shrink-0">
@@ -716,25 +726,14 @@ defineExpose({ undo, redo, insertImageAsset, insertFileAsset });
         <span v-if="saveStatus === 'saving'" class="flex items-center gap-1 whitespace-nowrap text-xs font-medium text-marke"><Loader class="w-3 h-3 animate-spin" /> {{ statusText }}</span>
         <span v-else-if="saveStatus === 'saved'" class="flex items-center gap-1 whitespace-nowrap text-xs font-medium text-emerald-500"><Save class="w-3 h-3" /> {{ statusText }}</span>
         <button v-else-if="saveStatus === 'error'" type="button" @click="emit('retry')" class="flex items-center gap-1 whitespace-nowrap text-xs font-bold text-rose-500 hover:underline"><AlertCircle class="w-3 h-3" /> {{ statusText }} · {{ t('editor.retry') }}</button>
-
-        <!-- WYSIWYG / Quelltext (Icon-only, damit die Toolbar die Kachel
-             nicht sprengt; Beschriftung via title/aria-label) -->
-        <button v-if="!sitzung" type="button" @click="toggleSource"
-          :title="showSource ? t('editor.switchToEditor') : t('editor.showSource')"
-          :aria-label="showSource ? t('editor.switchToEditor') : t('editor.showSource')"
-          class="tb shrink-0" :class="{ 'tb-active': showSource }">
-          <component :is="showSource ? Pencil : Code" class="w-4 h-4" />
-        </button>
       </div>
     </div>
 
-    <!-- Rohtext-Modus -->
-    <textarea v-if="showSource && !readOnly" v-model="rawMarkdown" @input="onRawInput"
-      spellcheck="false"
-      class="flex-1 w-full p-6 bg-transparent border-none text-fliess resize-none focus:outline-none font-mono text-sm leading-relaxed"></textarea>
+    <!-- Quelltext, nur lesen: markieren und kopieren geht -->
+    <pre v-if="showSource" class="flex-1 min-h-0 overflow-auto m-0 p-6 font-mono text-sm leading-relaxed text-fliess whitespace-pre-wrap break-words select-text">{{ rawMarkdown }}</pre>
 
     <!-- WYSIWYG / Lese-Ansicht -->
-    <div v-else class="flex-1 overflow-y-auto md-editor-content" :class="readOnly ? 'is-readonly' : ''">
+    <div v-show="!showSource" class="flex-1 overflow-y-auto md-editor-content" :class="readOnly ? 'is-readonly' : ''" @mousedown="daneben">
       <EditorContent :editor="editor" class="h-full" />
     </div>
 
@@ -851,6 +850,17 @@ defineExpose({ undo, redo, insertImageAsset, insertFileAsset });
    Fläche nutzt die ganze Seitenbreite, die Zeilen bleiben lesbar. Der
    Ersatzwert gilt, falls Tailwind die Variable nicht ausgibt. */
 .md-editor-content .ProseMirror { padding: 1.5rem; min-height: 100%; outline: none; color: #334155; line-height: 1.7; max-width: calc(var(--container-lesen, 48rem) + 3rem); margin-inline: auto; }
+/* Wo geschrieben wird: Ist die Fläche breiter als die Spalte, liegt die
+   Spalte hell auf einem leicht vertieften Grund, mit feinen Kanten. Auf dem
+   Telefon füllt die Spalte die Breite; dort ändert sich nichts. */
+.md-editor-content { container-type: inline-size; cursor: text; }
+.md-editor-content.is-readonly { cursor: auto; }
+.md-editor-content { background: var(--color-vertieft); }
+.md-editor-content .ProseMirror { background: var(--color-flaeche); }
+/* 48rem Lesebreite + 3rem Innenrand: erst darüber bleibt Platz neben der Spalte. */
+@container (min-width: 51.1rem) {
+  .md-editor-content .ProseMirror { border-inline: 1px solid var(--color-linie); }
+}
 .dark .md-editor-content .ProseMirror { color: #d4d4d4; }
 .md-editor-content .ProseMirror > * + * { margin-top: 0.75em; }
 .md-editor-content .ProseMirror h1 { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; color: #0f172a; }

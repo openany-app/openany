@@ -5,11 +5,20 @@ export default {
     loadFailed: 'Fehler beim Laden der Einstellungen',
   },
   design: {
+    farbe: 'Farbe',
+    farben: {
+      gruen: 'Grün',
+      rot: 'Rot',
+      orange: 'Orange',
+      blau: 'Blau',
+      lila: 'Lila',
+      grau: 'Grau',
+    },
     title: 'Aussehen',
     description: 'Wie openany aussieht. Hell und dunkel stellst du im Kopf der Seite oder im Menü um – das gilt für beide Designs.',
     klar: {
       label: 'Klar',
-      hint: 'Petrol, kantigere Ecken, ruhige Fläche ohne Muster.',
+      hint: 'Kantigere Ecken, ruhige Fläche ohne Muster, in der Farbe deiner Wahl.',
     },
     flieder: {
       label: 'Flieder',
@@ -43,8 +52,6 @@ export default {
     encryptNewContact: 'Beim Senden entsteht dafür ein Kontakt mit dieser Adresse.',
     kontakteAngelegt: 'Kontakt angelegt für {adressen}.',
     channel_email: 'E-Mail',
-    recipientEmail: 'E-Mail-Adresse',
-    recipientEmailPlaceholder: "name{'@'}beispiel.de",
     subject: 'Betreff',
     subjectPlaceholder: 'Worum geht es?',
     deleteEmailTitle: 'E-Mail löschen',
@@ -89,19 +96,25 @@ export default {
     nahSuchen: 'Neu suchen',
     recipientNah: 'An (in der Nähe)',
     recipientNahWaehlen: 'Bitte wählen …',
-    recipientMatrix: 'Matrix-Kennung',
-    // Das @ MUSS escaped werden: vue-i18n liest `@name:` als Verweis auf
-    // eine andere Zeile (Linked Messages) und bricht beim Uebersetzen ab.
-    // Der i18n-Test faengt genau das.
-    recipientMatrixPlaceholder: "{'@'}name:matrix.org",
     viaMatrix: 'Matrix',
     title: 'Direktnachrichten',
     readMore: 'Weiterlesen',
     showLess: 'Weniger anzeigen',
     newMessage: 'Nachricht',
     writeMessage: 'Nachricht schreiben',
-    recipient: 'Empfänger (Login-Name)',
-    recipientPlaceholder: 'z.B. hannah',
+    recipient: 'Empfänger',
+    // Der Platzhalter je Weg; das Feld sucht im Adressbuch (EmpfaengerFeld.vue).
+    recipientHint: {
+      openany: 'Name oder Anmeldename',
+      matrix: 'Name oder Matrix-ID',
+      email: 'Name oder E-Mail-Adresse',
+    },
+    recipientFrei: {
+      openany: '„{eingabe}“ als Anmeldename verwenden',
+      matrix: '„{eingabe}“ als Matrix-ID verwenden',
+      email: '„{eingabe}“ als E-Mail-Adresse verwenden',
+    },
+    recipientEntfernen: 'Empfänger entfernen',
     message: 'Nachricht',
     messagePlaceholder: 'Schreibe deine Nachricht...',
     send: 'Senden',

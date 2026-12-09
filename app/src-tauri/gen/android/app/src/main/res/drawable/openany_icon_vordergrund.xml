@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Vordergrund des adaptiven Icons: nur der weiße Kreis, so groß wie im
-     Icon davor: 35 % der vollen 108 dp als Durchmesser
-     (37,8 dp, Radius 18,9) – im sichtbaren Ausschnitt von 72 dp also gut
-     die Hälfte. -->
+<!-- Vordergrund des adaptiven Icons: weißer Ring und weißer Punkt auf der
+     schwarzen Kachel, im Verhältnis wie icons/quelle.png. Der Ring hat
+     außen 30 dp Radius und bleibt damit im sichtbaren Kreis von 33 dp
+     (72 dp Ausschnitt), auch bei runden Launchern. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Ring: äußerer Kreis minus innerer (evenOdd). -->
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M54,24 A30,30 0 1,1 54,84 A30,30 0 1,1 54,24 Z M54,29.4 A24.6,24.6 0 1,0 54,78.6 A24.6,24.6 0 1,0 54,29.4 Z" />
+    <!-- Punkt -->
     <path android:fillColor="#FFFFFF"
-        android:pathData="M54,35.1 A18.9,18.9 0 1,1 54,72.9 A18.9,18.9 0 1,1 54,35.1 Z" />
+        android:pathData="M54,45.8 A8.2,8.2 0 1,1 54,62.2 A8.2,8.2 0 1,1 54,45.8 Z" />
 </vector>

@@ -116,4 +116,20 @@ export default {
     uebernehmen: 'Übernehmen',
     abbrechen: 'Abbrechen',
   },
+  // PDFs zusammenführen (speicher/PdfZusammenfuehren.vue).
+  zusammenfuehren: {
+    aktion: 'Zusammenführen',
+    titel: 'PDFs zusammenführen',
+    reihenfolge: 'Reihenfolge',
+    hoch: 'Nach oben',
+    runter: 'Nach unten',
+    name: 'Name',
+    vorgabe: '{name} (zusammengeführt)',
+    wegwerfen: 'Einzelne PDFs danach in den Papierkorb legen',
+    los: 'Zusammenführen',
+    arbeitet: 'Wird zusammengeführt …',
+    fertig: '„{name}“ angelegt.',
+    fehler: 'Die PDFs ließen sich nicht zusammenführen.',
+    geschuetzt: '„{name}“ ist mit einem Passwort geschützt und lässt sich nicht zusammenführen.',
+  },
 };

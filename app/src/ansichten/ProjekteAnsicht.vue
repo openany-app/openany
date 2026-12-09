@@ -169,12 +169,12 @@ async function abgleichen() {
   </ProjektSeite>
 
   <ModulePage v-else>
-    <ModuleHeader :icon="Orbit">
+    <ModuleHeader>
       <BaseButton variant="secondary" groesse="kopf" class="shrink-0" :disabled="laeuft" @click="abgleichen">
         <ArrowDownUp class="w-4 h-4" :class="laeuft ? 'animate-pulse' : ''" />
         <span>{{ t('app.projekte.abgleichen') }}</span>
       </BaseButton>
-      <BaseButton groesse="kopf" class="shrink-0" @click="neuBeginnen">
+      <BaseButton variant="secondary" groesse="kopf" class="shrink-0" @click="neuBeginnen">
         <Plus class="w-4 h-4" />
         <span>{{ t('app.projekte.projekt') }}</span>
       </BaseButton>
