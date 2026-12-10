@@ -33,18 +33,19 @@ export async function kalenderBeenden(projekt, k, confirmDialog, t) {
 }
 
 /**
- * Eigene Kalender, die hier noch nicht geteilt sind: [{ id, name }].
- * `ohneAbos`: in Hubs auf openany.de -- Abos teilen sich vorerst nur vor Ort.
+ * Eigene Kalender, die hier noch nicht geteilt sind: [{ id, name, abo }].
+ * Ein Abo (`abo`) teilt sich nur zum Ansehen; die Mitglieder holen den Feed
+ * selbst (projektkalender.rs).
  */
-export async function teilbareKalender(projekt, { ohneAbos = false } = {}) {
+export async function teilbareKalender(projekt) {
   const [eigene, geteilt] = await Promise.all([
     invoke('kalenderbuch_kalender').catch(() => []),
     invoke('projekt_kalender', { projekt }).catch(() => ({ kalender: [] })),
   ]);
   const schon = new Set((geteilt.kalender ?? []).filter((k) => k.eigen).map((k) => k.kalender));
   return eigene
-    .filter((k) => !k.nur_lesen && !schon.has(k.id) && !(ohneAbos && k.sync_url))
-    .map((k) => ({ id: k.id, name: k.name }))
+    .filter((k) => !k.nur_lesen && !schon.has(k.id))
+    .map((k) => ({ id: k.id, name: k.name, abo: Boolean(k.sync_url) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 

@@ -63,6 +63,9 @@ export default {
   createNoteFailed: 'Não foi possível criar a nota.',
   deleteNoteFailed: 'Erro ao eliminar a nota.',
   confirmMoveToTrash: 'Mover «{name}» para a reciclagem?',
+  // In einer fremden geteilten Mappe (Hubs)
+  confirmMoveToTrashVon: 'Mover «{name}» para o lixo de {von}? Só {von} a pode recuperar.',
+  auswahlLoeschenVon: 'Mover {count} itens para o lixo de {von}? Só {von} os pode recuperar.',
   moveToTrashTitle: 'Para a reciclagem?',
   moveAction: 'Mover',
   moveFailed: 'Não foi possível mover.',

@@ -5,7 +5,8 @@ export default {
     titel: 'Board',
   },
   kalender: {
-    teilenHinweis: 'Mit „ansehen“ sehen die Mitglieder die Termine dieses Kalenders, mit „bearbeiten“ legen sie auch Termine an, ändern und löschen sie. Den Kalender selbst ändert nur du. Abo-Kalender teilst du nur vor Ort.',
+    teilenHinweis: 'Mit „ansehen“ sehen die Mitglieder die Termine dieses Kalenders, mit „bearbeiten“ legen sie auch Termine an, ändern und löschen sie. Den Kalender selbst ändert nur du.',
+    aboHinweis: 'Ein Abo teilst du nur zum Ansehen: Die Mitglieder bekommen seine Adresse und holen die Termine selbst ab – auch wenn dein Gerät aus ist.',
     beenden: 'Teilen beenden',
     beendenFrage: '„{name}“ nicht mehr in diesem Hub teilen? Die Termine verschwinden bei allen Mitgliedern; dein Kalender bleibt.',
   },

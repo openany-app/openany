@@ -119,6 +119,55 @@ pub async fn projekte_liste(
     Ok(liste)
 }
 
+/// Ein Server-Projekt abgleichen: der Strom, wer gegangen ist, Chat,
+/// Planung und die eigenen Freigaben.
+async fn ein_projekt(zustand: &Arc<Zustand>, client: &OpenanyClient, p: &Projekt) -> Projektlauf {
+    let gegenstelle = ProjektGegenstelle::neu(client.clone(), &p.uuid);
+    // Der Speicher nur je Schritt (openany_sync::Speicherzugang).
+    let bericht = projekt_lauf(&*zustand.speicher, &gegenstelle).await;
+    let lauf = lauf_anzeige(p, bericht);
+
+    // Wer auf dem Server gegangen ist, auch aus der Liste austragen
+    // (docs/plan-projekte-eine-art.md, E2).
+    crate::serverkette::nachziehen(zustand, client, &p.uuid).await;
+    // Der Chat (E4): holen und hochladen, auch fuer Mitglieder ohne Konto.
+    if let Err(e) = crate::chateinheit::server_abgleichen(zustand, client, &p.uuid).await {
+        eprintln!("Chat nicht abgeglichen ({}): {e}", p.uuid);
+    }
+    // Die Planung (E5) ebenso.
+    if let Err(e) = crate::planungseinheit::abgleichen(zustand, client, &p.uuid).await {
+        eprintln!("Planung nicht abgeglichen ({}): {e}", p.uuid);
+    }
+    // Die eigenen Freigaben auf beiden Wegen (E6).
+    if let Err(e) = crate::freigabenspiegel::spiegeln(zustand, &p.uuid).await {
+        eprintln!("Freigaben nicht gespiegelt ({}): {e}", p.uuid);
+    }
+    lauf
+}
+
+/// Nur EIN Hub, leise: beim Öffnen, im Minutentakt, solange er offen ist,
+/// und nach einer eigenen Handlung darin (app/src/hubTakt.js). Ein lokaler
+/// Hub oder keine Verbindung ergibt `None` -- kein Fehler.
+#[tauri::command]
+pub async fn projekt_abgleichen(
+    zustand: tauri::State<'_, Arc<Zustand>>,
+    projekt: String,
+) -> Result<Option<Projektlauf>, String> {
+    let Some(client) = crate::server_client(&zustand).await else {
+        return Ok(None);
+    };
+    let p = {
+        let speicher = zustand.speicher.lock().await;
+        speicher
+            .projekte()
+            .map_err(fehler)?
+            .into_iter()
+            .find(|p| p.uuid == projekt && p.auf_server)
+    };
+    let Some(p) = p else { return Ok(None) };
+    Ok(Some(ein_projekt(zustand.inner(), &client, &p).await))
+}
+
 /// Mit allen bekannten Projekten abgleichen.
 ///
 /// **Ein Lauf je Projekt** -- elf Projekte sind elf Delta-Abfragen. Das
@@ -142,30 +191,7 @@ pub async fn projekte_abgleichen(
 
     // Lokale Projekte kennt der Server nicht -- sie gleichen sich vor Ort ab.
     for p in projekte.into_iter().filter(|p| p.auf_server) {
-        let gegenstelle = ProjektGegenstelle::neu(client.clone(), &p.uuid);
-        // Der Speicher nur je Schritt (openany_sync::Speicherzugang).
-        let bericht = projekt_lauf(&*zustand.speicher, &gegenstelle).await;
-
-        laeufe.push(lauf_anzeige(&p, bericht));
-
-        // Wer auf dem Server gegangen ist, auch aus der Liste austragen
-        // (docs/plan-projekte-eine-art.md, E2).
-        crate::serverkette::nachziehen(zustand.inner(), &client, &p.uuid).await;
-        // Der Chat (E4): holen und hochladen, auch fuer Mitglieder ohne Konto.
-        if let Err(e) =
-            crate::chateinheit::server_abgleichen(zustand.inner(), &client, &p.uuid).await
-        {
-            eprintln!("Chat nicht abgeglichen ({}): {e}", p.uuid);
-        }
-        // Die Planung (E5) ebenso.
-        if let Err(e) = crate::planungseinheit::abgleichen(zustand.inner(), &client, &p.uuid).await
-        {
-            eprintln!("Planung nicht abgeglichen ({}): {e}", p.uuid);
-        }
-        // Die eigenen Freigaben auf beiden Wegen (E6).
-        if let Err(e) = crate::freigabenspiegel::spiegeln(zustand.inner(), &p.uuid).await {
-            eprintln!("Freigaben nicht gespiegelt ({}): {e}", p.uuid);
-        }
+        laeufe.push(ein_projekt(zustand.inner(), &client, &p).await);
     }
 
     // Verschluesselte Namen nachziehen und eigene umstellen

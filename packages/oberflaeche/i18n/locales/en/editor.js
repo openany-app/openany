@@ -43,6 +43,28 @@ export default {
   horizontalLine: 'Horizontal line',
   table: 'Table',
   insertTable: 'Insert table',
+  // Was ein Fehler in einer Formel bedeutet (editor/formeln.js)
+  formel: {
+    bezug: 'This cell does not exist in the table.',
+    wert: 'This cannot be calculated – for example a range where a single number is expected.',
+    null: 'Division by zero.',
+    name: 'This function does not exist. Available: SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND and ABS.',
+    zyklus: 'The formula refers to itself.',
+    syntax: 'The formula is incomplete or misspelt.',
+  },
+  // Griffe an der Tabelle (editor/TabellenGriffe.vue)
+  tabelle: {
+    zeileAnfuegen: 'Add row',
+    spalteAnfuegen: 'Add column',
+    bearbeiten: 'Row and column',
+    zeileDarueber: 'Insert row above',
+    zeileDarunter: 'Insert row below',
+    spalteLinks: 'Insert column left',
+    spalteRechts: 'Insert column right',
+    zeileLoeschen: 'Delete row',
+    spalteLoeschen: 'Delete column',
+    tabelleLoeschen: 'Delete table',
+  },
   retry: 'Retry',
   switchToEditor: 'Switch to editor',
   showSource: 'Show markdown source',

@@ -5,7 +5,8 @@ export default {
     titel: 'Board',
   },
   kalender: {
-    teilenHinweis: 'With “view”, members see the events of this calendar; with “edit”, they can also add, change and delete events. Only you can change the calendar itself. Subscribed calendars can only be shared nearby.',
+    teilenHinweis: 'With “view”, members see the events of this calendar; with “edit”, they can also add, change and delete events. Only you can change the calendar itself.',
+    aboHinweis: 'A subscription is shared for viewing only: members get its address and fetch the events themselves – even when your device is off.',
     beenden: 'Stop sharing',
     beendenFrage: 'Stop sharing “{name}” in this hub? The events disappear for all members; your calendar stays.',
   },

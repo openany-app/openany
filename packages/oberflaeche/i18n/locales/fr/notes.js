@@ -63,6 +63,9 @@ export default {
   createNoteFailed: 'Impossible de créer la note.',
   deleteNoteFailed: 'Erreur lors de la suppression de la note.',
   confirmMoveToTrash: 'Déplacer « {name} » dans la corbeille ?',
+  // In einer fremden geteilten Mappe (Hubs)
+  confirmMoveToTrashVon: 'Mettre « {name} » dans la corbeille de {von} ? Seul·e {von} peut la restaurer.',
+  auswahlLoeschenVon: 'Mettre {count} éléments dans la corbeille de {von} ? Seul·e {von} peut les restaurer.',
   moveToTrashTitle: 'Dans la corbeille ?',
   moveAction: 'Déplacer',
   moveFailed: 'Le déplacement a échoué.',

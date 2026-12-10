@@ -257,6 +257,37 @@ async function beimOeffnenAbgleichen() {
     }
 }
 
+/*
+ * EIN HUB, LEISE (ProjekteAnsicht.vue): beim Öffnen, im Minutentakt, solange
+ * er offen ist, und kurz nach einer eigenen Handlung darin. Erst der eigene
+ * Strom -- dort kommen Notizen an, die Mitglieder in einer geteilten Mappe
+ * geändert haben --, dann dieser Hub. Keine Meldungen. Zurück: ob gelaufen.
+ */
+let hubLaeuft = false;
+async function hubLeiseAbgleichen(projekt) {
+    if (hubLaeuft || allesLaeuft.value) return false;
+    hubLaeuft = true;
+    try {
+        await lageLesen().catch(() => {});
+        const l = lage.value;
+        if (!l?.verbunden || !l?.gekoppelt) return false;
+        if (!l.abgleich_laeuft && !serverLaeuft.value) {
+            serverLaeuft.value = true;
+            try {
+                await invoke('abgleichen');
+            } catch {
+                // Kein Netz oder läuft schon: der nächste Takt.
+            } finally {
+                serverLaeuft.value = false;
+            }
+        }
+        return Boolean(await invoke('projekt_abgleichen', { projekt }).catch(() => null));
+    } finally {
+        hubLaeuft = false;
+        lageLesen();
+    }
+}
+
 async function abgleichenAlle() {
     if (laeuftAbgleich.value) return;
     allesLaeuft.value = true;
@@ -406,6 +437,7 @@ function gehZu(id, mitgabe = null) {
 let stelleInEinstellungen = null;
 // Ein Abgleich für alles -- auch der Knopf in den Hubs ruft diesen.
 provide('openany:abgleichen', abgleichenAlle);
+provide('openany:hub-leise', hubLeiseAbgleichen);
 provide('oberflaeche:hilfe-oeffnen', (ziel) => {
     stelleInEinstellungen = window.scrollY;
     gehZu('help', { anker: ziel });

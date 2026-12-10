@@ -43,6 +43,28 @@ export default {
   horizontalLine: 'Горизонтальна лінія',
   table: 'Таблиця',
   insertTable: 'Вставити таблицю',
+  // Was ein Fehler in einer Formel bedeutet (editor/formeln.js)
+  formel: {
+    bezug: 'Такої клітинки в таблиці немає.',
+    wert: 'Тут не можна порахувати – наприклад, діапазон там, де має бути одне число.',
+    null: 'Ділення на нуль.',
+    name: 'Такої функції немає. Доступні: SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND і ABS.',
+    zyklus: 'Формула посилається сама на себе.',
+    syntax: 'Формула неповна або написана з помилкою.',
+  },
+  // Griffe an der Tabelle (editor/TabellenGriffe.vue)
+  tabelle: {
+    zeileAnfuegen: 'Додати рядок',
+    spalteAnfuegen: 'Додати стовпець',
+    bearbeiten: 'Рядок і стовпець',
+    zeileDarueber: 'Вставити рядок вище',
+    zeileDarunter: 'Вставити рядок нижче',
+    spalteLinks: 'Вставити стовпець ліворуч',
+    spalteRechts: 'Вставити стовпець праворуч',
+    zeileLoeschen: 'Видалити рядок',
+    spalteLoeschen: 'Видалити стовпець',
+    tabelleLoeschen: 'Видалити таблицю',
+  },
   retry: 'Повторити',
   switchToEditor: 'Перейти до редактора',
   showSource: 'Показати код Markdown',

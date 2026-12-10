@@ -13,6 +13,7 @@
 // gelesen wird.
 import MarkdownIt from 'markdown-it';
 import aufgabenlisten from 'markdown-it-task-lists';
+import { auswerten, formatieren, istFormel } from '../editor/formeln';
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: false }).use(aufgabenlisten);
 
@@ -70,11 +71,15 @@ export function wikilinksAufloesen(text) {
  *        (ohne Zitat kein Verzeichnis)
  * @returns {string} Typst-Markup (ohne Seiteneinrichtung)
  */
-export function markdownZuTypst(markdown, { bild = () => null, obersteEbene = null, quellen = new Set(), zitiert = new Set() } = {}) {
+export function markdownZuTypst(markdown, {
+  bild = () => null, obersteEbene = null, quellen = new Set(), zitiert = new Set(),
+  // Schreibweise der Zahlen, die Formeln in Tabellen ergeben.
+  sprache = (typeof document !== 'undefined' && document.documentElement.lang) || 'de',
+} = {}) {
   const tokens = md.parse(String(markdown ?? ''), {});
   const ebenen = tokens.filter((t) => t.type === 'heading_open').map((t) => Number(t.tag.slice(1)));
   const ueberschriftVersatz = obersteEbene && ebenen.length ? obersteEbene - Math.min(...ebenen) : 0;
-  return block(tokens, 0, tokens.length, { bild, ueberschriftVersatz, quellen, zitiert }).trim() + '\n';
+  return block(tokens, 0, tokens.length, { bild, ueberschriftVersatz, quellen, zitiert, sprache }).trim() + '\n';
 }
 
 // [@a], [@a, S. 12], [@a; @b, S. 3] -- Pandoc-Schreibweise. Ein Teil vor dem
@@ -251,8 +256,13 @@ function liste(tokens, von, bis, ctx, tiefe = 0) {
   return aus;
 }
 
+// Markdown maskiert in Zellen etwa das Mal-Zeichen (\*); die Formel braucht
+// es ohne.
+const ohneMaske = (text) => String(text ?? '').replace(/\\([\\`*_{}[\]()#+\-.!|<>~=^])/g, '$1');
+
 function tabelle(tokens, von, bis, ctx) {
   const zeilen = [];
+  const roh = [];
   let kopfzeilen = 0;
   let imKopf = false;
   for (let i = von; i < bis; i++) {
@@ -261,11 +271,20 @@ function tabelle(tokens, von, bis, ctx) {
     if (t.type === 'thead_close') imKopf = false;
     if (t.type === 'tr_open') {
       zeilen.push([]);
+      roh.push([]);
       if (imKopf) kopfzeilen++;
     }
     if (t.type === 'th_open' || t.type === 'td_open') {
       zeilen[zeilen.length - 1].push(inline(tokens[i + 1], ctx));
+      roh[roh.length - 1].push(ohneMaske(tokens[i + 1]?.content).trim());
     }
+  }
+  // Formeln („=SUMME(B2:B4)“) ausrechnen, wie der Editor sie zeigt.
+  if (roh.some((r) => r.some(istFormel))) {
+    const ergebnis = auswerten(roh);
+    ergebnis.forEach((r, z) => r.forEach((e, s) => {
+      if (e.formel) zeilen[z][s] = textMaskieren(formatieren(e, ctx.sprache));
+    }));
   }
   const spalten = Math.max(1, ...zeilen.map((z) => z.length));
   const zelle = (z) => `[${z}]`;

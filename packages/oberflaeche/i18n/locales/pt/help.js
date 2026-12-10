@@ -40,6 +40,11 @@ export default {
           p1: 'O editor de notas funciona como um processador de texto moderno: títulos, listas, citações, blocos de código, negrito e itálico escolhem-se na barra de ferramentas. Em alternativa, escreves atalhos Markdown – por exemplo um cardinal seguido de espaço para um título ou um hífen para uma lista – que se transformam em formatação enquanto escreves.',
           p2: 'A gravação é automática: pouco depois de parares de escrever, o Openany guarda a nota e mostra o estado na barra de ferramentas. Por baixo de cada nota estão ainda a data de criação e a da última alteração. No telemóvel, a barra de ferramentas aparece numa só linha logo acima do teclado assim que tocas no texto e desliza lateralmente – todas as ferramentas ficam à mão sem atrapalhar a leitura.',
         },
+        tabellen: {
+          title: 'Tabelas e fórmulas',
+          p1: 'Com o cursor numa tabela, o mais na margem inferior acrescenta uma linha e o da margem direita uma coluna. O menu no canto superior direito da célula insere linhas e colunas em qualquer sítio e volta a apagá-las.',
+          p2: 'Uma célula que começa com um sinal de igual calcula: =SUM(B2:B5), =B2*C2 ou =ROUND(B6/3; 2). As colunas são A, B, C …, as linhas contam a partir de 1 e a linha de cabeçalho é a linha 1. Há SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND e ABS (os nomes alemães também funcionam), além de + − * / ^ e parênteses. Aparece o resultado; com o cursor na célula vês a fórmula. Guarda-se a fórmula – outros programas como o Zettlr mostram-na por isso como texto, o PDF mostra o resultado.',
+        },
         mappen: {
           title: 'Pastas e estrutura',
           p1: 'As notas ficam em pastas que se podem aninhar sem limite. Podes mudar o nome, mover e reordenar notas e pastas – assim cresce com o tempo a tua própria coleção de conhecimento. A lupa em cima abre um campo de pesquisa que procura em todas as notas de uma vez, título e conteúdo; aberta dentro de uma pasta, «só nesta pasta» limita-a a essa pasta. O que podes fazer com a pasta aberta está em «…», à direita da barra de caminho.',
@@ -237,13 +242,13 @@ export default {
         },
         geteilteKalender: {
           title: 'Partilhar calendários',
-          p1: 'Em «Elementos», com «Partilhar» (por perto: «Partilhar algo») partilhas também um dos teus calendários com o hub. Aparece então na lista em «Calendários»; um toque abre-o no calendário – para os membros em «De hubs». Com «ver» só o leem; com «editar» criam, alteram e apagam eventos. O calendário em si só tu o alteras. Se duas pessoas alterarem o mesmo evento ao mesmo tempo, a segunda versão fica ao lado como cópia, com «Conflito», data e hora no título. Tudo é encriptado com uma chave própria. O X junto ao calendário termina a partilha; o teu calendário fica. Sem openany.de, os membros recebem-no assim que sincronizam por perto – aí só leitura; os calendários subscritos só se partilham assim.',
+          p1: 'Em «Elementos», com «Partilhar» (por perto: «Partilhar algo») partilhas também um dos teus calendários com o hub. Aparece então na lista em «Calendários»; um toque abre-o no calendário – para os membros em «De hubs». Com «ver» só o leem; com «editar» criam, alteram e apagam eventos. O calendário em si só tu o alteras. Se duas pessoas alterarem o mesmo evento ao mesmo tempo, a segunda versão fica ao lado como cópia, com «Conflito», data e hora no título. Tudo é encriptado com uma chave própria. O X junto ao calendário termina a partilha; o teu calendário fica. Sem openany.de, os membros recebem-no assim que sincronizam por perto – aí só leitura; um calendário subscrito partilha-se através de openany.de só para ver – os membros recebem o endereço e vão buscar os eventos eles próprios.',
         },
         freigaben: {
           title: 'Partilhar conteúdos',
           p1: 'No separador «Elementos», «Partilhar» partilha com o hub uma pasta de notas, um álbum ou uma pasta (ou processo): primeiro escolhes o tipo, depois qual. Tudo continua cifrado ponta a ponta – com uma chave própria por partilha, que muda quando deixas de partilhar ou alguém sai do hub. O conteúdo fica contigo; quando a partilha termina, guardas tudo.',
           p2: 'Os álbuns e pastas são partilhados só para ver: os membros abrem-nos no hub, veem subálbuns e subpastas, abrem imagens e PDF e, com «Copiar para mim», guardam uma cópia no seu próprio armazenamento em «De hubs». Só tu os podes alterar.',
-          p3: 'As pastas de notas partilham-se com o nível «ver» ou «editar». Os membros abrem-nas no editor de notas habitual e veem também as imagens; com «editar» alteram notas e criam novas. Por agora, só quem é dono da pasta pode inserir imagens. Os boards da pasta vão com ela; com «editar», os membros também desenham neles.',
+          p3: 'As pastas de notas partilham-se com o nível «ver» ou «editar». Os membros abrem-nas no editor de notas habitual e veem também as imagens; com «editar» alteram notas, criam novas e eliminam-nas – o que é eliminado vai para o teu lixo, e só tu o podes recuperar. Por agora, só quem é dono da pasta pode inserir imagens. Os boards da pasta vão com ela; com «editar», os membros também desenham neles.',
         },
         lokal: {
           title: 'No openany.de ou só presencialmente',

@@ -1,24 +1,24 @@
 <script setup>
 // Zwei Dialoge in einem, weil sie zum selben Vorgang gehoeren:
 //
-//   1. die Nachfrage bei mehreren Fotos – ein mehrseitiges Dokument oder
-//      einzelne? (Wer einen dreiseitigen Brief abfotografiert, will eins;
-//      wer drei Belege ablegt, will drei.)
+//   1. die Nachfrage nach dem Namen, bei mehreren Fotos dazu: ein
+//      mehrseitiges Dokument oder einzelne? (Wer einen dreiseitigen Brief
+//      abfotografiert, will eins; wer drei Belege ablegt, will drei.)
 //   2. der Fortschritt waehrend der Umwandlung.
 //
 // Der Fortschritt ist hier kein Zierrat: Der erste Lauf laedt einmalig ein paar
 // Megabyte Sprachdaten, danach dauert jedes Foto einige Sekunden. Ohne sichtbare
 // Bewegung sieht das aus, als haenge die App.
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Loader2 } from 'lucide-vue-next';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import BaseModal from '@oberflaeche/base/BaseModal.vue';
 
 const props = defineProps({
-  // Nachfrage-Modus: Anzahl Fotos, sonst 0.
+  // Nachfrage-Modus: Anzahl Fotos (ab 1), sonst 0.
   frage: { type: Number, default: 0 },
-  // Vorschlag fuer den Dokumentnamen (Name des ersten Fotos, ohne Endung).
+  // Vorschlag fuer den Dokumentnamen.
   vorschlag: { type: String, default: '' },
   // Fortschritt: { schritt, nummer, gesamt, prozent } oder null.
   stand: { type: Object, default: null },
@@ -33,6 +33,14 @@ const { t } = useI18n();
 const L = (key, params) => t(`documents.${key}`, params ?? {});
 
 const name = ref(props.vorschlag);
+const mehrere = computed(() => props.frage > 1);
+// Gleich drin und markiert: Tippen ersetzt den Vorschlag.
+const feld = ref(null);
+onMounted(async () => {
+  await nextTick();
+  feld.value?.focus();
+  feld.value?.select();
+});
 
 const schritte = {
   foto: {
@@ -74,26 +82,29 @@ const bestimmt = computed(() => ['load', 'recognize'].includes(props.stand?.schr
 
 <template>
   <BaseModal
-    :title="frage ? L('convertMultiTitle') : (istPdf ? L('ocrTitle') : L('convertTitle'))"
+    :title="frage ? L(mehrere ? 'convertMultiTitle' : 'convertSingleTitle') : (istPdf ? L('ocrTitle') : L('convertTitle'))"
     persistent
     :fest="!frage"
     @close="emit('abbrechen')"
   >
-    <!-- 1. Nachfrage bei mehreren Fotos -->
-    <div v-if="frage" class="space-y-4">
-      <p class="text-sm font-semibold text-fliess">
+    <!-- 1. Nachfrage: Name, bei mehreren Fotos auch eins oder einzeln -->
+    <form v-if="frage" class="space-y-4" @submit.prevent="!mehrere && name.trim() && emit('zusammen', name.trim())">
+      <p v-if="mehrere" class="text-sm font-semibold text-fliess">
         {{ L('convertMultiHint', { count: frage }) }}
       </p>
 
       <div class="space-y-2">
-        <label class="block text-sm font-bold text-fliess">{{ L('convertMultiName') }}</label>
+        <label for="dokumentname" class="block text-sm font-bold text-fliess">{{ L('convertMultiName') }}</label>
         <input
+          id="dokumentname"
           v-model="name"
+          ref="feld"
           type="text"
           class="w-full px-4 py-3 bg-vertieft border border-linie rounded-xl focus:outline-none focus:ring-2 focus:ring-marke text-sm font-semibold text-schrift transition-all"
         />
+        <p v-if="mehrere" class="text-xs text-leise">{{ L('convertMultiNumbered') }}</p>
       </div>
-    </div>
+    </form>
 
     <!-- 2. Fortschritt -->
     <div v-else class="space-y-3">
@@ -118,9 +129,13 @@ const bestimmt = computed(() => ['load', 'recognize'].includes(props.stand?.schr
     </div>
 
     <template #footer>
-      <template v-if="frage">
-        <BaseButton variant="secondary" @click="emit('einzeln')">{{ L('convertMultiSingle') }}</BaseButton>
-        <BaseButton @click="emit('zusammen', name.trim())">{{ L('convertMultiCombined') }}</BaseButton>
+      <template v-if="frage && mehrere">
+        <BaseButton variant="secondary" :disabled="!name.trim()" @click="emit('einzeln', name.trim())">{{ L('convertMultiSingle') }}</BaseButton>
+        <BaseButton :disabled="!name.trim()" @click="emit('zusammen', name.trim())">{{ L('convertMultiCombined') }}</BaseButton>
+      </template>
+      <template v-else-if="frage">
+        <BaseButton variant="secondary" @click="emit('abbrechen')">{{ L('convertCancel') }}</BaseButton>
+        <BaseButton :disabled="!name.trim()" @click="emit('zusammen', name.trim())">{{ L('convertSingleSave') }}</BaseButton>
       </template>
       <BaseButton v-else variant="secondary" @click="emit('abbrechen')">{{ L('convertCancel') }}</BaseButton>
     </template>

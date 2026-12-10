@@ -500,6 +500,27 @@ pub async fn projekt_mappe_notiz_speichern(
     }
 }
 
+/// Eine Notiz der geteilten Mappe löschen (Stufe „bearbeiten“): Sie kommt
+/// in den Papierkorb der Besitzerin; ihr Gerät erfährt es im Abgleich.
+#[tauri::command]
+pub async fn projekt_mappe_notiz_loeschen(
+    zustand: tauri::State<'_, Arc<Zustand>>,
+    projekt: String,
+    freigabe: String,
+    zk_id: String,
+) -> Result<(), String> {
+    let client = projektchat::verbunden(&zustand).await?;
+    client
+        .projekt_senden(
+            Method::DELETE,
+            &format!("/projects/{projekt}/mappen/{freigabe}/notizen/{zk_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+        .map_err(text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

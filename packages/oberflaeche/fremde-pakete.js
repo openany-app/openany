@@ -22,6 +22,8 @@ export const FREMDE_PAKETE = [
   '@tiptap/extension-link',
   '@tiptap/extension-list',
   '@tiptap/extension-table',
+  // Formeln in Tabellen (editor/FormelAnzeige.js): Dekorationen.
+  '@tiptap/pm',
   '@tiptap/starter-kit',
   '@tiptap/vue-3',
   'tiptap-markdown',

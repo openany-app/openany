@@ -606,8 +606,14 @@ const boardSchliessen = () => {
   loadNotes({ reset: true });
 };
 
+// In einer fremden geteilten Mappe kommt Gelöschtes in den Papierkorb der
+// Besitzerin (`api.papierkorbVon`), nicht in den eigenen.
+const loeschFrage = (name) => (api.papierkorbVon
+  ? t('notes.confirmMoveToTrashVon', { name, von: api.papierkorbVon })
+  : t('notes.confirmMoveToTrash', { name }));
+
 const handleDeleteNote = async (note) => {
-  if (!(await confirmDialog(t('notes.confirmMoveToTrash', { name: note.title || t('notes.untitled') }), { title: t('notes.moveToTrashTitle'), confirmLabel: t('notes.moveAction') }))) return;
+  if (!(await confirmDialog(loeschFrage(note.title || t('notes.untitled')), { title: t('notes.moveToTrashTitle'), confirmLabel: t('notes.moveAction') }))) return;
   try {
     await api.deleteNote(note.id);
     notes.value = notes.value.filter((n) => n.id !== note.id);
@@ -784,7 +790,10 @@ const auswahlFilter = computed(() => [
 ]);
 const auswahlLoeschen = async () => {
   const liste = [...auswahl.gewaehlte];
-  if (!(await confirmDialog(t('common.auswahl.loeschenFrage', { count: liste.length }), { title: t('notes.moveToTrashTitle'), confirmLabel: t('notes.moveAction') }))) return;
+  const frage = api.papierkorbVon
+    ? t('notes.auswahlLoeschenVon', { count: liste.length, von: api.papierkorbVon })
+    : t('common.auswahl.loeschenFrage', { count: liste.length });
+  if (!(await confirmDialog(frage, { title: t('notes.moveToTrashTitle'), confirmLabel: t('notes.moveAction') }))) return;
   let fehler = false;
   for (const note of liste) {
     try {

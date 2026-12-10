@@ -96,27 +96,45 @@ onBeforeUnmount(() => bitmap?.close?.());
 
 /* ---- Ziehen ------------------------------------------------------------ */
 
-function punktAus(e) {
-  const svg = buehne.value;
-  const p = svg.createSVGPoint();
+// Gegriffen wird nicht nur auf dem Punkt: Ein Druck irgendwo bis GREIF_PX
+// daneben nimmt die nächste Ecke, auch im Rand rund ums Bild -- dort liegen
+// die Punkte, wenn das Blatt bis an den Bildrand reicht. Die Ecke behält
+// ihren Abstand zum Finger, statt unter ihn zu springen.
+const GREIF_PX = 56;
+let versatz = { x: 0, y: 0 };
+
+function imBild(e) {
+  const p = buehne.value.createSVGPoint();
   p.x = e.clientX;
   p.y = e.clientY;
-  const q = p.matrixTransform(svg.getScreenCTM().inverse());
-  return {
-    x: Math.max(0, Math.min(groesse.value.width, q.x)),
-    y: Math.max(0, Math.min(groesse.value.height, q.y)),
-  };
+  return p.matrixTransform(buehne.value.getScreenCTM().inverse());
 }
 
-function greifen(i, e) {
-  gezogen.value = i;
-  e.target.setPointerCapture?.(e.pointerId);
+function greifen(e) {
+  const ctm = buehne.value?.getScreenCTM();
+  if (!ctm || !sichtbar.value.length) return;
+  let naechste = -1;
+  let abstand = GREIF_PX;
+  sichtbar.value.forEach((p, i) => {
+    const d = Math.hypot(ctm.a * p.x + ctm.e - e.clientX, ctm.d * p.y + ctm.f - e.clientY);
+    if (d <= abstand) { naechste = i; abstand = d; }
+  });
+  if (naechste < 0) return;
+  e.preventDefault();
+  const q = imBild(e);
+  versatz = { x: sichtbar.value[naechste].x - q.x, y: sichtbar.value[naechste].y - q.y };
+  gezogen.value = naechste;
+  e.currentTarget.setPointerCapture?.(e.pointerId);
   ziehen(e);
 }
 
 function ziehen(e) {
   if (gezogen.value < 0) return;
-  const imGedrehten = punktAus(e);
+  const q = imBild(e);
+  const imGedrehten = {
+    x: Math.max(0, Math.min(groesse.value.width, q.x + versatz.x)),
+    y: Math.max(0, Math.min(groesse.value.height, q.y + versatz.y)),
+  };
   const [imOriginal] = insOriginal(breite.value, hoehe.value, einstellung.value, [imGedrehten]);
   ecken.value = ecken.value.map((p, i) => (i === gezogen.value ? imOriginal : p));
   lupeZeichnen(imGedrehten);
@@ -183,16 +201,22 @@ const ergebnis = () => ({
     <div class="flex-1 min-h-0 flex items-center justify-center p-3 relative">
       <p v-if="fehler" class="text-sm font-bold text-rose-300">{{ fehler }}</p>
       <Loader2 v-else-if="!breite" class="w-8 h-8 text-white/70 animate-spin" />
-      <div v-show="breite && !fehler" class="relative inline-block max-w-full max-h-full">
-        <canvas ref="vorschau" class="block max-w-full max-h-[calc(100dvh-15rem)] w-auto h-auto" />
+      <!-- Der Rand (p-6) gehört zur Greiffläche: Punkte am Bildrand ragen
+           hinein und lassen sich dort fassen. -->
+      <div
+        v-show="breite && !fehler"
+        class="relative inline-block max-w-full max-h-full p-6 touch-none"
+        @pointerdown="greifen"
+        @pointermove="ziehen"
+        @pointerup="loslassen"
+        @pointercancel="loslassen"
+      >
+        <canvas ref="vorschau" class="block max-w-full max-h-[calc(100dvh-18rem)] w-auto h-auto" />
         <svg
           ref="buehne"
-          class="absolute inset-0 w-full h-full touch-none"
+          class="absolute inset-6 w-[calc(100%-3rem)] h-[calc(100%-3rem)] overflow-visible pointer-events-none"
           :viewBox="`0 0 ${groesse.width} ${groesse.height}`"
           preserveAspectRatio="none"
-          @pointermove="ziehen"
-          @pointerup="loslassen"
-          @pointercancel="loslassen"
         >
           <g :stroke-width="linie / 2" stroke="rgba(255,255,255,0.25)">
             <line v-for="(r, i) in raster" :key="'v' + i" :x1="r.x" :y1="0" :x2="r.x" :y2="groesse.height" />
@@ -212,16 +236,14 @@ const ergebnis = () => ({
             :fill="gezogen === i ? '#a855f7' : 'rgba(168,85,247,0.55)'"
             stroke="#fff"
             :stroke-width="linie"
-            class="cursor-grab"
-            @pointerdown.prevent="greifen(i, $event)"
           />
         </svg>
         <canvas
           v-show="gezogen >= 0"
           ref="lupe"
           width="240" height="240"
-          class="absolute top-2 w-28 h-28 rounded-full border-2 border-white shadow-lg pointer-events-none"
-          :class="lupeRechts ? 'right-2' : 'left-2'"
+          class="absolute top-8 w-28 h-28 rounded-full border-2 border-white shadow-lg pointer-events-none"
+          :class="lupeRechts ? 'right-8' : 'left-8'"
         />
       </div>
     </div>

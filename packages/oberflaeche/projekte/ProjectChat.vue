@@ -2,7 +2,7 @@
 // Projekt-Chat: Verlauf mit Nachladen älterer Nachrichten, optimistischem
 // Senden (negative Temp-Id, bei Antwort ersetzt) und Löschen eigener
 // Nachrichten (Owner: aller). Lädt beim Mount; Ansehen setzt die Lesemarke.
-import { ref, watch, nextTick, onMounted } from 'vue';
+import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api } from './umgebung';
 import {
@@ -292,10 +292,16 @@ const onKeydown = (e) => {
   }
 };
 
+// Hat die App den Hub abgeglichen (app: ProjekteAnsicht.vue), stehen neue
+// Nachrichten im Speicher -- nachladen wie mit dem Knopf.
+const aufgefrischt = (e) => { if (e.detail?.projekt === props.projectId) refreshChat(); };
+
 onMounted(() => {
   loadChat();
   loadLinkCandidates();
+  window.addEventListener('openany:hub-aufgefrischt', aufgefrischt);
 });
+onBeforeUnmount(() => window.removeEventListener('openany:hub-aufgefrischt', aufgefrischt));
 </script>
 
 <template>

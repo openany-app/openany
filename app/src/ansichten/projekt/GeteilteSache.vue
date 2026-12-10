@@ -4,17 +4,20 @@
  * (docs/plan-dateien-e2e.md, 7c). NUR ANSEHEN: Die Köpfe kommen verschlüsselt
  * vom Server und gehen auf diesem Gerät auf (dateiteilen.rs); Vorschauen und
  * Originale holt die App erst, wenn sie gebraucht werden, und legt sie in
- * ihre Ablage. „Übernehmen" legt eine eigene Kopie unter „Aus Hubs" ab.
+ * ihre Ablage. „Übernehmen" legt eine eigene Kopie unter „Aus Hubs" ab,
+ * „Herunterladen" legt sie aufs Gerät -- wie im Speicher, auch aus dem
+ * PDF-Betrachter und der großen Bildansicht.
  */
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { convertFileSrc } from '@tauri-apps/api/core';
-import { Loader2, AlertTriangle, Folder, FileText, Image as ImageIcon, ChevronLeft, Download } from 'lucide-vue-next';
+import { Loader2, AlertTriangle, Folder, FileText, Image as ImageIcon, ChevronLeft, Download, FolderInput } from 'lucide-vue-next';
 import BaseModal from '@oberflaeche/base/BaseModal.vue';
 import PdfBetrachter from '@oberflaeche/speicher/PdfBetrachter.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { projekteQuelle as quelle } from '../../quellen/projekte';
 import { einsortieren, mimeAus } from '../../quellen/ablage';
+import { ablegen } from '../../aufsGeraet';
 import ZurueckSchliesst from '@oberflaeche/base/ZurueckSchliesst.vue';
 
 const { t } = useI18n();
@@ -127,6 +130,18 @@ async function uebernehmen(d) {
   }
 }
 
+async function herunterladen(d) {
+  arbeitet.value = d.uuid;
+  try {
+    const bytes = await quelle.freigabeBytes(props.projekt, props.sache.uuid, d.uuid);
+    await ablegen(new Blob([bytes], { type: d.mime || mime(d) }), d.name);
+  } catch (e) {
+    toast.error(String(e));
+  } finally {
+    arbeitet.value = null;
+  }
+}
+
 onMounted(laden);
 onBeforeUnmount(() => { bild.value = null; });
 </script>
@@ -181,11 +196,18 @@ onBeforeUnmount(() => { bild.value = null; });
               </span>
             </button>
             <Loader2 v-if="arbeitet === d.uuid" class="w-4 h-4 animate-spin text-leise" />
-            <button v-else type="button" class="text-leise hover:text-marke cursor-pointer"
-                    :title="t('app.freigabe.uebernehmenTitel')" :aria-label="t('app.freigabe.uebernehmenTitel')"
-                    @click="uebernehmen(d)">
-              <Download class="w-4 h-4" />
-            </button>
+            <template v-else>
+              <button type="button" class="text-leise hover:text-marke cursor-pointer"
+                      :title="t('common.download')" :aria-label="t('common.download')"
+                      @click="herunterladen(d)">
+                <Download class="w-4 h-4" />
+              </button>
+              <button type="button" class="text-leise hover:text-marke cursor-pointer"
+                      :title="t('app.freigabe.uebernehmenTitel')" :aria-label="t('app.freigabe.uebernehmenTitel')"
+                      @click="uebernehmen(d)">
+                <FolderInput class="w-4 h-4" />
+              </button>
+            </template>
           </li>
         </ul>
 
@@ -200,6 +222,7 @@ onBeforeUnmount(() => { bild.value = null; });
       <div class="flex items-center justify-between gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] mt-6 text-white">
         <span class="text-sm truncate">{{ bild.name }}</span>
         <div class="flex gap-4 text-sm font-bold">
+          <button type="button" class="cursor-pointer" @click="herunterladen(bild)">{{ t('common.download') }}</button>
           <button type="button" class="cursor-pointer" @click="uebernehmen(bild)">{{ t('app.freigabe.uebernehmen') }}</button>
           <button type="button" class="cursor-pointer" @click="bild = null">{{ t('common.close') }}</button>
         </div>
@@ -207,6 +230,17 @@ onBeforeUnmount(() => { bild.value = null; });
       <img :src="bild.url" :alt="bild.name" class="flex-1 min-h-0 object-contain" />
     </div>
 
-    <PdfBetrachter v-if="pdf" :name="pdf.name" :laden="() => quelle.freigabeBytes(projekt, sache.uuid, pdf.uuid)" @close="pdf = null" />
+    <PdfBetrachter v-if="pdf" :name="pdf.name" :laden="() => quelle.freigabeBytes(projekt, sache.uuid, pdf.uuid)" @close="pdf = null">
+      <template #aktionen>
+        <button type="button" class="p-2 rounded-xl text-fliess hover:bg-auflage transition-colors cursor-pointer"
+                :title="t('common.download')" :aria-label="t('common.download')" @click="herunterladen(pdf)">
+          <Download class="w-5 h-5" />
+        </button>
+        <button type="button" class="p-2 rounded-xl text-fliess hover:bg-auflage transition-colors cursor-pointer"
+                :title="t('app.freigabe.uebernehmenTitel')" :aria-label="t('app.freigabe.uebernehmenTitel')" @click="uebernehmen(pdf)">
+          <FolderInput class="w-5 h-5" />
+        </button>
+      </template>
+    </PdfBetrachter>
   </BaseModal>
 </template>

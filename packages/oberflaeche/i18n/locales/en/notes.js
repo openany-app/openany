@@ -63,6 +63,9 @@ export default {
   createNoteFailed: 'Failed to create the note.',
   deleteNoteFailed: 'Failed to delete the note.',
   confirmMoveToTrash: 'Move "{name}" to trash?',
+  // In einer fremden geteilten Mappe (Hubs)
+  confirmMoveToTrashVon: 'Move “{name}” to {von}’s trash? Only {von} can restore it.',
+  auswahlLoeschenVon: 'Move {count} items to {von}’s trash? Only {von} can restore them.',
   moveToTrashTitle: 'Move to trash?',
   moveAction: 'Move',
   moveFailed: 'Move failed.',

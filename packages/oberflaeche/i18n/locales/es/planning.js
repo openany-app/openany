@@ -5,7 +5,8 @@ export default {
     titel: 'Board',
   },
   kalender: {
-    teilenHinweis: 'Con «ver», los miembros ven las citas de este calendario; con «editar», también pueden crearlas, cambiarlas y borrarlas. El calendario en sí solo lo cambias tú. Los calendarios suscritos solo se comparten en persona.',
+    teilenHinweis: 'Con «ver», los miembros ven las citas de este calendario; con «editar», también pueden crearlas, cambiarlas y borrarlas. El calendario en sí solo lo cambias tú.',
+    aboHinweis: 'Una suscripción se comparte solo para ver: los miembros reciben su dirección y obtienen las citas ellos mismos, aunque tu dispositivo esté apagado.',
     beenden: 'Dejar de compartir',
     beendenFrage: '¿Dejar de compartir «{name}» en este hub? Las citas desaparecen para todos los miembros; tu calendario se queda.',
   },

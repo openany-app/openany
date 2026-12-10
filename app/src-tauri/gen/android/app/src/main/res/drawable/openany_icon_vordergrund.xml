@@ -1,17 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Vordergrund des adaptiven Icons: weißer Ring und weißer Punkt auf der
-     schwarzen Kachel, im Verhältnis wie icons/quelle.png. Der Ring hat
-     außen 30 dp Radius und bleibt damit im sichtbaren Kreis von 33 dp
-     (72 dp Ausschnitt), auch bei runden Launchern. -->
+<!-- Vordergrund des adaptiven Icons: eine Korona wie bei einer
+     Sonnenfinsternis – weiß am Rand des schwarzen Kreises, nach außen
+     verblassend –, darin der weiße Punkt (Tiffy, 10.12.2026; Quelle der
+     übrigen Größen: icons/quelle.png). Die Korona endet bei 32,5 dp und bleibt
+     im sichtbaren Kreis von 33 dp, auch bei runden Launchern. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Ring: äußerer Kreis minus innerer (evenOdd). -->
-    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
-        android:pathData="M54,24 A30,30 0 1,1 54,84 A30,30 0 1,1 54,24 Z M54,29.4 A24.6,24.6 0 1,0 54,78.6 A24.6,24.6 0 1,0 54,29.4 Z" />
+    <!-- Korona: Verlauf von Weiß am Kreisrand bis durchsichtig. -->
+    <path android:pathData="M54,21.50 A32.50,32.50 0 1,1 54,86.50 A32.50,32.50 0 1,1 54,21.50 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="54"
+                android:gradientRadius="32.50">
+                <item android:offset="0.6316" android:color="#FFFFFFFF" />
+                <item android:offset="0.6474" android:color="#F2FFFFFF" />
+                <item android:offset="0.6789" android:color="#B2FFFFFF" />
+                <item android:offset="0.7368" android:color="#6BFFFFFF" />
+                <item android:offset="0.8158" android:color="#33FFFFFF" />
+                <item android:offset="0.9079" android:color="#12FFFFFF" />
+                <item android:offset="1.0000" android:color="#00FFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Der schwarze Kreis, wie die Kachel -->
+    <path android:fillColor="#111111" android:pathData="M54,33.47 A20.53,20.53 0 1,1 54,74.53 A20.53,20.53 0 1,1 54,33.47 Z" />
     <!-- Punkt -->
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M54,45.8 A8.2,8.2 0 1,1 54,62.2 A8.2,8.2 0 1,1 54,45.8 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M54,47.16 A6.84,6.84 0 1,1 54,60.84 A6.84,6.84 0 1,1 54,47.16 Z" />
 </vector>

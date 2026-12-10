@@ -63,6 +63,9 @@ export default {
   createNoteFailed: 'No se pudo crear la nota.',
   deleteNoteFailed: 'Error al eliminar la nota.',
   confirmMoveToTrash: '¿Mover «{name}» a la papelera?',
+  // In einer fremden geteilten Mappe (Hubs)
+  confirmMoveToTrashVon: '¿Mover «{name}» a la papelera de {von}? Solo {von} puede recuperarla.',
+  auswahlLoeschenVon: '¿Mover {count} elementos a la papelera de {von}? Solo {von} puede recuperarlos.',
   moveToTrashTitle: '¿A la papelera?',
   moveAction: 'Mover',
   moveFailed: 'No se pudo mover.',

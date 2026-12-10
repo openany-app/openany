@@ -10,8 +10,11 @@
 //! (`projektkalender.json`) -- so zeigt der eigene Kalender die geteilten
 //! Termine auch ohne Netz ([`fremde`]).
 //!
-//! **Abo-Kalender** teilen sich vorerst nur vor Ort: Ihre Termine reisen
-//! nicht ueber den Abgleich (`openany_sync::abo`).
+//! **Abo-Kalender** teilen ueber openany.de ihre ADRESSE: Sie steht
+//! verschluesselt im Kalenderkopf (`sync_url`), wie im eigenen Abgleich.
+//! Die Termine reisen nicht (`openany_sync::abo`) -- jedes Mitglied holt den
+//! Feed selbst ([`feed_lesen`], hoechstens alle [`ABO_TAKT_MIN`] Minuten)
+//! und liest nur, auch mit „bearbeiten“.
 //!
 //! **Vor Ort (E7, docs/plan-projekte-eine-art.md):** Ein geteilter Kalender
 //! ist zugleich eine Freigabe der Art `calendar` in der Liste des Projekts;
@@ -26,6 +29,7 @@ use std::sync::Arc;
 
 use openany_client::{Art, Eintrag, Method, OpenanyClient, OpenanyError, Terminfelder, Was};
 use openany_store::Termin;
+use openany_sync::{ics_lesen, Feedquelle, UeberDasNetz};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
@@ -60,7 +64,13 @@ pub(crate) struct Geteilt {
     pub stufe: String,
     /// uuid → die neun Felder.
     pub termine: Vec<(String, Map<String, Value>)>,
+    /// Ein Abo: wann DIESES Geraet den Feed zuletzt geholt hat (sonst leer).
+    #[serde(default)]
+    pub abo_geholt: Option<String>,
 }
+
+/// So oft holt ein Mitglied den Feed eines geteilten Abos hoechstens.
+const ABO_TAKT_MIN: i64 = 30;
 
 fn nur_ansehen() -> String {
     "view".into()
@@ -170,19 +180,19 @@ pub async fn projekt_kalender_teilen(
     kalender: String,
     stufe: Option<String>,
 ) -> Result<String, String> {
-    let stufe = stufe.unwrap_or_else(nur_ansehen);
+    let mut stufe = stufe.unwrap_or_else(nur_ansehen);
     if !matches!(stufe.as_str(), "view" | "edit") {
         return Err("Unknown level.".into());
     }
-    let mit_server = auf_server(&zustand, &projekt).await?;
-    // Ein Abo geht (noch) nicht ueber openany.de -- dann gar nicht teilen,
-    // statt nur halb.
-    if mit_server {
+    // Ein Abo ist nur zu lesen -- auch fuer Mitglieder: Was sie eintrügen,
+    // waere beim naechsten Abruf des Feeds fort.
+    {
         let speicher = zustand.speicher.lock().await;
         if lebender_kalender(&speicher, &kalender).is_some_and(|k| k.abo_url.is_some()) {
-            return Err("Subscribed calendars can only be shared nearby for now.".into());
+            stufe = nur_ansehen();
         }
     }
+    let mit_server = auf_server(&zustand, &projekt).await?;
     vor_ort_freigeben(&zustand, &projekt, &kalender, true).await?;
     if !mit_server {
         return Ok(format!("{VOR_ORT}{kalender}"));
@@ -204,13 +214,14 @@ async fn server_teilen(
     let (name, termine) = {
         let speicher = zustand.speicher.lock().await;
         let k = lebender_kalender(&speicher, kalender).ok_or("This calendar no longer exists.")?;
-        if k.abo_url.is_some() {
-            return Err("Subscribed calendars can only be shared nearby for now.".into());
-        }
-        (
-            k.name,
-            speicher.termine_im_kalender(kalender).map_err(text)?,
-        )
+        // Von einem Abo geht nur der Kopf mit der Adresse hinaus; die
+        // Termine holt jedes Mitglied selbst (`feed_lesen`).
+        let termine = if k.abo_url.is_some() {
+            Vec::new()
+        } else {
+            speicher.termine_im_kalender(kalender).map_err(text)?
+        };
+        (k.name, termine)
     };
     let kopf = mappenteilen::Kopf {
         v: 1,
@@ -313,6 +324,7 @@ async fn vor_ort(zustand: &Zustand, projekt: &str) -> Vec<Geteilt> {
                 color: k.farbe,
                 stufe: nur_ansehen(),
                 termine: k.termine,
+                abo_geholt: None,
             })
         })
         .collect();
@@ -333,6 +345,7 @@ async fn vor_ort(zustand: &Zustand, projekt: &str) -> Vec<Geteilt> {
             color: k.farbe,
             stufe: nur_ansehen(),
             termine: k.termine,
+            abo_geholt: None,
         });
     }
     aus
@@ -490,8 +503,13 @@ async fn auffrischen_projekt(
             .await?
             .ok_or("This device has no key for this project yet.")?;
         let mut verz = Verzeichnisse::fuer_hub(zustand.as_ref(), client, projekt);
+        // Was zuletzt gelesen war: Ein Abo holt seinen Feed nicht jedes Mal.
+        let vorher = ablage_lesen(zustand)
+            .projekte
+            .remove(projekt)
+            .unwrap_or_default();
         for m in freigaben {
-            if let Some(g) = eine_lesen(client, projekt, &p, &m, &mut verz).await {
+            if let Some(g) = eine_lesen(client, projekt, &p, &m, &mut verz, &vorher).await {
                 neu.push(g);
             }
         }
@@ -519,6 +537,7 @@ async fn eine_lesen(
     p: &openany_direktpost::Kontoschluessel,
     m: &Value,
     verz: &mut Verzeichnisse<'_>,
+    vorher: &[Geteilt],
 ) -> Option<Geteilt> {
     let freigabe = m.get("uuid")?.as_str()?;
     let besitzer = m.get("besitzer_name")?.as_str()?;
@@ -543,6 +562,30 @@ async fn eine_lesen(
     let kal_eintrag = eintrag(Art::Kalender, &kal_uuid, k);
     let ed = verz.ed25519(besitzer, k.get("geraet")?.as_i64()?).await?;
     let kal = kalenderschloss::kalender_oeffnen_mit(&s, &ed, &kal_eintrag)?;
+    let eigen = m.get("eigen").and_then(Value::as_bool) == Some(true);
+    let name = kal.text("name").unwrap_or_default().to_string();
+    let color = kal.text("color").unwrap_or_default().to_string();
+
+    // Ein Abo: Die Adresse kam im Kopf, die Termine holt dieses Geraet selbst.
+    if let Some(url) = kal.text("sync_url").filter(|u| !u.trim().is_empty()) {
+        let alt = vorher.iter().find(|g| g.uuid == freigabe);
+        let (termine, abo_geholt) = if eigen {
+            (Vec::new(), None)
+        } else {
+            feed_lesen(url, alt).await
+        };
+        return Some(Geteilt {
+            uuid: freigabe.to_string(),
+            kalender: kal_uuid,
+            von_name: besitzer.to_string(),
+            eigen,
+            name,
+            color,
+            stufe: nur_ansehen(),
+            termine,
+            abo_geholt,
+        });
+    }
 
     let mut termine = Vec::new();
     for t in voll
@@ -573,16 +616,71 @@ async fn eine_lesen(
         uuid: freigabe.to_string(),
         kalender: kal_uuid,
         von_name: besitzer.to_string(),
-        eigen: m.get("eigen").and_then(Value::as_bool) == Some(true),
-        name: kal.text("name").unwrap_or_default().to_string(),
-        color: kal.text("color").unwrap_or_default().to_string(),
+        eigen,
+        name,
+        color,
         stufe: m
             .get("stufe")
             .and_then(Value::as_str)
             .unwrap_or("view")
             .to_string(),
         termine,
+        abo_geholt: None,
     })
+}
+
+/// Den Feed eines geteilten Abos lesen -- hoechstens alle [`ABO_TAKT_MIN`]
+/// Minuten; dazwischen, und wenn der Abruf scheitert, gilt das zuletzt
+/// Gelesene. Die Kennung eines Termins ist sein `UID` (ohne `:`, das die
+/// Kennung `p:<freigabe>:<termin>` trennt), sonst seine Stelle im Feed.
+async fn feed_lesen(
+    url: &str,
+    alt: Option<&Geteilt>,
+) -> (Vec<(String, Map<String, Value>)>, Option<String>) {
+    let jetzt = chrono::Local::now();
+    let frisch = alt
+        .and_then(|g| g.abo_geholt.as_deref())
+        .and_then(|z| chrono::DateTime::parse_from_rfc3339(z).ok())
+        .is_some_and(|z| jetzt.signed_duration_since(z) < chrono::Duration::minutes(ABO_TAKT_MIN));
+    let bisher = || {
+        alt.map(|g| (g.termine.clone(), g.abo_geholt.clone()))
+            .unwrap_or_default()
+    };
+    if frisch {
+        return bisher();
+    }
+    let Ok(quelle) = UeberDasNetz::neu() else {
+        return bisher();
+    };
+    let text = match quelle.holen(url).await {
+        Ok(t) if t.contains("BEGIN:VCALENDAR") => t,
+        _ => return bisher(),
+    };
+    let termine = ics_lesen(&text)
+        .termine
+        .into_iter()
+        .enumerate()
+        .map(|(i, t)| (abo_kennung(&t.uid, i), t.felder.als_eintrag()))
+        .collect();
+    (termine, Some(jetzt.to_rfc3339()))
+}
+
+fn abo_kennung(uid: &str, stelle: usize) -> String {
+    let sauber: String = uid
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "-_.@".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if sauber.is_empty() {
+        format!("feed-{stelle}")
+    } else {
+        sauber
+    }
 }
 
 /// Ein Chiffrat vom Server als Eintrag, wie [`kalenderschloss`] ihn oeffnet.
@@ -878,7 +976,16 @@ mod tests {
             color: "#123456".into(),
             stufe: nur_ansehen(),
             termine: Vec::new(),
+            abo_geholt: None,
         }
+    }
+
+    #[test]
+    fn abo_kennung_ohne_trenner() {
+        assert_eq!(abo_kennung("a:b/c@beispiel.test", 3), "a_b_c@beispiel.test");
+        assert_eq!(abo_kennung("", 3), "feed-3");
+        let id = format!("p:f-1:{}", abo_kennung("x:y", 0));
+        assert_eq!(termin_kennung(&id), Some(("f-1", "x_y")));
     }
 
     #[test]

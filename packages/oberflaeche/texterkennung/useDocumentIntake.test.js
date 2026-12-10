@@ -195,3 +195,35 @@ describe('abbrechen', () => {
     expect(uploadFile.mock.calls.map((c) => c[1].name)).toEqual(['a.pdf']);
   });
 });
+
+describe('Name eines Scans', async () => {
+  const { kameraName, scanZeit } = await import('./useDocumentIntake');
+
+  it('erkennt Namen, die die Kamera vergibt', () => {
+    for (const n of ['IMG_20261210_143200.jpg', 'PXL_20261210_143200123.jpg', 'DSC01234.JPG', '1000012345.jpg', 'image.jpeg', 'Foto_20261210_143200.jpg', '20261210_143200.jpg', 'IMG_1234 (1).jpg']) {
+      expect(kameraName(n), n).toBe(true);
+    }
+  });
+
+  it('lässt selbst vergebene Namen stehen', () => {
+    for (const n of ['Mietvertrag.jpg', 'Rechnung 2026.png', 'IMG Brief Oma.jpg']) {
+      expect(kameraName(n), n).toBe(false);
+    }
+  });
+
+  it('schreibt die Zeit ohne Doppelpunkt', () => {
+    expect(scanZeit(new Date(2026, 11, 10, 14, 32))).toBe('2026-12-10 14.32');
+  });
+
+  it('nummeriert einzelne Dokumente hinter dem Namen', async () => {
+    const intake = useDocumentIntake(quelle);
+    await intake.verarbeite([foto('a.jpg'), foto('b.jpg')], 7, { name: 'Belege' });
+    expect(uploadFile.mock.calls.map((c) => c[1].name)).toEqual(['Belege 1.pdf', 'Belege 2.pdf']);
+  });
+
+  it('gibt einem einzelnen Foto den Namen ohne Nummer', async () => {
+    const intake = useDocumentIntake(quelle);
+    await intake.verarbeite([foto('IMG_1.jpg')], 7, { zusammen: true, name: 'Mietvertrag' });
+    expect(uploadFile.mock.calls.map((c) => c[1].name)).toEqual(['Mietvertrag.pdf']);
+  });
+});

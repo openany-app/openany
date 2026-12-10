@@ -191,13 +191,19 @@ defineExpose({ zaehlerAktualisieren });
 const FREIGABEN_GEAENDERT = 'openany:kalender-geteilt';
 const freigabenGeaendert = () => zaehlerAktualisieren();
 
+// Die App hat den Hub abgeglichen: Zähler (Chat, Freigaben) nachziehen.
+const HUB_AUFGEFRISCHT = 'openany:hub-aufgefrischt';
+const aufgefrischt = (e) => { if (e.detail?.projekt === props.projectId) zaehlerAktualisieren(); };
+
 onMounted(() => {
   loadProject();
   window.addEventListener(FREIGABEN_GEAENDERT, freigabenGeaendert);
+  window.addEventListener(HUB_AUFGEFRISCHT, aufgefrischt);
 });
 
 onUnmounted(() => {
   window.removeEventListener(FREIGABEN_GEAENDERT, freigabenGeaendert);
+  window.removeEventListener(HUB_AUFGEFRISCHT, aufgefrischt);
 });
 </script>
 

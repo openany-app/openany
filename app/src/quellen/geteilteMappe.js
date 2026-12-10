@@ -8,8 +8,9 @@
  * daraus selbst. Gespeichert wird je Notiz, mit der Basis, auf der die
  * Änderung beruht -- war jemand schneller, legt die App eine Kopie daneben.
  *
- * Mit der Stufe „ansehen" ist alles nur zu lesen. Löschen gibt es in einer
- * fremden Mappe nicht, auch nicht mit „bearbeiten".
+ * Mit der Stufe „ansehen" ist alles nur zu lesen. Mit „bearbeiten" lässt
+ * sich jede Notiz löschen und innerhalb der Mappe verschieben; gelöscht
+ * kommt sie in den Papierkorb der Besitzerin (`papierkorbVon`).
  *
  * JEDER `invoke` STEHT AUF EINER ZEILE mit einfachen Schlüsseln (verdrahtung.rs).
  */
@@ -24,7 +25,7 @@ const alsFehler = (text) => Object.assign(new Error(text), { response: { status:
 
 const TAG = /(?:^|\s)#([\p{L}][\p{L}\p{N}_/-]{0,49})/gu;
 
-export function geteilteMappeQuelle(projekt, freigabe, { beiKonflikt, stufe = null } = {}) {
+export function geteilteMappeQuelle(projekt, freigabe, { beiKonflikt, stufe = null, papierkorbVon = null } = {}) {
   let stand = null; // { pfad, name, stufe, notizen }
   const mappenIds = new Map(); // Pfad -> Zahl (die Arbeitsfläche rechnet mit Zahlen)
 
@@ -95,9 +96,22 @@ export function geteilteMappeQuelle(projekt, freigabe, { beiKonflikt, stufe = nu
     updateNote: async (id, d) => {
       await bereit();
       const n = stand.notizen.find((x) => x.zk_id === id);
-      return speichern(id, d.title ?? n?.title ?? '', d.content ?? n?.content ?? '', n?.folder ?? stand.pfad);
+      // Verschieben: nur in Unterordner derselben Mappe (andere kennt sie nicht).
+      const mappe = d.note_folder_id !== undefined ? pfadVon(d.note_folder_id) : (n?.folder ?? stand.pfad);
+      return speichern(id, d.title ?? n?.title ?? '', d.content ?? n?.content ?? '', mappe);
     },
-    // Kein deleteNote: Die Arbeitsfläche zeigt dann weder Verschieben noch Löschen.
+    // Löschen nur mit „bearbeiten“ -- ohne deleteNote zeigt die Arbeitsfläche
+    // weder Verschieben noch Löschen.
+    ...(stufe === 'edit' ? {
+      deleteNote: async (id) => {
+        if (!darfSchreiben()) throw alsFehler(t('app.mappe.nurAnsehen'));
+        await invoke('projekt_mappe_notiz_loeschen', { projekt, freigabe, zkId: id }).catch((e) => { throw alsFehler(String(e)); });
+        await laden();
+        return antwort(null);
+      },
+      // Wohin Gelöschtes kommt, wenn es nicht die eigene Mappe ist.
+      papierkorbVon,
+    } : {}),
 
     // Gemeinsam schreiben vor Ort (docs/plan-whiteboard.md, W3a): nur, wo
     // die Mappe zum Bearbeiten geteilt ist. Ist das Gerät, das sie teilt,

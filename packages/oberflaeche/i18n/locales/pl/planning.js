@@ -5,7 +5,8 @@ export default {
     titel: 'Board',
   },
   kalender: {
-    teilenHinweis: 'Z opcją „podgląd” członkowie widzą wydarzenia z tego kalendarza, z opcją „edycja” mogą je też dodawać, zmieniać i usuwać. Sam kalendarz zmieniasz tylko ty. Kalendarze subskrybowane udostępnisz tylko w pobliżu.',
+    teilenHinweis: 'Z opcją „podgląd” członkowie widzą wydarzenia z tego kalendarza, z opcją „edycja” mogą je też dodawać, zmieniać i usuwać. Sam kalendarz zmieniasz tylko ty.',
+    aboHinweis: 'Subskrypcję udostępniasz tylko do podglądu: członkowie dostają jej adres i sami pobierają wydarzenia – nawet gdy twoje urządzenie jest wyłączone.',
     beenden: 'Zakończ udostępnianie',
     beendenFrage: 'Przestać udostępniać „{name}” w tym hubie? Wydarzenia znikną u wszystkich członków; twój kalendarz zostaje.',
   },

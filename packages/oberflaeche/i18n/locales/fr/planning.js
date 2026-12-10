@@ -5,7 +5,8 @@ export default {
     titel: 'Board',
   },
   kalender: {
-    teilenHinweis: 'Avec « voir », les membres voient les rendez-vous de cet agenda ; avec « modifier », ils peuvent aussi en ajouter, les changer et les supprimer. Toi seul modifies l’agenda lui-même. Les agendas abonnés ne se partagent qu’à proximité.',
+    teilenHinweis: 'Avec « voir », les membres voient les rendez-vous de cet agenda ; avec « modifier », ils peuvent aussi en ajouter, les changer et les supprimer. Toi seul modifies l’agenda lui-même.',
+    aboHinweis: 'Un abonnement se partage en lecture seule : les membres reçoivent son adresse et récupèrent eux-mêmes les rendez-vous – même quand ton appareil est éteint.',
     beenden: 'Arrêter le partage',
     beendenFrage: 'Ne plus partager « {name} » dans ce hub ? Les rendez-vous disparaissent pour tous les membres ; ton agenda reste.',
   },

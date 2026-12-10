@@ -5,7 +5,8 @@ export default {
     titel: 'Board',
   },
   kalender: {
-    teilenHinweis: 'Com «ver», os membros veem os eventos deste calendário; com «editar», também os podem criar, alterar e apagar. O calendário em si só tu o alteras. Os calendários subscritos só se partilham por perto.',
+    teilenHinweis: 'Com «ver», os membros veem os eventos deste calendário; com «editar», também os podem criar, alterar e apagar. O calendário em si só tu o alteras.',
+    aboHinweis: 'Uma subscrição partilha-se só para ver: os membros recebem o endereço e vão buscar os eventos eles próprios – mesmo com o teu dispositivo desligado.',
     beenden: 'Deixar de partilhar',
     beendenFrage: 'Deixar de partilhar «{name}» neste hub? Os eventos desaparecem para todos os membros; o teu calendário fica.',
   },

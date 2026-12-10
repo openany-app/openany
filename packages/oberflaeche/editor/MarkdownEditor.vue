@@ -15,6 +15,8 @@ import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import Wikilink from './Wikilink';
 import DeutscheAnfuehrungszeichen from './DeutscheAnfuehrungszeichen';
 import LinkModal from './LinkModal.vue';
+import { FormelAnzeige } from './FormelAnzeige';
+import TabellenGriffe from './TabellenGriffe.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import {
   Bold, Italic, Strikethrough, Heading1, Heading2, Heading3,
@@ -138,6 +140,8 @@ const buildExtensions = () => [
   TableRow,
   TableHeader,
   TableCell,
+  // „=SUMME(B2:B4)“ in einer Zelle: das Ergebnis zeigen (editor/formeln.js).
+  FormelAnzeige.configure({ sprache: () => locale.value, erklaerung: (art) => t(`editor.formel.${art}`) }),
   // Sprachabhaengig, deshalb als Funktion: beim Umstellen der Sprache wird der
   // Editor nicht neu gebaut, die Regel fragt bei jedem " neu nach.
   DeutscheAnfuehrungszeichen.configure({ istDeutsch: () => locale.value === 'de' }),
@@ -149,6 +153,8 @@ const buildExtensions = () => [
 // --- [[-Autocomplete (nur mit wikilinks-Prop) ---
 // Zeigt beim Tippen von "[[query" eine Titel-Auswahl an der Cursor-Position.
 const rootEl = ref(null);
+// Der scrollende Inhalt: Dort hängen die Griffe der Tabelle (TabellenGriffe.vue).
+const inhaltEl = ref(null);
 const wikiSuggest = ref(null); // { items, from, active, top, left }
 
 const closeWikiSuggest = () => { wikiSuggest.value = null; };
@@ -733,8 +739,9 @@ defineExpose({ undo, redo, insertImageAsset, insertFileAsset, quelltextUmschalte
     <pre v-if="showSource" class="flex-1 min-h-0 overflow-auto m-0 p-6 font-mono text-sm leading-relaxed text-fliess whitespace-pre-wrap break-words select-text">{{ rawMarkdown }}</pre>
 
     <!-- WYSIWYG / Lese-Ansicht -->
-    <div v-show="!showSource" class="flex-1 overflow-y-auto md-editor-content" :class="readOnly ? 'is-readonly' : ''" @mousedown="daneben">
+    <div v-show="!showSource" ref="inhaltEl" class="relative flex-1 overflow-y-auto md-editor-content" :class="readOnly ? 'is-readonly' : ''" @mousedown="daneben">
       <EditorContent :editor="editor" class="h-full" />
+      <TabellenGriffe v-if="!readOnly" :editor="editor" :behaelter="inhaltEl" />
     </div>
 
     <!-- [@-Zitier-Autocomplete-Dropdown -->
@@ -895,6 +902,10 @@ defineExpose({ undo, redo, insertImageAsset, insertFileAsset, quelltextUmschalte
 .md-editor-content .ProseMirror table { border-collapse: collapse; width: 100%; margin: 0.5em 0; overflow: hidden; }
 .md-editor-content .ProseMirror :is(td, th) { border: 1px solid #e2e8f0; padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
 .md-editor-content .ProseMirror th { background: #f8fafc; font-weight: 700; }
+/* Formeln (FormelAnzeige.js): die Formel versteckt, das Ergebnis daneben. */
+.md-editor-content .ProseMirror .formel-roh { display: none; }
+.md-editor-content .ProseMirror .formel-wert { font-variant-numeric: tabular-nums; cursor: text; }
+.md-editor-content .ProseMirror .formel-fehler { color: #e11d48; font-weight: 600; }
 .dark .md-editor-content .ProseMirror :is(td, th) { border-color: #404040; }
 .dark .md-editor-content .ProseMirror th { background: #262626; }
 .md-editor-content.is-readonly .ProseMirror { padding-top: 1.5rem; }

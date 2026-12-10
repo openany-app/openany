@@ -9,7 +9,7 @@
  * Server-Projekte: Mitglieder und Chat über den Server, der Chat
  * Ende-zu-Ende verschlüsselt (docs/plan-projektchat-e2e.md).
  */
-import { ref, computed, watch, onMounted, inject } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, inject, provide } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Orbit, ArrowDownUp, Plus, Radar, Crown, Loader2, AlertTriangle, Cloud } from 'lucide-vue-next';
 import ModulePage from '@oberflaeche/base/ModulePage.vue';
@@ -107,6 +107,41 @@ async function anlegen() {
     legtAn.value = false;
   }
 }
+
+/*
+ * DER OFFENE HUB GLEICHT SICH SELBST AB, leise (App.vue `hubLeiseAbgleichen`):
+ * beim Öffnen, jede Minute, solange er offen und zu sehen ist, und kurz
+ * nach einer eigenen Handlung darin (`openany:hub-angestossen`, etwa Teilen).
+ * Danach ziehen Freigaben, Chat und Zähler nach (HUB_AUFGEFRISCHT). Lokale
+ * Hubs gleichen sich vor Ort ab (nahtakt.rs).
+ */
+const HUB_TAKT_MS = 60 * 1000;
+const HUB_AUFGEFRISCHT = 'openany:hub-aufgefrischt';
+const hubLeise = inject('openany:hub-leise', null);
+let takt = null;
+let anstoss = null;
+
+async function leiseAbgleichen() {
+  const p = offenes.value;
+  if (!p || p.lokal || !hubLeise || document.visibilityState !== 'visible') return;
+  if (await hubLeise(p.id)) window.dispatchEvent(new CustomEvent(HUB_AUFGEFRISCHT, { detail: { projekt: p.id } }));
+}
+provide('openany:hub-angestossen', () => {
+  clearTimeout(anstoss);
+  anstoss = setTimeout(leiseAbgleichen, 1500);
+});
+watch(() => offenes.value?.id, () => {
+  clearInterval(takt);
+  takt = null;
+  if (offenes.value && !offenes.value.lokal) {
+    leiseAbgleichen();
+    takt = setInterval(leiseAbgleichen, HUB_TAKT_MS);
+  }
+});
+onBeforeUnmount(() => {
+  clearInterval(takt);
+  clearTimeout(anstoss);
+});
 
 // Derselbe Abgleich wie im Menü: Konto, alle Hubs, Geräte in der Nähe.
 const abgleichenAlle = inject('openany:abgleichen');

@@ -65,6 +65,9 @@ export default {
   createNoteFailed: 'Notiz konnte nicht erstellt werden.',
   deleteNoteFailed: 'Fehler beim Löschen der Notiz.',
   confirmMoveToTrash: '"{name}" in den Papierkorb verschieben?',
+  // In einer fremden geteilten Mappe (Hubs)
+  confirmMoveToTrashVon: '„{name}“ in den Papierkorb von {von} legen? Zurückholen kann sie nur {von}.',
+  auswahlLoeschenVon: '{count} Einträge in den Papierkorb von {von} legen? Zurückholen kann sie nur {von}.',
   moveToTrashTitle: 'In den Papierkorb?',
   moveAction: 'Verschieben',
   moveFailed: 'Verschieben fehlgeschlagen.',

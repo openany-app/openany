@@ -17,7 +17,7 @@ import { ScanText } from 'lucide-vue-next';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { useConfirm } from '@oberflaeche/composables/useConfirm';
 import { ocrMoeglich, sprachenFuer } from './ocr/recognize';
-import { useDocumentIntake } from './useDocumentIntake';
+import { useDocumentIntake, kameraName, scanZeit } from './useDocumentIntake';
 import { useDocumentOcr, MAX_SEITEN } from './useDocumentOcr';
 
 /**
@@ -81,19 +81,19 @@ export function useTexterkennungImSpeicher(quelle, zone) {
   }
 
   /*
-   * Nach dem Bearbeiten: ein Foto gleich umwandeln, mehrere erst fragen, ob
+   * Nach dem Bearbeiten nach dem Namen fragen -- bei mehreren Fotos auch, ob
    * daraus ein mehrseitiges Dokument werden soll. Ein dreiseitiger Brief und
-   * drei Belege sehen von hier aus gleich aus.
+   * drei Belege sehen von hier aus gleich aus. Den Namen, den die Kamera dem
+   * Foto gab, schlägt die Frage nicht vor.
    */
-  async function bearbeitetFertig({ bilder, einstellungen }) {
+  function bearbeitetFertig({ bilder, einstellungen }) {
     bearbeiten.value = null;
     wartendeEinstellungen = einstellungen;
-    if (bilder.length === 1) {
-      await umwandeln(bilder, { zusammen: false });
-      return;
-    }
     wartendeBilder.value = bilder;
-    vorschlag.value = intake.ohneEndung(bilder[0].name);
+    const erstes = bilder[0].name;
+    vorschlag.value = kameraName(erstes)
+      ? t('documents.scanName', { zeit: scanZeit() })
+      : intake.ohneEndung(erstes);
     frage.value = bilder.length;
   }
 
@@ -197,7 +197,7 @@ export function useTexterkennungImSpeicher(quelle, zone) {
     bearbeitenAbbrechen,
     intakeStand: intake.stand,
     ocrStand: ocr.stand,
-    einzeln: () => umwandeln(wartendeBilder.value, { zusammen: false }),
+    einzeln: (name) => umwandeln(wartendeBilder.value, { zusammen: false, name }),
     zusammen: (name) => umwandeln(wartendeBilder.value, { zusammen: true, name }),
     umwandlungAbbrechen,
     ocrAbbrechen: ocr.abbrechen,

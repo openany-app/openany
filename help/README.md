@@ -46,6 +46,12 @@ The note editor works like a modern word processor: headings, lists, quotes, cod
 
 Saving is automatic: shortly after you stop typing, Openany saves the note and shows the save status in the toolbar. The created and last-modified dates are also shown under each note. On the phone the toolbar appears as a single scrollable row right above the keyboard as soon as you type in the text – so every tool is within reach without getting in the way while reading.
 
+### Tables and formulas
+
+When the cursor is in a table, the plus on the bottom edge adds a row and the one on the right edge a column. The menu at the top right of the cell inserts rows and columns anywhere and deletes them again.
+
+A cell that starts with an equals sign calculates: =SUM(B2:B5), =B2*C2 or =ROUND(B6/3; 2). Columns are A, B, C …, rows count from 1, and the header row is row 1. There are SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND and ABS (the German names work too), plus + − * / ^ and brackets. The result is shown; with the cursor in the cell you see the formula. The formula is what gets saved – so other programs such as Zettlr show it as text, while the PDF shows the result.
+
 ### Folders and structure
 
 Notes live in folders that can be nested as deeply as you like. Notes and folders can be renamed, moved and rearranged – over time this grows into your own knowledge base. “Find” at the top (magnifier) opens a search field that searches all notes at once, title and content; opened inside a folder, “this folder only” limits it to that folder. What you can do with the open folder is under “…” on the right of the path bar.
@@ -258,11 +264,11 @@ In the “Items” tab, “Share” shares a notes folder, an album or a folder 
 
 Albums and folders are shared for viewing only: members open them in the hub, see sub-albums and subfolders, open images and PDFs, and use “Take over” to put a copy into their own storage under “From hubs”. Only you can change them.
 
-Notes folders are shared with the level “view” or “edit”. Members open them in the usual note editor and also see the images in them; with “edit” they change notes and add new ones. For now only the owner of the folder can insert images. Boards in the folder come along; with “edit” the members draw on them too.
+Notes folders are shared with the level “view” or “edit”. Members open them in the usual note editor and also see the images in them; with “edit” they change notes, add new ones and delete them – deleted notes go to your trash, and only you can restore them. For now only the owner of the folder can insert images. Boards in the folder come along; with “edit” the members draw on them too.
 
 ### Sharing calendars
 
-Under “Items”, “Share” (nearby: “Share something”) also shares one of your calendars with the hub. It then appears in the list under “Calendars”; tapping it opens it in the calendar – for members under “From hubs”. With “view” they can only read it; with “edit” they can add, change and delete events. Only you can change the calendar itself. If two people change the same event at the same time, the second version is kept next to it as a copy, with “Conflict”, date and time in the title. Everything is encrypted with a key of its own. The X next to the calendar stops sharing; your calendar stays. Without openany.de, members get it once they sync nearby – read only there; subscribed calendars can only be shared that way.
+Under “Items”, “Share” (nearby: “Share something”) also shares one of your calendars with the hub. It then appears in the list under “Calendars”; tapping it opens it in the calendar – for members under “From hubs”. With “view” they can only read it; with “edit” they can add, change and delete events. Only you can change the calendar itself. If two people change the same event at the same time, the second version is kept next to it as a copy, with “Conflict”, date and time in the title. Everything is encrypted with a key of its own. The X next to the calendar stops sharing; your calendar stays. Without openany.de, members get it once they sync nearby – read only there; a subscribed calendar is shared via openany.de for viewing only – members get its address and fetch the events themselves.
 
 ### Board
 

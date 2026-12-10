@@ -29,7 +29,7 @@ defineProps({
     :frage="texterkennung.frage.value"
     :vorschlag="texterkennung.vorschlag.value"
     :stand="texterkennung.intakeStand.value"
-    @einzeln="texterkennung.einzeln()"
+    @einzeln="(name) => texterkennung.einzeln(name)"
     @zusammen="(name) => texterkennung.zusammen(name)"
     @abbrechen="texterkennung.umwandlungAbbrechen()"
   />

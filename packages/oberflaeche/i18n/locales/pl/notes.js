@@ -63,6 +63,9 @@ export default {
   createNoteFailed: 'Nie udało się utworzyć notatki.',
   deleteNoteFailed: 'Błąd podczas usuwania notatki.',
   confirmMoveToTrash: 'Przenieść „{name}” do kosza?',
+  // In einer fremden geteilten Mappe (Hubs)
+  confirmMoveToTrashVon: 'Przenieść „{name}” do kosza użytkownika {von}? Przywrócić ją może tylko {von}.',
+  auswahlLoeschenVon: 'Przenieść {count} elementów do kosza użytkownika {von}? Przywrócić je może tylko {von}.',
   moveToTrashTitle: 'Do kosza?',
   moveAction: 'Przenieś',
   moveFailed: 'Przenoszenie nie powiodło się.',

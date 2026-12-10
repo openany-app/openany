@@ -3,7 +3,7 @@
  * Freigaben eines Server-Projekts: Notiz-Mappen, Alben und Ordner, alles
  * Ende-zu-Ende (docs/plan-notizen-e2e.md 6c, docs/plan-dateien-e2e.md 7c).
  */
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Folder, FolderArchive, Image as ImageIcon, NotebookText, CalendarDays, Plus, CircleX } from 'lucide-vue-next';
 import BaseModal from '@oberflaeche/base/BaseModal.vue';
@@ -23,13 +23,19 @@ const toast = useToast();
 const { t } = useI18n();
 
 const { confirmDialog } = useConfirm();
+// Nach einer eigenen Handlung gleicht der Hub leise ab (ProjekteAnsicht.vue),
+// danach kommt HUB_AUFGEFRISCHT und die Liste lädt neu.
+const angestossen = inject('openany:hub-angestossen', () => {});
+const HUB_AUFGEFRISCHT = 'openany:hub-aufgefrischt';
+const aufgefrischt = (e) => { if (e.detail?.projekt === props.project.id) mappenLaden(); };
 
 /*
  * GETEILT, Ende-zu-Ende: Notiz-Mappen (docs/plan-notizen-e2e.md, 6c), Alben
  * und Ordner (docs/plan-dateien-e2e.md, 7c). Sie kommen über einen eigenen
  * Weg (mappenteilen.rs, dateiteilen.rs) und öffnen sich hier im Projekt.
  * Geteilt wird hier: ein „+ Teilen", erst die Art, dann was -- auch
- * Kalender. Die Liste steht nach Arten: Mappen, Kalender, Alben, Ordner,
+ * Kalender. „Neu anlegen …“ legt das Geteilte erst an, ganz oben in seinem
+ * Bereich (Notizen, Medien, Dateien, Akten, Kalender), und teilt es dann. Die Liste steht nach Arten: Mappen, Kalender, Alben, Ordner,
  * Akten.
  */
 const mappen = ref([]);
@@ -41,6 +47,9 @@ const art = ref('mappe');
 const auswahl = ref({ mappe: [], kalender: [], album: [], ordner: [], akte: [] }); // je Art: [{ id, pfad }]
 const gewaehlt = ref(null);
 const stufe = ref('view');
+// „Neu anlegen“ (eigener Knopf unter der Auswahl) -- dann zählt `neuName`.
+const NEU = '__neu';
+const neuName = ref('');
 const teilt = ref(false);
 
 const kalender = ref([]);
@@ -67,8 +76,12 @@ const gruppen = computed(() => ARTEN
 onMounted(() => {
   mappenLaden();
   window.addEventListener(GETEILT, mappenLaden);
+  window.addEventListener(HUB_AUFGEFRISCHT, aufgefrischt);
 });
-onBeforeUnmount(() => window.removeEventListener(GETEILT, mappenLaden));
+onBeforeUnmount(() => {
+  window.removeEventListener(GETEILT, mappenLaden);
+  window.removeEventListener(HUB_AUFGEFRISCHT, aufgefrischt);
+});
 
 // Eigenes mit ganzem Pfad, zum Auswählen: [{ id, name, parent_id }] -> [{ id, pfad }].
 function mitPfad(liste, vorne = '') {
@@ -84,14 +97,14 @@ async function teilenOeffnen() {
     ohneFehler(invoke('dateien_baum', { zone: 'galerie' }).then((r) => r.folders ?? []), []),
     ohneFehler(invoke('dateien_baum', { zone: 'files' }).then((r) => r.folders ?? []), []),
     ohneFehler(invoke('dateien_baum', { zone: 'documents' }).then((r) => r.folders ?? []), []),
-    ohneFehler(teilbareKalender(props.project.id, { ohneAbos: true }), []),
+    ohneFehler(teilbareKalender(props.project.id), []),
   ]);
   auswahl.value = {
     mappe: mitPfad(mappenListe),
     album: mitPfad(alben),
     ordner: mitPfad(dateien),
     akte: mitPfad(akten),
-    kalender: kalender.map((k) => ({ id: k.id, pfad: k.name })),
+    kalender: kalender.map((k) => ({ id: k.id, pfad: k.name, abo: k.abo })),
   };
   art.value = 'mappe';
   artWaehlen();
@@ -99,20 +112,33 @@ async function teilenOeffnen() {
 }
 
 function artWaehlen() {
-  gewaehlt.value = auswahl.value[art.value][0]?.id ?? null;
+  gewaehlt.value = auswahl.value[art.value][0]?.id ?? NEU;
+  neuName.value = '';
   stufe.value = 'view';
 }
 
+const ZONE = { album: 'galerie', ordner: 'files', akte: 'documents' };
+
+// Neu anlegen, ganz oben im jeweiligen Bereich. Zurück: die Kennung zum Teilen.
+async function anlegen(name) {
+  if (art.value === 'mappe') return (await lokaleNotizenQuelle().createNoteFolder(name, null)).data.id;
+  if (art.value === 'kalender') return (await invoke('kalenderbuch_kalender_anlegen', { name, farbe: null, aboUrl: null })).id;
+  return invoke('datei_ordner_anlegen', { zone: ZONE[art.value], ordner: null, name });
+}
+const bereit = computed(() => (gewaehlt.value === NEU ? Boolean(neuName.value.trim()) : gewaehlt.value != null));
+
 async function teilen() {
-  if (gewaehlt.value == null) return;
+  if (!bereit.value) return;
   teilt.value = true;
   try {
-    if (art.value === 'mappe') await quelle.mappeTeilen(props.project.id, gewaehlt.value, stufe.value);
-    else if (art.value === 'kalender') await kalenderTeilen(props.project.id, gewaehlt.value, stufe.value);
-    else await quelle.sacheTeilen(props.project.id, 'ordner', gewaehlt.value);
+    const id = gewaehlt.value === NEU ? await anlegen(neuName.value.trim()) : gewaehlt.value;
+    if (art.value === 'mappe') await quelle.mappeTeilen(props.project.id, id, stufe.value);
+    else if (art.value === 'kalender') await kalenderTeilen(props.project.id, id, stufe.value);
+    else await quelle.sacheTeilen(props.project.id, 'ordner', id);
     teilenOffen.value = false;
     await mappenLaden();
     window.dispatchEvent(new Event(GETEILT));
+    angestossen();
   } catch (e) {
     toast.error(t('app.teilen.fehler', { grund: String(e) }));
   } finally {
@@ -120,6 +146,8 @@ async function teilen() {
   }
 }
 
+// Ein Abo teilt sich nur zum Ansehen -- dann keine Wahl der Stufe.
+const istAbo = computed(() => art.value === 'kalender' && auswahl.value.kalender.find((k) => k.id === gewaehlt.value)?.abo);
 // Das Symbol steht an der Überschrift der Art, nicht an jedem Eintrag.
 const artIcon = (m) => ({ album: ImageIcon, ordner: Folder, akte: FolderArchive, kalender: CalendarDays }[artVon(m)] ?? NotebookText);
 const anzahlText = (m) => (artVon(m) === 'album' ? t('app.teilen.bilder', m.anzahl ?? 0) : m.art === 'ordner' ? t('app.teilen.dateien', m.anzahl ?? 0) : t('app.mappe.anzahl', m.anzahl ?? 0));
@@ -134,7 +162,10 @@ function geteiltOeffnen(m) {
 async function beenden(m) {
   if (m.art === 'kalender') {
     try {
-      if (await kalenderBeenden(props.project.id, m, confirmDialog, t)) await mappenLaden();
+      if (await kalenderBeenden(props.project.id, m, confirmDialog, t)) {
+        await mappenLaden();
+        angestossen();
+      }
     } catch (e) {
       toast.error(String(e));
     }
@@ -146,6 +177,7 @@ async function beenden(m) {
     await quelle.mappeBeenden(props.project.id, m.uuid);
     await mappenLaden();
     window.dispatchEvent(new Event(GETEILT));
+    angestossen();
   } catch (e) {
     toast.error(String(e));
   }
@@ -196,23 +228,36 @@ async function beenden(m) {
         </button>
       </div>
       <p class="text-sm text-leise mb-3">{{ t({ mappe: 'app.mappe.teilenHinweis', album: 'app.teilen.hinweisAlbum', ordner: 'app.teilen.hinweisOrdner', akte: 'app.teilen.hinweisOrdner', kalender: 'planning.kalender.teilenHinweis' }[art]) }}</p>
-      <template v-if="auswahl[art].length">
-        <select v-model="gewaehlt" class="w-full rounded-xl border border-linie p-2 mb-3 bg-vertieft text-schrift">
+      <!-- Vorhandenes wählen -- oder, gut sichtbar darunter, neu anlegen. -->
+      <template v-if="auswahl[art].length && gewaehlt !== NEU">
+        <select v-model="gewaehlt" class="w-full rounded-xl border border-linie p-2 mb-2 bg-vertieft text-schrift">
           <option v-for="m in auswahl[art]" :key="m.id" :value="m.id">{{ m.pfad }}</option>
         </select>
-        <select v-if="art === 'mappe' || art === 'kalender'" v-model="stufe" class="w-full rounded-xl border border-linie p-2 bg-vertieft text-schrift">
-          <option value="view">{{ t('app.mappe.ansehen') }}</option>
-          <option value="edit">{{ t('app.mappe.bearbeiten') }}</option>
-        </select>
+        <button type="button" class="flex items-center gap-1.5 mb-3 text-sm font-bold text-marke cursor-pointer" @click="gewaehlt = NEU">
+          <Plus class="w-4 h-4" /> {{ t('app.teilen.neu') }}
+        </button>
       </template>
-      <p v-else class="text-sm text-leise">{{ t({ mappe: 'app.mappe.keineEigenen', album: 'app.teilen.keineAlben', ordner: 'app.teilen.keineOrdner', akte: 'app.teilen.keineAkten', kalender: 'app.teilen.keineKalender' }[art]) }}</p>
+      <p v-else-if="!auswahl[art].length" class="text-sm text-leise mb-3">{{ t({ mappe: 'app.mappe.keineEigenen', album: 'app.teilen.keineAlben', ordner: 'app.teilen.keineOrdner', akte: 'app.teilen.keineAkten', kalender: 'app.teilen.keineKalender' }[art]) }}</p>
+      <!-- Neu: ganz oben im Bereich angelegt, dann geteilt. -->
+      <label v-if="gewaehlt === NEU" class="block mb-3">
+        <span class="block text-sm font-bold text-fliess mb-1">{{ t(`app.teilen.neuName.${art}`) }}</span>
+        <input v-model="neuName" type="text" maxlength="120" class="w-full rounded-xl border border-linie p-2 bg-vertieft text-schrift" @keydown.enter.prevent="teilen" />
+      </label>
+      <button v-if="gewaehlt === NEU && auswahl[art].length" type="button" class="mb-3 text-sm font-bold text-marke cursor-pointer" @click="gewaehlt = auswahl[art][0].id">
+        {{ t('app.teilen.vorhandene') }}
+      </button>
+      <select v-if="art === 'mappe' || (art === 'kalender' && !istAbo)" v-model="stufe" class="w-full rounded-xl border border-linie p-2 bg-vertieft text-schrift">
+        <option value="view">{{ t('app.mappe.ansehen') }}</option>
+        <option value="edit">{{ t('app.mappe.bearbeiten') }}</option>
+      </select>
+      <p v-if="istAbo" class="text-sm text-leise">{{ t('planning.kalender.aboHinweis') }}</p>
       <template #footer>
         <BaseButton variant="ghost" @click="teilenOffen = false">{{ t('common.cancel') }}</BaseButton>
-        <BaseButton :loading="teilt" :disabled="gewaehlt == null" @click="teilen">{{ t('app.teilen.knopf') }}</BaseButton>
+        <BaseButton :loading="teilt" :disabled="!bereit" @click="teilen">{{ t('app.teilen.knopf') }}</BaseButton>
       </template>
     </BaseModal>
-    <MappeBetrachter v-if="mappeOffen" :projekt="project.id" :mappe="mappeOffen" @close="mappeOffen = null; mappenLaden()" />
+    <MappeBetrachter v-if="mappeOffen" :projekt="project.id" :mappe="mappeOffen" @close="mappeOffen = null; mappenLaden(); angestossen()" />
     <GeteilteSache v-if="sacheOffen" :projekt="project.id" :sache="sacheOffen" @close="sacheOffen = null" />
-    <KalenderRahmen v-if="kalenderOffen" :kalender="kalenderOffen" @close="kalenderOffen = null" />
+    <KalenderRahmen v-if="kalenderOffen" :kalender="kalenderOffen" @close="kalenderOffen = null; angestossen()" />
   </div>
 </template>

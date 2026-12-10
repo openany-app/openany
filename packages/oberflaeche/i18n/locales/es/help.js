@@ -40,6 +40,11 @@ export default {
           p1: 'El editor de notas funciona como un procesador de textos moderno: títulos, listas, citas, bloques de código, negrita y cursiva se eligen en la barra de herramientas. También puedes escribir atajos de Markdown –por ejemplo, una almohadilla seguida de un espacio para un título o un guion para una lista– y se convierten en formato mientras escribes.',
           p2: 'El guardado es automático: poco después de que dejes de escribir, Openany guarda la nota y muestra el estado en la barra de herramientas. Bajo cada nota figuran además la fecha de creación y la de la última modificación. En el móvil, la barra de herramientas aparece en una sola línea justo encima del teclado en cuanto tocas el texto y se puede desplazar lateralmente: así tienes todas las herramientas a mano sin que molesten al leer.',
         },
+        tabellen: {
+          title: 'Tablas y fórmulas',
+          p1: 'Con el cursor en una tabla, el más del borde inferior añade una fila y el del borde derecho una columna. El menú arriba a la derecha de la celda inserta filas y columnas en cualquier lugar y las vuelve a eliminar.',
+          p2: 'Una celda que empieza con un signo igual calcula: =SUM(B2:B5), =B2*C2 o =ROUND(B6/3; 2). Las columnas son A, B, C …, las filas cuentan desde 1 y la fila de encabezado es la 1. Hay SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND y ABS (también con los nombres alemanes), además de + − * / ^ y paréntesis. Se muestra el resultado; con el cursor en la celda ves la fórmula. Se guarda la fórmula: otros programas como Zettlr la muestran como texto, el PDF muestra el resultado.',
+        },
         mappen: {
           title: 'Carpetas y estructura',
           p1: 'Las notas están en carpetas que se pueden anidar sin límite. Puedes renombrar, mover y reordenar notas y carpetas: así crece con el tiempo tu propia colección de conocimiento. La lupa de arriba abre un campo de búsqueda que busca en todas las notas a la vez, en título y contenido; si la abres dentro de una carpeta, «solo en esta carpeta» la limita a ella. Lo que puedes hacer con la carpeta abierta está en «…», a la derecha de la barra de ruta.',
@@ -237,13 +242,13 @@ export default {
         },
         geteilteKalender: {
           title: 'Compartir calendarios',
-          p1: 'En «Elementos», con «Compartir» (en persona: «Compartir algo») compartes también uno de tus calendarios con el hub. Aparece entonces en la lista bajo «Calendarios»; al tocarlo se abre en el calendario – para los miembros en «De hubs». Con «ver» solo lo leen; con «editar» crean, cambian y borran citas. El calendario en sí solo lo cambias tú. Si dos personas cambian la misma cita a la vez, la segunda versión queda al lado como copia, con «Conflicto», fecha y hora en el título. Todo está cifrado con una clave propia. Con la X junto al calendario dejas de compartirlo; tu calendario se queda. Sin openany.de, los miembros lo reciben en cuanto sincronizan cerca – allí solo para leer; los calendarios suscritos solo se comparten así.',
+          p1: 'En «Elementos», con «Compartir» (en persona: «Compartir algo») compartes también uno de tus calendarios con el hub. Aparece entonces en la lista bajo «Calendarios»; al tocarlo se abre en el calendario – para los miembros en «De hubs». Con «ver» solo lo leen; con «editar» crean, cambian y borran citas. El calendario en sí solo lo cambias tú. Si dos personas cambian la misma cita a la vez, la segunda versión queda al lado como copia, con «Conflicto», fecha y hora en el título. Todo está cifrado con una clave propia. Con la X junto al calendario dejas de compartirlo; tu calendario se queda. Sin openany.de, los miembros lo reciben en cuanto sincronizan cerca – allí solo para leer; un calendario suscrito se comparte a través de openany.de solo para ver: los miembros reciben su dirección y obtienen las citas ellos mismos.',
         },
         freigaben: {
           title: 'Compartir contenido',
           p1: 'En la pestaña «Elementos», «Compartir» comparte con el hub una carpeta de notas, un álbum o una carpeta (o expediente): primero eliges el tipo y luego cuál. Todo sigue cifrado de extremo a extremo, con una clave propia por cada compartición que cambia cuando dejas de compartir o alguien sale del hub. El contenido sigue siendo tuyo; si dejas de compartir, lo conservas todo.',
           p2: 'Los álbumes y carpetas se comparten solo para ver: los miembros los abren en el hub, ven subálbumes y subcarpetas, abren imágenes y PDF y con «Copiar a lo mío» guardan una copia en su propio almacenamiento, en «De hubs». Solo tú puedes cambiarlos.',
-          p3: 'Las carpetas de notas se comparten con el nivel «ver» o «editar». Los miembros las abren en el editor de notas habitual y ven también sus imágenes; con «editar» cambian notas y crean otras nuevas. De momento, solo quien es dueño de la carpeta puede insertar imágenes. Los boards de la carpeta van con ella; con «editar», los miembros también dibujan en ellos.',
+          p3: 'Las carpetas de notas se comparten con el nivel «ver» o «editar». Los miembros las abren en el editor de notas habitual y ven también sus imágenes; con «editar» cambian notas, crean otras nuevas y las eliminan; lo eliminado va a tu papelera y solo tú puedes recuperarlo. De momento, solo quien es dueño de la carpeta puede insertar imágenes. Los boards de la carpeta van con ella; con «editar», los miembros también dibujan en ellos.',
         },
         lokal: {
           title: 'En openany.de o solo en persona',

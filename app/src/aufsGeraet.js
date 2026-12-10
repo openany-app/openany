@@ -23,7 +23,8 @@ function alsBase64(blob) {
     });
 }
 
-async function ablegen(blob, name) {
+/** Eine Datei aus dem Speicher der App aufs Gerät (Handy: „Download“, Schreibtisch: Dialog). */
+export async function ablegen(blob, name) {
     const b64 = await alsBase64(blob);
     let ort;
     if (window.openanyAblage?.inDownloadsBase64) {

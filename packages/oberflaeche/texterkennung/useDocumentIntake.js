@@ -30,6 +30,21 @@ function ohneEndung(name) {
 }
 
 /**
+ * Hat die Kamera den Namen vergeben (IMG_20261210_143200, PXL_…, DSC01234,
+ * 1000012345, image)? Dann schlägt die Nachfrage „Scan <Zeit>“ vor statt
+ * ihn; ein selbst vergebener Name wie „Mietvertrag“ bleibt Vorschlag.
+ */
+export function kameraName(name) {
+  return /^(img|pxl|dsc|dscn|dcim|mvimg|foto|photo|image|bild|picture|scan)?[\d_\-. ()]*$/i.test(ohneEndung(String(name ?? '')));
+}
+
+/** „2026-12-10 14.32“ -- sortiert sich, und ohne Doppelpunkt (Dateiname). */
+export function scanZeit(d = new Date()) {
+  const z = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}.${z(d.getMinutes())}`;
+}
+
+/**
  * @param {{ uploadFile: (ordner, datei, zone) => Promise }} quelle
  *        Die Datenquelle der Dateifläche, die lokale Ablage
  *        (app/src/quellen/dateien.js).
@@ -97,7 +112,8 @@ export function useDocumentIntake(quelle, { sprachen } = {}) {
    * @param {File[]} bilder      Die Fotos aus der Auswahl, in Anzeigereihenfolge
    * @param {number|null} parentId  Zielakte
    * @param {boolean} zusammen   true = ein mehrseitiges Dokument
-   * @param {string} name        Name des Dokuments (nur bei zusammen)
+   * @param {string} name        Name des Dokuments; einzeln mit Nummer
+   *        dahinter („Name 1“, „Name 2“), ohne Namen wie das Foto
    * @param {object[]} einstellungen  je Foto die Einstellung aus dem
    *        Bearbeiten-Schritt ({ viertel, fein, ecken }) oder null für den
    *        automatischen Weg (docs/plan-dokument-zuschnitt.md)
@@ -135,7 +151,8 @@ export function useDocumentIntake(quelle, { sprachen } = {}) {
 
         // Einzeln: jedes Foto sofort ablegen. Bricht der Nutzer danach ab,
         // bleibt das Fertige liegen, statt mit verworfen zu werden.
-        const text = await ablegen([seite], ohneEndung(bilder[i].name), parentId);
+        const einzelname = name ? (bilder.length > 1 ? `${name} ${i + 1}` : name) : ohneEndung(bilder[i].name);
+        const text = await ablegen([seite], einzelname, parentId);
         abgelegt += 1;
         if (text === 'aus') ohneText += 1;
         if (text === 'leer') leer += 1;

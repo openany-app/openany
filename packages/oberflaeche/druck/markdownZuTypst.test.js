@@ -126,3 +126,13 @@ describe('Zitate und Fußnoten', () => {
     expect(setzen('^[offen')).toBe('#footnote[offen]');
   });
 });
+
+describe('Formeln in Tabellen', () => {
+  it('rechnet sie aus, statt sie als Text zu setzen', () => {
+    const md = '| Ding | Preis |\n| --- | --- |\n| Brot | 3,50 |\n| Milch | 1,20 |\n| Summe | =SUMME(B2:B3) |\n| Doppelt | =B4\\*2 |\n';
+    const typ = markdownZuTypst(md, { sprache: 'de' });
+    expect(typ).toContain('[4,7]');
+    expect(typ).toContain('[9,4]');
+    expect(typ).not.toContain('SUMME');
+  });
+});

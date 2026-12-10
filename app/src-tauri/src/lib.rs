@@ -3799,6 +3799,7 @@ pub fn starten() {
         mappenteilen::projekt_mappe_beenden,
         mappenteilen::projekt_mappe_notizen,
         mappenteilen::projekt_mappe_notiz_speichern,
+        mappenteilen::projekt_mappe_notiz_loeschen,
         projektkalender::projekt_kalender,
         projektkalender::projekt_kalender_teilen,
         projektkalender::projekt_kalender_beenden,
@@ -3940,6 +3941,7 @@ pub fn starten() {
         projektbefehle::projekt_geteilter_inhalt,
         projektbefehle::projekte_nah_abgleichen,
         projektbefehle::projekte_abgleichen,
+        projektbefehle::projekt_abgleichen,
     ])
     .build(tauri::generate_context!())
     .expect("The window could not be opened.")

@@ -40,6 +40,11 @@ export default {
           p1: 'Edytor notatek działa jak nowoczesny edytor tekstu: nagłówki, listy, cytaty, bloki kodu, pogrubienie i kursywę wybierasz z paska narzędzi. Możesz też wpisywać skróty Markdown – na przykład krzyżyk ze spacją dla nagłówka albo myślnik dla listy – a zmienią się w formatowanie podczas pisania.',
           p2: 'Zapis jest automatyczny: chwilę po tym, jak przestaniesz pisać, Openany zapisuje notatkę i pokazuje stan zapisu na pasku narzędzi. Pod każdą notatką są też data utworzenia i ostatniej zmiany. Na telefonie pasek narzędzi pojawia się w jednej linii tuż nad klawiaturą, gdy dotkniesz tekstu, i można go przewijać w bok – wszystkie narzędzia są pod ręką, ale nie przeszkadzają w czytaniu.',
         },
+        tabellen: {
+          title: 'Tabele i formuły',
+          p1: 'Gdy kursor jest w tabeli, plus na dolnej krawędzi dodaje wiersz, a ten na prawej kolumnę. Menu w prawym górnym rogu komórki wstawia wiersze i kolumny w dowolnym miejscu i je usuwa.',
+          p2: 'Komórka zaczynająca się od znaku równości liczy: =SUM(B2:B5), =B2*C2 albo =ROUND(B6/3; 2). Kolumny to A, B, C …, wiersze liczą się od 1, a wiersz nagłówka to wiersz 1. Są SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND i ABS (działają też nazwy niemieckie) oraz + − * / ^ i nawiasy. Widać wynik; gdy kursor jest w komórce, widzisz formułę. Zapisywana jest formuła – inne programy, jak Zettlr, pokazują ją więc jako tekst, a PDF pokazuje wynik.',
+        },
         mappen: {
           title: 'Teczki i struktura',
           p1: 'Notatki leżą w teczkach, które można dowolnie zagnieżdżać. Notatkom i teczkom możesz zmieniać nazwy, przenosić je i porządkować – tak z czasem rośnie własny zbiór wiedzy. Lupa u góry otwiera pole wyszukiwania, które przeszukuje wszystkie notatki naraz, tytuł i treść; otwarte w teczce, „tylko w tej teczce” ogranicza je do niej. Co można zrobić z otwartą teczką, znajdziesz w „…” po prawej stronie paska ścieżki.',
@@ -237,13 +242,13 @@ export default {
         },
         geteilteKalender: {
           title: 'Udostępnianie kalendarzy',
-          p1: 'W „Elementach” przyciskiem „Udostępnij” (w pobliżu: „Udostępnij coś”) udostępniasz hubowi także jeden ze swoich kalendarzy. Pojawia się wtedy na liście w sekcji „Kalendarze”; dotknięcie otwiera go w kalendarzu – u członków w sekcji „Z hubów”. Z opcją „podgląd” tylko go czytają, z opcją „edycja” dodają, zmieniają i usuwają wydarzenia. Sam kalendarz zmieniasz tylko ty. Jeśli dwie osoby zmienią to samo wydarzenie jednocześnie, druga wersja zostaje obok jako kopia, z „Konflikt”, datą i godziną w tytule. Wszystko jest zaszyfrowane własnym kluczem. Krzyżyk obok kalendarza kończy udostępnianie; twój kalendarz zostaje. Bez openany.de członkowie dostają go, gdy tylko zsynchronizują się w pobliżu – tam tylko do odczytu; kalendarze subskrybowane udostępnisz tylko w ten sposób.',
+          p1: 'W „Elementach” przyciskiem „Udostępnij” (w pobliżu: „Udostępnij coś”) udostępniasz hubowi także jeden ze swoich kalendarzy. Pojawia się wtedy na liście w sekcji „Kalendarze”; dotknięcie otwiera go w kalendarzu – u członków w sekcji „Z hubów”. Z opcją „podgląd” tylko go czytają, z opcją „edycja” dodają, zmieniają i usuwają wydarzenia. Sam kalendarz zmieniasz tylko ty. Jeśli dwie osoby zmienią to samo wydarzenie jednocześnie, druga wersja zostaje obok jako kopia, z „Konflikt”, datą i godziną w tytule. Wszystko jest zaszyfrowane własnym kluczem. Krzyżyk obok kalendarza kończy udostępnianie; twój kalendarz zostaje. Bez openany.de członkowie dostają go, gdy tylko zsynchronizują się w pobliżu – tam tylko do odczytu; kalendarz subskrybowany udostępniasz przez openany.de tylko do podglądu – członkowie dostają jego adres i sami pobierają wydarzenia.',
         },
         freigaben: {
           title: 'Udostępnianie treści',
           p1: 'W karcie „Elementy” przyciskiem „Udostępnij” dzielisz się z hubem teczką notatek, albumem albo folderem (także aktami): najpierw wybierasz rodzaj, potem co. Wszystko pozostaje szyfrowane end-to-end – z osobnym kluczem dla każdego udostępnienia, który zmienia się, gdy kończysz udostępnianie albo ktoś opuszcza hub. Treści zostają u ciebie; gdy udostępnianie się kończy, wszystko zachowujesz.',
           p2: 'Albumy i foldery są udostępniane tylko do podglądu: członkowie otwierają je w hubie, widzą podalbumy i podfoldery, otwierają zdjęcia i PDF-y, a przyciskiem „Przejmij” zapisują kopię we własnym magazynie w „Aus Hubs”. Zmieniać możesz tylko ty.',
-          p3: 'Teczki notatek udostępniasz z poziomem „podgląd” albo „edycja”. Członkowie otwierają je w zwykłym edytorze notatek i widzą też zdjęcia; z „edycją” zmieniają notatki i dodają nowe. Na razie zdjęcia może wstawiać tylko właściciel teczki. Boardy w teczce idą razem z nią; przy „edycji” członkowie też na nich rysują.',
+          p3: 'Teczki notatek udostępniasz z poziomem „podgląd” albo „edycja”. Członkowie otwierają je w zwykłym edytorze notatek i widzą też zdjęcia; z „edycją” zmieniają notatki, dodają nowe i je usuwają – usunięte trafiają do twojego kosza i tylko ty możesz je przywrócić. Na razie zdjęcia może wstawiać tylko właściciel teczki. Boardy w teczce idą razem z nią; przy „edycji” członkowie też na nich rysują.',
         },
         lokal: {
           title: 'Na openany.de albo tylko na miejscu',

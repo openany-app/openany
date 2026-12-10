@@ -26,6 +26,7 @@ useZurueckSchliesst(() => emit('close'));
 const quelle = geteilteMappeQuelle(props.projekt, props.mappe.uuid, {
   beiKonflikt: () => toast.info(t('app.mappe.konflikt')),
   stufe: props.mappe.stufe,
+  papierkorbVon: props.mappe.eigen ? null : props.mappe.von_name,
 });
 </script>
 

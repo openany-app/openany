@@ -63,6 +63,9 @@ export default {
   createNoteFailed: 'Не вдалося створити нотатку.',
   deleteNoteFailed: 'Помилка під час видалення нотатки.',
   confirmMoveToTrash: 'Перемістити «{name}» у кошик?',
+  // In einer fremden geteilten Mappe (Hubs)
+  confirmMoveToTrashVon: 'Перемістити «{name}» до кошика {von}? Відновити її може лише {von}.',
+  auswahlLoeschenVon: 'Перемістити {count} елементів до кошика {von}? Відновити їх може лише {von}.',
   moveToTrashTitle: 'У кошик?',
   moveAction: 'Перемістити',
   moveFailed: 'Не вдалося перемістити.',
