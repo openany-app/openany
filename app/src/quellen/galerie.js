@@ -16,6 +16,7 @@ import { tonAufnehmer } from './tonaufnahme';
 import { uebernahmeQuelle, fotosVomGeraetQuelle } from './uebernahme';
 import { istVideo, videoStandbild, videoStandbildAusAdresse } from '@oberflaeche/galerie/videoStandbild';
 import { ANDROID } from '../plattform.js';
+import { alsBase64 } from '../base64';
 
 const adresse = (pfad) => (pfad ? convertFileSrc(pfad) : '');
 
@@ -53,10 +54,8 @@ const WEBANSICHT_SPIELT = !ANDROID;
 
 async function standbildSetzen(id, ergebnis) {
     if (!ergebnis?.bild) return false;
-    const bytes = new Uint8Array(await ergebnis.bild.arrayBuffer());
-    let roh = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) roh += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    await invoke('galerie_standbild_setzen', { id, jpeg: btoa(roh), dauer: ergebnis.dauer ?? null });
+    const jpeg = await alsBase64(ergebnis.bild);
+    await invoke('galerie_standbild_setzen', { id, jpeg, dauer: ergebnis.dauer ?? null });
     return true;
 }
 

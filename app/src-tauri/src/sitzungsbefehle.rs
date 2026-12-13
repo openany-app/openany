@@ -29,6 +29,7 @@ use openany_nahbereich::Gastgeber;
 use openany_store::Protokoll;
 use serde::Serialize;
 
+use crate::fehler;
 use crate::Zustand;
 
 #[derive(Serialize)]
@@ -43,10 +44,6 @@ pub struct SitzungStart {
     freigabe: String,
     #[serde(flatten)]
     beitritt: BeitrittLeitung,
-}
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
 }
 
 async fn ich(zustand: &Zustand) -> Result<openany_nahbereich::Person, String> {
@@ -170,8 +167,8 @@ async fn anrufen<T: serde::de::DeserializeOwned>(
     was: &str,
     post: &SitzungPost,
 ) -> Result<T, String> {
-    let adresse = crate::adresse_von_geraet(zustand, geraet).await?;
-    let ident = crate::geraet_identitaet(zustand)?;
+    let adresse = crate::nahbefehle::adresse_von_geraet(zustand, geraet).await?;
+    let ident = crate::nahbefehle::geraet_identitaet(zustand)?;
     openany_nahbereich::anruf::sitzung(
         &ident,
         &adresse,

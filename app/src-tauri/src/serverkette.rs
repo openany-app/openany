@@ -14,7 +14,7 @@ pub(crate) use openany_hub::serverkette::fort_belegt;
 #[async_trait::async_trait]
 impl openany_hub::Hubgeraet for Zustand {
     fn identitaet(&self) -> Result<Identitaet, String> {
-        crate::geraet_identitaet(self)
+        crate::nahbefehle::geraet_identitaet(self)
     }
     fn gastgeber(&self) -> &dyn Gastgeber {
         self.gastgeber.as_ref()

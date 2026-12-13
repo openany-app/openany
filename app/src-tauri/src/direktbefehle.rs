@@ -250,7 +250,11 @@ impl DirektStand {
 
 /// Darf eine Direktnachricht hier ankommen? (`Gastgeber::direkt_annehmen`)
 /// Der Fehler ist eine Kennung aus `direkt::grund`.
-pub fn annehmen(g: &crate::NahGastgeber, n: &DirektNachricht, anrufer: &str) -> Result<(), String> {
+pub fn annehmen(
+    g: &crate::nahbefehle::NahGastgeber,
+    n: &DirektNachricht,
+    anrufer: &str,
+) -> Result<(), String> {
     use openany_nahbereich::direkt::{grund, ANFRAGEN_HOECHSTENS, ANFRAGE_LAENGE};
     use openany_nahbereich::Gastgeber;
     let nein = || Err(grund::NICHT_ANGENOMMEN.to_string());
@@ -311,14 +315,14 @@ pub fn annehmen(g: &crate::NahGastgeber, n: &DirektNachricht, anrufer: &str) -> 
 
 /// Ist eine Nachricht dieser Person eine Anfrage -- weder bekannt noch
 /// bestaetigt?
-pub fn ist_anfrage(g: &crate::NahGastgeber, personen_id: &str) -> bool {
+pub fn ist_anfrage(g: &crate::nahbefehle::NahGastgeber, personen_id: &str) -> bool {
     !ist_bekannt(g, personen_id)
 }
 
 /// Ist diese Person bekannt -- ein Mitglied eines gemeinsamen lokalen
 /// Projekts, die eigene oder vor Ort bestaetigt? Sonst heisst sie in der
 /// Ansicht „unbekannt".
-pub fn ist_bekannt(g: &crate::NahGastgeber, personen_id: &str) -> bool {
+pub fn ist_bekannt(g: &crate::nahbefehle::NahGastgeber, personen_id: &str) -> bool {
     g.bekannte_person(personen_id).is_some() || g.direkt.angenommen_von(personen_id).is_some()
 }
 
@@ -346,7 +350,7 @@ pub struct Ziel {
     unbekannt: bool,
 }
 
-fn eigene_geraete(g: &crate::NahGastgeber) -> BTreeSet<String> {
+fn eigene_geraete(g: &crate::nahbefehle::NahGastgeber) -> BTreeSet<String> {
     use openany_nahbereich::Gastgeber;
     let mut eigene: BTreeSet<String> = g.gepaarte().into_iter().map(|(fp, _)| fp).collect();
     if let Some(p) = g.person() {
@@ -356,7 +360,7 @@ fn eigene_geraete(g: &crate::NahGastgeber) -> BTreeSet<String> {
 }
 
 /// Die Geraete einer Person, so weit dieses Geraet sie kennt.
-fn geraete_von(g: &crate::NahGastgeber, personen_id: &str) -> BTreeSet<String> {
+fn geraete_von(g: &crate::nahbefehle::NahGastgeber, personen_id: &str) -> BTreeSet<String> {
     let mut fps: BTreeSet<String> = g
         .bekannte_person(personen_id)
         .map(|p| {
@@ -417,7 +421,7 @@ async fn mitgliedsnamen(zustand: &Zustand) -> BTreeMap<String, String> {
 /// Wie eine Person heisst: ihr eigener Name, sonst der aus einem
 /// gemeinsamen Projekt, sonst der ihres Geraets.
 fn name_fuer(
-    g: &crate::NahGastgeber,
+    g: &crate::nahbefehle::NahGastgeber,
     mitglieder: &BTreeMap<String, String>,
     id: &str,
 ) -> Option<String> {
@@ -513,7 +517,7 @@ pub async fn senden(
 ) -> Result<(DirektNachricht, String), String> {
     use openany_nahbereich::Gastgeber;
     let g = &zustand.gastgeber;
-    let ident = crate::geraet_identitaet(zustand)?;
+    let ident = crate::nahbefehle::geraet_identitaet(zustand)?;
     let ich = g.person().ok_or("This device has no person yet.")?;
     let naehe = in_der_naehe(zustand).await;
 
@@ -618,7 +622,7 @@ pub fn postausgang_leeren(zustand: Arc<Zustand>, naehe: Vec<openany_nahbereich::
         return;
     }
     tauri::async_runtime::spawn(async move {
-        if let Ok(ident) = crate::geraet_identitaet(&zustand) {
+        if let Ok(ident) = crate::nahbefehle::geraet_identitaet(&zustand) {
             for w in faellig {
                 for d in naehe.iter().filter(|d| w.ziele.contains(&d.fingerabdruck)) {
                     use openany_nahbereich::anruf::Zustellung;
@@ -748,7 +752,11 @@ pub async fn nah_anfragen_erlauben(
 
 /// Einen vor Ort bestaetigten Kontakt merken: die Person, gebunden an ihre
 /// gueltigen Geraete -- ausgehend von dem, das gerade bestaetigt hat.
-pub fn kontakt_merken(g: &crate::NahGastgeber, person: &openany_nahbereich::Person, geraet: &str) {
+pub fn kontakt_merken(
+    g: &crate::nahbefehle::NahGastgeber,
+    person: &openany_nahbereich::Person,
+    geraet: &str,
+) {
     let geraete: BTreeSet<String> = person.gueltige(&[geraet]).into_keys().collect();
     let name = anzeigename(person);
     for fp in &geraete {
@@ -786,8 +794,8 @@ pub async fn nah_kontakt_bestaetigen(
     if !naehe.iter().any(|d| d.fingerabdruck == fp) {
         return Err("This device is not nearby right now.".into());
     }
-    let ident = crate::ident_laden(&zustand).await?;
-    let adresse = crate::adresse_von(&zustand, &fp).await?;
+    let ident = crate::nahbefehle::ident_laden(&zustand).await?;
+    let adresse = crate::nahbefehle::adresse_von(&zustand, &fp).await?;
     let anfrage = openany_nahbereich::einladen::Anfrage {
         projekt: openany_nahbereich::einladen::KONTAKT.into(),
         projekt_name: String::new(),
@@ -820,8 +828,8 @@ pub async fn kontakt_abschliessen(
 ) -> Result<bool, String> {
     use openany_nahbereich::Gastgeber;
     let g = &zustand.gastgeber;
-    let ident = crate::ident_laden(zustand).await?;
-    let adresse = crate::adresse_von(zustand, fp).await?;
+    let ident = crate::nahbefehle::ident_laden(zustand).await?;
+    let adresse = crate::nahbefehle::adresse_von(zustand, fp).await?;
     if !offen.dort_bestaetigt
         && !openany_nahbereich::anruf::einladung_nachsehen(
             &ident,
@@ -881,10 +889,14 @@ mod tests {
     use super::*;
     use openany_nahbereich::{Gastgeber, Identitaet, Person};
 
-    fn gastgeber() -> (crate::NahGastgeber, Identitaet, tempfile::TempDir) {
+    fn gastgeber() -> (
+        crate::nahbefehle::NahGastgeber,
+        Identitaet,
+        tempfile::TempDir,
+    ) {
         let ordner = tempfile::tempdir().unwrap();
         let ident = Identitaet::erzeugen().unwrap();
-        let g = crate::NahGastgeber::laden(
+        let g = crate::nahbefehle::NahGastgeber::laden(
             &ordner.path().join("gepaart.json"),
             "Tablet".into(),
             Arc::new(tokio::sync::Mutex::new(

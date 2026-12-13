@@ -28,18 +28,12 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::dateischloss;
+use crate::fehler;
+use crate::hex;
 use crate::mappenteilen::{self, Kopf};
 use crate::notizschloss;
 use crate::projektchat::{self, Verzeichnisse};
 use crate::Zustand;
-
-fn text(e: impl ToString) -> String {
-    e.to_string()
-}
-
-fn hex(d: impl AsRef<[u8]>) -> String {
-    d.as_ref().iter().map(|b| format!("{b:02x}")).collect()
-}
 
 /// So viel je Anfrage beim Holen.
 const STUECK: u64 = 8 * 1024 * 1024;
@@ -98,7 +92,7 @@ pub(crate) async fn sache_teilen(
         }
         speicher
             .datei(&ziel)
-            .map_err(text)?
+            .map_err(fehler)?
             .filter(|d| d.ist_ordner)
             .map(|d| (d.name, Some(d.zone)))
             .ok_or("This album or folder no longer exists.")?
@@ -117,7 +111,9 @@ pub(crate) async fn sache_teilen(
         let speicher = zustand.speicher.lock().await;
         let karte = mappenteilen::dateifreigaben(&speicher, std::slice::from_ref(&f));
         for uuid in karte.keys() {
-            speicher.merken(&Art::Datei, uuid, Was::Da).map_err(text)?;
+            speicher
+                .merken(&Art::Datei, uuid, Was::Da)
+                .map_err(fehler)?;
         }
     }
     let _ = crate::server_abgleich(zustand, false).await;
@@ -179,7 +175,7 @@ async fn oeffnen(
             &[],
         )
         .await
-        .map_err(text)?;
+        .map_err(fehler)?;
     let mut verz = Verzeichnisse::fuer_hub(zustand.as_ref(), client, projekt);
     let liste = |feld: &str| -> Vec<Value> {
         roh.get(feld)
@@ -332,11 +328,11 @@ async fn holen(
     } else {
         "file_node"
     };
-    let chiffrat = zustand.inhalte.zwischenpfad().map_err(text)?;
+    let chiffrat = zustand.inhalte.zwischenpfad().map_err(fehler)?;
     let _weg = Weg(&chiffrat);
     {
         use std::io::Write;
-        let mut f = std::fs::File::create(&chiffrat).map_err(text)?;
+        let mut f = std::fs::File::create(&chiffrat).map_err(fehler)?;
         let mut von = 0u64;
         loop {
             let stueck = client
@@ -347,35 +343,36 @@ async fn holen(
                     STUECK,
                 )
                 .await
-                .map_err(text)?;
+                .map_err(fehler)?;
             if stueck.is_empty() {
                 break;
             }
-            f.write_all(&stueck).map_err(text)?;
+            f.write_all(&stueck).map_err(fehler)?;
             von += stueck.len() as u64;
             if (stueck.len() as u64) < STUECK || (k.groesse > 0 && von >= k.groesse) {
                 break;
             }
         }
-        f.sync_all().map_err(text)?;
+        f.sync_all().map_err(fehler)?;
     }
-    let klar = zustand.inhalte.zwischenpfad().map_err(text)?;
+    let klar = zustand.inhalte.zwischenpfad().map_err(fehler)?;
     let _weg2 = Weg(&klar);
     let abdruck = if vorschau {
-        let c = std::fs::read(&chiffrat).map_err(text)?;
+        let c = std::fs::read(&chiffrat).map_err(fehler)?;
         if hex(Sha256::digest(&c)) != k.chiffrat {
             return Err("The preview does not match its header.".into());
         }
-        let bytes = schloss::bytes_oeffnen(&k.schluessel, &c).map_err(text)?;
-        std::fs::write(&klar, &bytes).map_err(text)?;
+        let bytes = schloss::bytes_oeffnen(&k.schluessel, &c).map_err(fehler)?;
+        std::fs::write(&klar, &bytes).map_err(fehler)?;
         hex(Sha256::digest(&bytes))
     } else {
-        schloss::datei_oeffnen(&chiffrat, &klar, &k.schluessel, Some(&k.chiffrat)).map_err(text)?
+        schloss::datei_oeffnen(&chiffrat, &klar, &k.schluessel, Some(&k.chiffrat))
+            .map_err(fehler)?
     };
     if abdruck != k.abdruck {
         return Err("The decrypted content does not match its header.".into());
     }
-    zustand.inhalte.uebernehmen(&klar).map_err(text)?;
+    zustand.inhalte.uebernehmen(&klar).map_err(fehler)?;
     liegt_hier(zustand, &k.abdruck).ok_or_else(|| "The content went missing.".into())
 }
 
@@ -421,7 +418,7 @@ pub async fn projekt_freigabe_bytes(
 ) -> Result<String, String> {
     use base64::Engine;
     let pfad = projekt_freigabe_holen(zustand, projekt, freigabe, uuid, false).await?;
-    let bytes = std::fs::read(pfad).map_err(text)?;
+    let bytes = std::fs::read(pfad).map_err(fehler)?;
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 

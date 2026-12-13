@@ -13,6 +13,7 @@
 //! Ganzes, wie jede andere Datei im Abgleich.
 
 use crate::dateibefehle::{freier_name, von_geraeten_holen};
+use crate::fehler;
 use crate::Zustand;
 use openany_store::{Datei, Mappenangaben, Protokoll, Speicher};
 use serde::Serialize;
@@ -21,10 +22,6 @@ use std::sync::Arc;
 
 /// Groesste Liste, die hier geschrieben wird -- wie drueben.
 const HOECHSTENS_BYTES: usize = 2 * 1024 * 1024;
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 #[derive(Serialize)]
 pub struct DateiKurz {

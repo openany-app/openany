@@ -15,27 +15,16 @@ import { invoke } from '@tauri-apps/api/core';
 import { originalAblegen } from '../aufsGeraet';
 import { uebernahmeQuelle } from './uebernahme';
 import { SCHREIBTISCH } from '../plattform.js';
+import { bytesAlsBase64 } from '../base64';
 
 const STUECK = 2 * 1024 * 1024;
 
-/*
- * BASE64 UND NICHT ROH. Am Schreibtisch kämen rohe Bytes an; auf Android
- * geht jeder Aufruf als JSON über die Brücke der Webansicht, und ein
- * `Uint8Array` kommt dort nicht als Bytes an. Ein Weg für alle Geräte ist verlässlicher als zwei.
- */
-function base64(bytes) {
-    let binaer = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-        binaer += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    }
-    return btoa(binaer);
-}
 
 /** Die Stücke einer angemeldeten Ladung schicken; bei Fehler abbrechen. */
 export async function stueckeSchicken(kennzeichen, datei, fortschritt) {
     try {
         for (let von = 0; von < datei.size; von += STUECK) {
-            const stueck = base64(new Uint8Array(await datei.slice(von, von + STUECK).arrayBuffer()));
+            const stueck = bytesAlsBase64(new Uint8Array(await datei.slice(von, von + STUECK).arrayBuffer()));
             await invoke('datei_hochladen_stueck', { kennzeichen, stueck });
             fortschritt?.(Math.min(1, (von + STUECK) / datei.size));
         }

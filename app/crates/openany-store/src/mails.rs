@@ -356,21 +356,6 @@ impl Speicher {
         )?;
         Ok(())
     }
-
-    /// Einmal nach Stand 15: was noch keinem Postfach gehört, dem bisher
-    /// einzigen zuordnen.
-    pub fn mails_zuordnen(&self, postfach: &str) -> Ergebnis<()> {
-        let db = self.db();
-        db.execute(
-            "UPDATE mails SET postfach = ?1 WHERE postfach = ''",
-            params![postfach],
-        )?;
-        db.execute(
-            "UPDATE mail_staende SET postfach = ?1 WHERE postfach = ''",
-            params![postfach],
-        )?;
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -564,18 +549,5 @@ mod tests {
             ("Klartext", Some("verschluesselt"), Some("gueltig"))
         );
         assert!(s.unlesbare_mails("tiffy@beispiel.test").unwrap().is_empty());
-    }
-
-    #[test]
-    fn alte_zeilen_werden_zugeordnet() {
-        let s = Speicher::im_arbeitsspeicher().unwrap();
-        let mut alt = m("a", "x@t", "INBOX", 1, false);
-        alt.postfach = String::new();
-        s.mail_ablegen(&alt).unwrap();
-        s.mails_zuordnen("tiffy@beispiel.test").unwrap();
-        assert_eq!(
-            s.mail("a").unwrap().unwrap().postfach,
-            "tiffy@beispiel.test"
-        );
     }
 }

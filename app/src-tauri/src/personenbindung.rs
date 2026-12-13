@@ -39,7 +39,7 @@ async fn melden_oder_fehler(zustand: &Arc<Zustand>, client: &OpenanyClient) -> R
     let Some(mut person) = zustand.gastgeber.person() else {
         return Ok(());
     };
-    let ident = crate::geraet_identitaet(zustand)?;
+    let ident = crate::nahbefehle::geraet_identitaet(zustand)?;
     let angeglichen = openany_konto::personenbindung::melden(
         zustand.as_ref(),
         client,

@@ -15,13 +15,10 @@
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
 use crate::einstellungen::FotosAutomatisch;
+use crate::fehler;
 use crate::Zustand;
 use serde::Serialize;
 use std::sync::Arc;
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 #[derive(Serialize)]
 pub struct Waechterlage {

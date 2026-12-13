@@ -13,6 +13,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import { sicherheitQuelle } from './sicherheit';
+import { alsBase64 } from '../base64';
 
 const antwort = (data) => ({ data });
 
@@ -35,10 +36,7 @@ async function verkleinert(datei) {
     leinwand.getContext('2d').drawImage(bild, 0, 0, leinwand.width, leinwand.height);
 
     const blob = await new Promise((fertig) => leinwand.toBlob(fertig, 'image/jpeg', 0.85));
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    let roh = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) roh += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return btoa(roh);
+    return alsBase64(blob);
 }
 
 export function lokaleAdressbuchQuelle() {

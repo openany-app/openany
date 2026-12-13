@@ -20,6 +20,7 @@
 //! dieses Geraet bei den Gegenuebern als "nicht verifiziert". Nachrichten
 //! gehen trotzdem verschluesselt hin und her; die Oberflaeche sagt es.
 
+use crate::fehler;
 use crate::Zustand;
 use anyid_client::Tokenspeicher;
 use openany_matrix_core as matrix;
@@ -28,10 +29,6 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::Manager;
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /// Was aufbewahrt wird, um die Sitzung wieder aufzunehmen. **Kein Passwort.**
 #[derive(Serialize, Deserialize, Clone)]
@@ -51,14 +48,6 @@ struct Sitzung {
 
 fn erster_ordner() -> String {
     "matrix".into()
-}
-
-/// Bis Stand 16 lag EINE Sitzung im Tresor, jetzt eine Liste.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Abgelegt {
-    Liste(Vec<Sitzung>),
-    Eine(Box<Sitzung>),
 }
 
 /// Ein laufender Abgleich mit dem Homeserver.
@@ -88,11 +77,7 @@ fn sitzungen(zustand: &Zustand) -> Vec<Sitzung> {
     let Some(roh) = sitzungsablage(zustand).lesen().ok().flatten() else {
         return Vec::new();
     };
-    match serde_json::from_str(&roh) {
-        Ok(Abgelegt::Liste(l)) => l,
-        Ok(Abgelegt::Eine(s)) => vec![*s],
-        Err(_) => Vec::new(),
-    }
+    serde_json::from_str(&roh).unwrap_or_default()
 }
 
 fn sitzung(zustand: &Zustand, mxid: &str) -> Option<Sitzung> {
@@ -348,7 +333,7 @@ fn wartend_passt(w: &crate::postausgang::Wartend, f: &FilterArg) -> bool {
 }
 
 /// Eine Direktnachricht vor Ort. Geantwortet wird an die Person (`raum`).
-fn nah_anzeige(n: Nachricht, g: &crate::NahGastgeber) -> NachrichtAnzeige {
+fn nah_anzeige(n: Nachricht, g: &crate::nahbefehle::NahGastgeber) -> NachrichtAnzeige {
     let unbekannt = !crate::direktbefehle::ist_bekannt(g, &n.raum);
     let anfrage = !n.von_mir && crate::direktbefehle::ist_anfrage(g, &n.raum);
     let wartet = n.von_mir && g.direkt.wartet(&n.event_id);
@@ -692,20 +677,7 @@ pub async fn matrix_sicherung_anlegen(
 /// Die Abgleiche starten, fuer jedes Konto, dessen nicht schon laeuft. Beim
 /// Start des Programms.
 pub async fn starten(app: tauri::AppHandle, zustand: Arc<Zustand>) {
-    let liste = sitzungen(&zustand);
-    let Some(erste) = liste.first() else {
-        return;
-    };
-    // Einmal nach Stand 16: Was noch keinem Konto gehoert, stammt aus der
-    // Zeit mit genau einem -- und das steht jetzt vorn. Die alte Form im
-    // Tresor gleich als Liste zurueckschreiben.
-    let _ = zustand
-        .speicher
-        .lock()
-        .await
-        .nachrichten_zuordnen(&erste.mxid);
-    let _ = sitzungen_speichern(&zustand, &liste);
-    for s in liste {
+    for s in sitzungen(&zustand) {
         starten_eines(app.clone(), zustand.clone(), s).await;
     }
 }

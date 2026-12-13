@@ -509,10 +509,6 @@ class MainActivity : TauriActivity() {
   }
 
   inner class Ablage {
-    @JavascriptInterface
-    fun inDownloads(name: String, mime: String, text: String): String =
-      schreiben(name, mime, text.toByteArray(Charsets.UTF_8))
-
     /**
      * Die fertige Sicherung an einen Ort nach Wahl. NUR aus cache/sicherung
      * -- sonst koennte die Seite jede Datei des Programms hinausreichen.
@@ -543,7 +539,7 @@ class MainActivity : TauriActivity() {
       Runtime.getRuntime().exit(0)
     }
 
-    /** Dasselbe fuer Binaeres (Anhaenge), als Base64 ueber die Bruecke. */
+    /** Eine Datei in den Download-Ordner, als Base64 ueber die Bruecke (app/src/aufsGeraet.js). */
     @JavascriptInterface
     fun inDownloadsBase64(name: String, mime: String, base64: String): String =
       try {

@@ -29,11 +29,9 @@ use openany_nahbereich::{projektnah, Gastgeber};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::fehler;
+use crate::projektmerker::{auf_server, merken, merker};
 use crate::{direktpost, projektchat, Zustand};
-
-fn text(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /* ── Was die Ansicht bekommt ────────────────────────────────────────────── */
 
@@ -59,7 +57,7 @@ fn ansicht(
     let (_, liste, _) = projektnah::lesen(speicher, projekt)?;
     let eigentuemer: Vec<String> = liste
         .mitglieder(&|id| g.person_von(id))
-        .map_err(text)?
+        .map_err(fehler)?
         .into_iter()
         .filter(|m| m.rolle == EIGENTUEMER)
         .map(|m| m.personen_id)
@@ -97,17 +95,6 @@ fn ansicht(
     )
 }
 
-async fn auf_server(zustand: &Zustand, projekt: &str) -> bool {
-    zustand
-        .speicher
-        .lock()
-        .await
-        .projekt(projekt)
-        .ok()
-        .flatten()
-        .is_some_and(|p| p.auf_server)
-}
-
 /// Der Chat eines Projekts. Mit Wolke vorher ein Abgleich mit openany.de --
 /// geht der nicht (kein Netz), zeigt er, was hier liegt.
 #[tauri::command]
@@ -127,7 +114,7 @@ pub async fn projekt_chat(
     // nicht, wessen Nachrichten echt sind.
     if speicher
         .projekt(&projekt)
-        .map_err(text)?
+        .map_err(fehler)?
         .is_some_and(|p| p.mitgliederliste.is_none())
     {
         return Err("This project is older than the signed member list and has no chat any more. Projects like this are removed with the cleanup (E8).".into());
@@ -148,7 +135,7 @@ fn selbst(
     let (_, liste, _) = projektnah::lesen(speicher, projekt)?;
     liste
         .mitglieder(&|id| g.person_von(id))
-        .map_err(text)?
+        .map_err(fehler)?
         .into_iter()
         .find(|x| x.personen_id == ich.personen_id || ich.frueher.contains(&x.personen_id))
         .ok_or_else(|| "You are not a member of this project.".to_string())
@@ -162,7 +149,7 @@ async fn vor_ort_senden(
     nachrichten: Vec<Nachricht>,
     aktionen: Vec<Aktion>,
 ) {
-    let Ok(ident) = crate::geraet_identitaet(zustand) else {
+    let Ok(ident) = crate::nahbefehle::geraet_identitaet(zustand) else {
         return;
     };
     let g = zustand.gastgeber.clone();
@@ -220,7 +207,7 @@ pub async fn projekt_chat_senden(
     if inhalt.is_empty() {
         return Err("Empty message.".into());
     }
-    let ident = crate::geraet_identitaet(&zustand)?;
+    let ident = crate::nahbefehle::geraet_identitaet(&zustand)?;
     let nachricht = {
         let speicher = zustand.speicher.lock().await;
         let ich = selbst(&zustand, &speicher, &projekt)?;
@@ -273,7 +260,7 @@ pub async fn projekt_chat_aktion(
         LOESCHEN => LOESCHEN,
         _ => return Err("Unknown action.".into()),
     };
-    let ident = crate::geraet_identitaet(&zustand)?;
+    let ident = crate::nahbefehle::geraet_identitaet(&zustand)?;
     let aktion = {
         let speicher = zustand.speicher.lock().await;
         let ich = selbst(&zustand, &speicher, &projekt)?;
@@ -284,8 +271,8 @@ pub async fn projekt_chat_aktion(
         if art == LOESCHEN && ziel.personen_id != ich.personen_id && ich.rolle != EIGENTUEMER {
             return Err("Only the author or an owner can delete a message.".into());
         }
-        let a =
-            Aktion::schreiben(&ident, &projekt, &nachricht, art, &ich.personen_id).map_err(text)?;
+        let a = Aktion::schreiben(&ident, &projekt, &nachricht, art, &ich.personen_id)
+            .map_err(fehler)?;
         projektnah::aktionen_aufnehmen(
             &speicher,
             zustand.gastgeber.as_ref(),
@@ -328,36 +315,6 @@ impl Inhalt {
 /// Merker, die nur hier gelten und nicht reisen (Protokoll::Still).
 const HOCHGELADEN: &str = "chat_hochgeladen";
 const MARKE: &str = "chat_marke";
-
-fn merker(speicher: &openany_store::Speicher, projekt: &str, art: &str) -> Value {
-    speicher
-        .projektsache(projekt, art)
-        .ok()
-        .flatten()
-        .map(|s| s.felder)
-        .unwrap_or_else(|| json!({}))
-}
-
-fn merken(
-    speicher: &openany_store::Speicher,
-    projekt: &str,
-    art: &str,
-    felder: Value,
-) -> Result<(), String> {
-    speicher
-        .projektsache_schreiben(
-            &openany_store::Projektsache {
-                projekt: projekt.to_string(),
-                art: art.into(),
-                uuid: art.into(),
-                eltern: None,
-                felder,
-                geaendert_at: String::new(),
-            },
-            openany_store::Protokoll::Still,
-        )
-        .map_err(text)
-}
 
 fn hochgeladene(speicher: &openany_store::Speicher, projekt: &str) -> BTreeSet<String> {
     merker(speicher, projekt, HOCHGELADEN)
@@ -416,9 +373,9 @@ async fn hochladen_eine(
     benachrichtigen: bool,
 ) -> Result<(), String> {
     let (p, ich, von) = (&s.p, &s.ich, &s.von);
-    let klartext = serde_json::to_string(inhalt).map_err(text)?;
+    let klartext = serde_json::to_string(inhalt).map_err(fehler)?;
     let (v, version) = openany_direktpost::projekt_verschluesseln(ich, p, projekt, von, &klartext)
-        .map_err(text)?;
+        .map_err(fehler)?;
     let art = match inhalt {
         Inhalt::Nachricht(_) => "nachricht",
         Inhalt::Aktion(_) => "aktion",
@@ -433,7 +390,7 @@ async fn hochladen_eine(
             })),
         )
         .await
-        .map_err(text)?;
+        .map_err(fehler)?;
     als_hochgeladen(
         &*zustand.speicher.lock().await,
         projekt,
@@ -477,7 +434,7 @@ async fn abgleichen_mit(
                 &[("after_id", marke.to_string())],
             )
             .await
-            .map_err(text)?;
+            .map_err(fehler)?;
         let seite: Vec<Value> = antwort
             .get("messages")
             .and_then(Value::as_array)

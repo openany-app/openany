@@ -18,7 +18,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use openany_anmeldung::{Kopplung, Kopplungsstand, ANWENDUNG};
 use openany_direktpost::freischalten::{
@@ -26,7 +26,7 @@ use openany_direktpost::freischalten::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{direktpost, Zustand};
+use crate::{direktpost, jetzt_sekunden, Zustand};
 
 /// Wie lange gemerkte Schluessel auf ihr Geraet warten.
 const ERWARTET_SEKUNDEN: u64 = 60 * 60;
@@ -37,13 +37,6 @@ const FEHLSCHLAEGE_JE_STUNDE: usize = 3;
 /// Wie lange das alte Geraet auf die letzte Nachricht wartet.
 const WARTEN_RUNDEN: u32 = 20;
 const WARTEN_TAKT: Duration = Duration::from_millis(1500);
-
-fn jetzt() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
 
 // --- Was dieses Geraet sich merkt -----------------------------------------------
 
@@ -81,7 +74,7 @@ fn lesen(zustand: &Zustand) -> Merkliste {
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
-    let t = jetzt();
+    let t = jetzt_sekunden();
     m.erwartet.retain(|e| e.bis > t);
     m.fehlschlaege.retain(|f| f + 3600 > t);
     if m.kiste_bis.is_some_and(|b| b <= t) {
@@ -117,7 +110,7 @@ pub(crate) fn kiste_erwartet(zustand: &Zustand) -> bool {
 
 fn kiste_erwarten(zustand: &Zustand, kontosiegel: Option<String>) {
     let mut m = lesen(zustand);
-    m.kiste_bis = Some(jetzt() + 15 * 60);
+    m.kiste_bis = Some(jetzt_sekunden() + 15 * 60);
     if kontosiegel.is_some() {
         m.kontosiegel = kontosiegel;
     }
@@ -520,7 +513,7 @@ pub async fn anfrage_freischalten(
         Ok(s) => s,
         Err(_) => {
             let mut m = lesen(&zustand);
-            m.fehlschlaege.push(jetzt());
+            m.fehlschlaege.push(jetzt_sekunden());
             schreiben(&zustand, &m);
             let _ = anmeldung.anfrage_verwerfen(&anfrage).await;
             return Err("The digits do not match. Start again on the new device.".into());
@@ -533,7 +526,7 @@ pub async fn anfrage_freischalten(
     m.erwartet.push(Erwartet {
         age: schluessel.age,
         ed25519: schluessel.ed25519,
-        bis: jetzt() + ERWARTET_SEKUNDEN,
+        bis: jetzt_sekunden() + ERWARTET_SEKUNDEN,
     });
     schreiben(&zustand, &m);
 

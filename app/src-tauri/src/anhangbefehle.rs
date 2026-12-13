@@ -16,6 +16,7 @@
 //! sind eigene, weil am Ende drei Zeilen entstehen statt einer.
 
 use crate::dateibefehle::{self, hochladen_nehmen, Hochladen};
+use crate::fehler;
 use crate::galeriebefehle::{exif_json, vorschau_jpeg};
 use crate::Zustand;
 use openany_store::{Anhang, Datei, Protokoll, Speicher};
@@ -29,10 +30,6 @@ const ZONE: &str = "anhang";
 
 /// Wie der Sammel-Behaelter heisst -- drueben und hier.
 const BEHAELTER: &str = "Notizen";
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /// Was die Notiz-Oberflaeche nach dem Speichern bekommt -- dieselben Felder
 /// wie drueben (`{id, path, target_type}`), dazu `name` fuer den Einfuege-
@@ -70,7 +67,7 @@ pub async fn notizbuch_anhang_beginnen(
     // geloeschte Mappe speichert, soll das hoeren, bevor er Bytes schickt.
     let mappenpfad = {
         let speicher = zustand.speicher.lock().await;
-        crate::pfad_zu(&speicher, mappe)?
+        crate::notizbefehle::pfad_zu(&speicher, mappe)?
     };
     let ladung = zustand.inhalte.ladung().map_err(fehler)?;
     let kennzeichen = uuid::Uuid::new_v4().simple().to_string();
@@ -221,7 +218,7 @@ pub async fn notizbuch_anhang_oeffnen(
 ) -> Result<Option<Geoeffnet>, String> {
     let (a, mime) = {
         let speicher = zustand.speicher.lock().await;
-        let mappenpfad = crate::pfad_zu(&speicher, mappe)?.unwrap_or_default();
+        let mappenpfad = crate::notizbefehle::pfad_zu(&speicher, mappe)?.unwrap_or_default();
         let a = speicher
             .anhang(&mappenpfad, &path)
             .map_err(fehler)?

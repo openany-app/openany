@@ -24,11 +24,8 @@ use openany_nahbereich::{Gastgeber, Mitgliederliste};
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::fehler;
 use crate::{personenbindung, projektchat, serverkette, Zustand};
-
-fn text(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /// Die Liste eines Projekts hier -- und ob diese Person es gegruendet hat.
 async fn liste_und_gruenderin(
@@ -40,14 +37,14 @@ async fn liste_und_gruenderin(
         .lock()
         .await
         .projekt(projekt)
-        .map_err(text)?
+        .map_err(fehler)?
         .ok_or("This project does not exist here.")?;
     let liste: Mitgliederliste = serde_json::from_str(
         p.mitgliederliste
             .as_deref()
             .ok_or("This project has no member list yet.")?,
     )
-    .map_err(text)?;
+    .map_err(fehler)?;
     let ich = zustand.gastgeber.person();
     let gruenderin = match (liste.eintraege.first(), ich) {
         (Some(e), Some(i)) => e.personen_id == i.personen_id || i.frueher.contains(&e.personen_id),
@@ -90,7 +87,7 @@ pub struct Gruendung {
 pub async fn projekte_gruendungen(
     zustand: tauri::State<'_, Arc<Zustand>>,
 ) -> Result<Vec<Gruendung>, String> {
-    let projekte = zustand.speicher.lock().await.projekte().map_err(text)?;
+    let projekte = zustand.speicher.lock().await.projekte().map_err(fehler)?;
     let mut aus = Vec::new();
     for p in projekte {
         if let Ok((_, _, true)) = liste_und_gruenderin(zustand.inner(), &p.uuid).await {
@@ -161,11 +158,11 @@ async fn einschalten(
         );
         speicher
             .projekt_auf_server_setzen(projekt, true)
-            .map_err(text)?;
+            .map_err(fehler)?;
         // Chat und Planung liegen dort noch nicht (wieder): alles neu hoch.
         speicher
             .projekt_server_merker_vergessen(projekt)
-            .map_err(text)?;
+            .map_err(fehler)?;
     }
 
     // 2. Die Liste, dann Schluessel und Name (die Kisten prueft schon die
@@ -205,7 +202,7 @@ async fn einschalten(
             Some(json!({ "personen": andere.iter().map(|m| &m.personen_id).collect::<Vec<_>>() })),
         )
         .await
-        .map_err(text)?;
+        .map_err(fehler)?;
     let konten = konten
         .get("konten")
         .and_then(Value::as_array)
@@ -285,5 +282,5 @@ pub async fn projekt_ausschalten(
         .lock()
         .await
         .projekt_auf_server_setzen(&projekt, false)
-        .map_err(text)
+        .map_err(fehler)
 }

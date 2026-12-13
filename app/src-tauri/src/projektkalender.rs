@@ -37,16 +37,13 @@ use openany_nahbereich::freigaben::KALENDER;
 use openany_nahbereich::projektnah::{self, GETEILTER_KALENDER};
 use openany_nahbereich::Gastgeber;
 
+use crate::fehler;
 use crate::projektchat::{self, Verzeichnisse};
 use crate::Zustand;
 use crate::{direktpost, kalenderschloss, mappenteilen};
 
 /// So beginnt die Kennung eines Kalenders, der nur vor Ort geteilt ist.
 const VOR_ORT: &str = "vor-ort:";
-
-fn text(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /// Ein geteilter Kalender, wie ein Mitglied ihn gelesen hat.
 #[derive(Serialize, Deserialize, Clone)]
@@ -142,7 +139,7 @@ async fn auf_server(zustand: &Zustand, projekt: &str) -> Result<bool, String> {
         .lock()
         .await
         .projekt(projekt)
-        .map_err(text)?
+        .map_err(fehler)?
         .is_some_and(|p| p.auf_server))
 }
 
@@ -219,7 +216,7 @@ async fn server_teilen(
         let termine = if k.abo_url.is_some() {
             Vec::new()
         } else {
-            speicher.termine_im_kalender(kalender).map_err(text)?
+            speicher.termine_im_kalender(kalender).map_err(fehler)?
         };
         (k.name, termine)
     };
@@ -235,11 +232,11 @@ async fn server_teilen(
         let speicher = zustand.speicher.lock().await;
         speicher
             .merken(&Art::Kalender, kalender, Was::Da)
-            .map_err(text)?;
+            .map_err(fehler)?;
         for t in &termine {
             speicher
                 .merken(&Art::Termin, &t.uuid, Was::Da)
-                .map_err(text)?;
+                .map_err(fehler)?;
         }
     }
     let _ = crate::server_abgleich(zustand, false).await;
@@ -297,7 +294,7 @@ pub async fn projekt_kalender_beenden(
                     None,
                 )
                 .await
-                .map_err(text)?;
+                .map_err(fehler)?;
         }
         let _ = auffrischen_projekt(&zustand, client, &projekt).await;
     }
@@ -487,7 +484,7 @@ async fn auffrischen_projekt(
     let liste = client
         .projekt_json(&format!("/projects/{projekt}/mappen"), &[])
         .await
-        .map_err(text)?;
+        .map_err(fehler)?;
     let freigaben: Vec<Value> = liste
         .get("mappen")
         .and_then(Value::as_array)

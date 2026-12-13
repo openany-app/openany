@@ -17,14 +17,11 @@
 
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
+use crate::fehler;
 use crate::Zustand;
 use openany_store::{Kontakt, Protokoll, Weg};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /// Die Arten, die das Adressbuch des Telefons kennt.
 const ARTEN: [&str; 7] = [

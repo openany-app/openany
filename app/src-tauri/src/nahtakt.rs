@@ -57,7 +57,7 @@ async fn runde(zustand: &Arc<Zustand>, zuletzt: &mut HashMap<String, Instant>) {
         if !da {
             continue;
         }
-        if let Ok(anzeige) = crate::nah_lauf(zustand, &fp).await {
+        if let Ok(anzeige) = crate::nahbefehle::nah_lauf(zustand, &fp).await {
             zuletzt.insert(fp, Instant::now());
             // Die Oberfläche liest den neuen Stand, wie nach einem Lauf vom
             // anderen Gerät aus.
@@ -77,11 +77,14 @@ pub(crate) async fn einmal_bei_allen(zustand: &Arc<Zustand>) -> usize {
         return 0;
     }
     if zustand.nah.lock().await.is_none() {
-        crate::nah_starten(zustand.clone()).await;
+        crate::nahbefehle::nah_starten(zustand.clone()).await;
     }
     let mut gelungen = 0;
     for (fp, _) in gepaarte {
-        let lauf = tokio::time::timeout(Duration::from_secs(4 * 60), crate::nah_lauf(zustand, &fp));
+        let lauf = tokio::time::timeout(
+            Duration::from_secs(4 * 60),
+            crate::nahbefehle::nah_lauf(zustand, &fp),
+        );
         if matches!(lauf.await, Ok(Ok(_))) {
             gelungen += 1;
         }

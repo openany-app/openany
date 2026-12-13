@@ -16,6 +16,8 @@
 //!   Die Person will diesen Schluessel. Fehlt der Kontakt, entsteht einer,
 //!   der wie die Adresse heisst (F3).
 
+use crate::fehler;
+use crate::jetzt;
 use openany_store::{adresse_gleich, Kontakt, PgpAmWeg, PgpGesehen, Protokoll, Speicher, Weg};
 
 /// Groesser legt die App keinen Schluessel an einen Kontakt: Der ganze
@@ -23,14 +25,6 @@ use openany_store::{adresse_gleich, Kontakt, PgpAmWeg, PgpGesehen, Protokoll, Sp
 /// Schluessel voller fremder Unterschriften bringt nichts, was das
 /// Verschluesseln braucht.
 pub const HOECHSTENS: usize = 64 * 1024;
-
-fn jetzt() -> String {
-    chrono::Utc::now().to_rfc3339()
-}
-
-fn fehler(e: impl std::fmt::Display) -> String {
-    e.to_string()
-}
 
 /// Der Schluessel zu einer Adresse, aus dem Adressbuch.
 pub fn schluessel(speicher: &Speicher, adresse: &str) -> Option<PgpAmWeg> {
@@ -225,35 +219,6 @@ pub fn handeln(speicher: &Speicher, adresse: &str, h: Handlung) -> Result<(), St
     schreiben(speicher, k)
 }
 
-/// Die Sammlung von frueher (`pgp_schluessel`, nur auf dem Geraet) an die
-/// Kontakte geben (P4): An einen Kontakt mit dieser Adresse wie ein gesehener
-/// Schluessel, alles ohne Kontakt faellt weg (F4). Danach ist die Sammlung
-/// leer, und dieser Schritt hat nichts mehr zu tun.
-///
-/// Nur aufrufen, wenn das Adressbuch hier vollstaendig ist -- nach einem
-/// durchgelaufenen Abgleich oder auf einem Geraet ohne openany.de --, sonst
-/// fiele ein Schluessel weg, nur weil sein Kontakt noch nicht angekommen ist.
-pub fn bestand_uebernehmen(speicher: &Speicher) {
-    let Ok(liste) = speicher.pgp_liste() else {
-        return;
-    };
-    for k in liste {
-        let quelle = match k.quelle.as_str() {
-            "keys.openpgp.org" => "keyserver",
-            "hand" => "datei",
-            andere => andere,
-        };
-        let _ = gesehen(
-            speicher,
-            &k.adresse,
-            &k.fingerabdruck,
-            &k.oeffentlich,
-            quelle,
-        );
-        let _ = speicher.pgp_loeschen(&k.adresse);
-    }
-}
-
 /// Einen Kontakt fuer einen Absender anlegen (F2), mit dem Schluessel aus
 /// seiner juengsten Mail, wenn sie einen mitbrachte.
 pub fn als_kontakt(speicher: &Speicher, adresse: &str, name: &str) -> Result<String, String> {
@@ -377,24 +342,6 @@ mod tests {
 
         handeln(&s, "max@beispiel.test", Handlung::Entfernen).unwrap();
         assert!(schluessel(&s, "max@beispiel.test").is_none());
-    }
-
-    #[test]
-    fn der_bestand_kommt_an_kontakte_und_der_rest_faellt_weg() {
-        let s = speicher_mit_max();
-        s.pgp_ablegen("max@beispiel.test", "A", "ka", "keys.openpgp.org")
-            .unwrap();
-        s.pgp_ablegen("fremd@beispiel.test", "B", "kb", "autocrypt")
-            .unwrap();
-        bestand_uebernehmen(&s);
-
-        let k = schluessel(&s, "max@beispiel.test").unwrap();
-        assert_eq!(
-            (k.fingerabdruck.as_str(), k.quelle.as_str()),
-            ("A", "keyserver")
-        );
-        assert!(s.pgp_liste().unwrap().is_empty());
-        assert_eq!(s.kontakte_anzahl().unwrap(), 1);
     }
 
     #[test]

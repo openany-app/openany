@@ -18,6 +18,8 @@
  * und GPS (`custom_properties.exif`).
  */
 
+use crate::fehler;
+use crate::jetzt;
 use crate::Zustand;
 use openany_store::{Datei, Protokoll, Speicher};
 use serde::Serialize;
@@ -27,10 +29,6 @@ use std::sync::Arc;
 
 /// Die Zone der Medien.
 pub(crate) const GALERIE: &str = "galerie";
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /* ── Vorschau und EXIF ─────────────────────────────────────────────────── */
 
@@ -259,10 +257,6 @@ pub(crate) fn hinzugefuegt_eintragen(exif: &str, zeit: &str) -> String {
         aus.insert(HINZUGEFUEGT.into(), zeit.into());
     }
     Value::Object(aus).to_string()
-}
-
-fn jetzt() -> String {
-    chrono::Utc::now().to_rfc3339()
 }
 
 fn hat_hinzugefuegt(exif: &str) -> bool {

@@ -202,16 +202,6 @@ impl Speicher {
             .execute("DELETE FROM nachrichten WHERE konto = ?1", params![konto])?;
         Ok(())
     }
-
-    /// Einmal nach Stand 16: was noch keinem Konto gehört, dem bisher
-    /// einzigen zuordnen.
-    pub fn nachrichten_zuordnen(&self, konto: &str) -> Ergebnis<()> {
-        self.db().execute(
-            "UPDATE nachrichten SET konto = ?1 WHERE konto = ''",
-            params![konto],
-        )?;
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -441,15 +431,5 @@ mod tests {
         assert!(s.nachricht_gelesen("@ferdinand:m.org", "$1").unwrap());
         s.nachrichten_vergessen("@ferdinand:m.org").unwrap();
         assert_eq!(s.nachrichten(1).unwrap().0.len(), 1);
-    }
-
-    #[test]
-    fn alte_zeilen_werden_zugeordnet() {
-        let s = Speicher::im_arbeitsspeicher().unwrap();
-        let mut alt = n("$1", "2026-09-29T10:00:00Z", false);
-        alt.konto = String::new();
-        s.nachricht_ablegen(&alt).unwrap();
-        s.nachrichten_zuordnen("@tiffy:m.org").unwrap();
-        assert!(s.nachricht("@tiffy:m.org", "$1").unwrap().is_some());
     }
 }

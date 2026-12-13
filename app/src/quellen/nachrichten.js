@@ -14,6 +14,8 @@ import { einsortieren } from './ablage';
 import { i18n } from '@oberflaeche/i18n';
 import { sicherheitQuelle } from './sicherheit';
 import { lokaleAdressbuchQuelle } from './adressbuch';
+import { alsBase64 } from '../base64';
+import { base64AufsGeraet } from '../aufsGeraet';
 
 /*
  * WARUM DER SATZ HIER ENTSTEHT UND NICHT IN DER FLÄCHE: Dass nur der
@@ -30,17 +32,8 @@ const nurMatrix = (antwort) => ({
  * ANHÄNGE (docs/plan-email-pgp.md, Schritt 1) -- über Matrix und, seit
  * Schritt 4 der Ende-zu-Ende-Verschlüsselung, über openany (verschlüsselt
  * auf dem Gerät, bis 10 MB). Die Datei geht in EINEM Stück als Base64 über
- * die Brücke: Ein Uint8Array kam auf Android nicht als Bytes an
- * (quellen/dateien.js).
+ * die Brücke (base64.js).
  */
-async function alsBase64(datei) {
-    const bytes = new Uint8Array(await datei.arrayBuffer());
-    let binaer = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-        binaer += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    }
-    return btoa(binaer);
-}
 
 async function mitAnhang(ziel, text, datei, von, weg) {
     const daten = await alsBase64(datei);
@@ -86,13 +79,7 @@ async function anhangSpeichern(zeile, index = 0) {
 async function anhangAufsGeraet(zeile, index = 0) {
     const a = zeile.anhaenge?.[index] ?? zeile.anhang;
     const b64 = await invoke('nachricht_anhang', { id: zeile.id, weg: zeile.transport, index });
-    if (window.openanyAblage?.inDownloadsBase64) {
-        const fehler = window.openanyAblage.inDownloadsBase64(a.name, a.mime || 'application/octet-stream', b64);
-        if (fehler) throw new Error(fehler);
-        return `Download/${a.name}`;
-    }
-    // Schreibtisch: der Speichern-Dialog (ablagebefehle.rs); `null` bei Abbruch.
-    return invoke('aufs_geraet', { name: a.name, daten: b64 });
+    return base64AufsGeraet(a.name, a.mime, b64);
 }
 
 /*

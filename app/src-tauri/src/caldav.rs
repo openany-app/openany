@@ -190,10 +190,7 @@ fn ctag(k: &Kal) -> String {
     }
     h.update(k.name.as_bytes());
     h.update(k.farbe.as_bytes());
-    h.finalize()[..12]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    crate::hex(&h.finalize()[..12])
 }
 
 pub(crate) const KOPF: &str = r#"<?xml version="1.0" encoding="utf-8"?>
@@ -250,7 +247,7 @@ fn kalender_props(k: &Kal) -> String {
 }
 
 /// Name der Ressource eines Termins (ohne `.ics`) und die `UID` darin.
-fn name_von(uuid: &str, namen: &HashMap<String, Davname>) -> (String, String) {
+pub(crate) fn name_von(uuid: &str, namen: &HashMap<String, Davname>) -> (String, String) {
     namen
         .get(uuid)
         .map(|n| (n.name.clone(), n.uid.clone()))
@@ -654,7 +651,7 @@ pub(crate) fn bearbeiten(
                     }
                 }
             }
-            crate::serie_wegwerfen(speicher, &u)?;
+            crate::kalenderbefehle::serie_wegwerfen(speicher, &u)?;
             Ok(Antwort::leer(204))
         }
         _ => Ok(Antwort::leer(405)),

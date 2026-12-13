@@ -11,6 +11,7 @@
  * und mitgerechnet.
  */
 
+use crate::fehler;
 use crate::Zustand;
 use openany_store::{Datei, Ladung, Protokoll, Speicher};
 use serde::Serialize;
@@ -47,10 +48,6 @@ pub(crate) fn zone_pruefen(zone: &str) -> Result<&str, String> {
         "files" | "documents" | "galerie" => Ok(zone),
         _ => Err("This zone does not exist.".into()),
     }
-}
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
 }
 
 /// Wie drüben: `1.5 MB`, bei Ordnern und leeren Dateien nichts.
@@ -1490,14 +1487,14 @@ async fn hier_und_nicht_dort(
 
 /// Die gepaarten Geräte als Gegenstellen -- die gerade in der Nähe sind zuerst.
 pub(crate) async fn gegenstellen(zustand: &Zustand) -> Vec<openany_nahbereich::NahGegenstelle> {
-    let Ok(ident) = crate::ident_laden(zustand).await else {
+    let Ok(ident) = crate::nahbefehle::ident_laden(zustand).await else {
         return Vec::new();
     };
     let mut liste = Vec::new();
     for (fp, name) in zustand.gastgeber.gepaarte() {
         // Auch kurz nach dem Start, wenn noch niemand gefunden wurde: dann
         // wird gesucht und kurz gewartet (`adresse_zum_abgleichen`).
-        if let Ok(adresse) = crate::adresse_zum_abgleichen(zustand, &fp).await {
+        if let Ok(adresse) = crate::nahbefehle::adresse_zum_abgleichen(zustand, &fp).await {
             if let Ok(g) = openany_nahbereich::NahGegenstelle::neu(
                 &ident,
                 &adresse,
@@ -1931,7 +1928,7 @@ pub async fn dokument_ablegen(
     // Die Mappe, in der verlinkt wird. Gibt es sie nicht (mehr), wird nur
     // abgelegt -- die Fassung ist das Wichtigere.
     let mappenpfad = if verlinken == Some(true) {
-        crate::pfad_zu(&speicher, mappe)
+        crate::notizbefehle::pfad_zu(&speicher, mappe)
             .ok()
             .map(Option::unwrap_or_default)
     } else {

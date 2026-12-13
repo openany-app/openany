@@ -18,6 +18,7 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
+use crate::jetzt;
 use crate::Zustand;
 
 /// Was die Einstellungen zeigen: die neue Version und was der Knopf tut.
@@ -112,10 +113,6 @@ pub(crate) fn ungelesen(ordner: &Path) -> usize {
         .iter()
         .filter(|h| h.read_at.is_none())
         .count()
-}
-
-fn jetzt() -> String {
-    chrono::Utc::now().to_rfc3339()
 }
 
 /* ── Suchen ────────────────────────────────────────────────────────────── */

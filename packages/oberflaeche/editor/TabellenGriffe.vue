@@ -2,7 +2,8 @@
 /*
  * Griffe an der Tabelle, in der der Cursor steht: ein „+“ auf der unteren
  * Kante (Zeile anfügen), eines auf der rechten (Spalte anfügen) und an der
- * Zelle ein „⋯“ mit Einfügen und Löschen. Die Befehle kommen aus
+ * Zelle ein „⋯“ mit Einfügen und Löschen und „Formel einfügen“
+ * (editor/formeln.js). Die Befehle kommen aus
  * @tiptap/extension-table; hier steht nur, WO sie wirken.
  *
  * Die Griffe liegen im scrollenden Inhalt (`behaelter`), damit sie mit der
@@ -13,17 +14,18 @@
  */
 import { ref, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Plus, Ellipsis } from 'lucide-vue-next';
+import { Plus, Ellipsis, ChevronRight, ChevronDown } from 'lucide-vue-next';
 
 const props = defineProps({
   editor: { type: Object, default: null },
   behaelter: { type: Object, default: null }, // das scrollende Element
 });
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const L = (key) => t(`editor.tabelle.${key}`);
 
 const lage = ref(null); // { tabelle: Kasten, zelle: Kasten }
 const menue = ref(false);
+const formelnOffen = ref(false);
 
 /** Die Tabelle und Zelle unter dem Cursor: Positionen und Indizes. */
 function amCursor(state) {
@@ -152,6 +154,52 @@ function hier(befehl) {
   menue.value = false;
 }
 
+/*
+ * FORMEL EINFÜGEN: über die Zellen darüber in derselben Spalte, ab Zeile 2
+ * (unter der Kopfzeile). Die Namen in der Sprache der Oberfläche -- beide
+ * Schreibweisen rechnet formeln.js.
+ */
+const FORMELN = [
+  ['summe', 'SUMME', 'SUM'],
+  ['mittelwert', 'MITTELWERT', 'AVERAGE'],
+  ['minimum', 'MIN', 'MIN'],
+  ['maximum', 'MAX', 'MAX'],
+  ['anzahl', 'ANZAHL', 'COUNT'],
+];
+
+/** 0 → „A“, 26 → „AA“. */
+function spaltenName(i) {
+  let n = i + 1;
+  let s = '';
+  while (n > 0) {
+    s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function formelEinfuegen([, deutsch, englisch]) {
+  const ed = props.editor;
+  const info = amCursor(ed.state);
+  if (!info) return;
+  const spalte = spaltenName(info.spalte);
+  const zeile = info.zeile + 1; // 1 = Kopfzeile
+  // Darüber ab Zeile 2; in Zeile 2 nur die Kopfzeile; in der Kopfzeile
+  // die ganze Spalte darunter.
+  const anzahl = info.knoten.childCount;
+  const [von, bis] = zeile > 2 ? [2, zeile - 1] : zeile === 2 ? [1, 1] : [2, Math.max(2, anzahl)];
+  const name = String(locale.value).startsWith('de') ? deutsch : englisch;
+  const formel = `=${name}(${spalte}${von}:${spalte}${bis})`;
+  const zelle = ed.state.doc.nodeAt(info.zellePos);
+  // Den Inhalt der Zelle ersetzen (Zelle und Absatz öffnen bzw. schließen = 2).
+  ed.chain().focus()
+    .setTextSelection({ from: info.zellePos + 2, to: info.zellePos + zelle.nodeSize - 2 })
+    .insertContent(formel)
+    .run();
+  menue.value = false;
+  formelnOffen.value = false;
+}
+
 const EINTRAEGE = [
   ['zeileDarueber', 'addRowBefore'],
   ['zeileDarunter', 'addRowAfter'],
@@ -186,7 +234,7 @@ const EINTRAEGE = [
     <button
       type="button" class="griff griff-zelle" :title="L('bearbeiten')" :aria-label="L('bearbeiten')" :aria-expanded="menue"
       :style="{ top: `${lage.zelle.top + 3}px`, left: `${lage.zelle.left + lage.zelle.width - 23}px` }"
-      @mousedown.prevent.stop @click="menue = !menue"
+      @mousedown.prevent.stop @click="menue = !menue; formelnOffen = false"
     >
       <Ellipsis class="w-3.5 h-3.5" />
     </button>
@@ -196,6 +244,21 @@ const EINTRAEGE = [
       :style="{ top: `${lage.zelle.top + 26}px`, left: `${Math.max(4, lage.zelle.left + lage.zelle.width - 208)}px` }"
       @mousedown.prevent.stop
     >
+      <!-- Formel einfügen: klappt die fünf häufigen auf. -->
+      <button type="button" role="menuitem" :aria-expanded="formelnOffen"
+              class="w-full flex items-center justify-between px-3 py-1.5 text-sm text-schrift cursor-pointer hover:bg-auflage"
+              @click="formelnOffen = !formelnOffen">
+        {{ L('formelEinfuegen') }}
+        <component :is="formelnOffen ? ChevronDown : ChevronRight" class="w-4 h-4 text-leise" />
+      </button>
+      <template v-if="formelnOffen">
+        <button v-for="f in FORMELN" :key="f[0]" type="button" role="menuitem"
+                class="w-full text-left pl-6 pr-3 py-1.5 text-sm text-fliess cursor-pointer hover:bg-auflage"
+                @click="formelEinfuegen(f)">
+          {{ L(`formel.${f[0]}`) }}
+        </button>
+      </template>
+      <div class="my-1 border-t border-linie" />
       <template v-for="(e, i) in EINTRAEGE" :key="i">
         <div v-if="!e" class="my-1 border-t border-linie" />
         <button

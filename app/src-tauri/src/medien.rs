@@ -18,6 +18,7 @@
 
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
+use crate::fehler;
 use crate::Zustand;
 use openany_store::{Eingereiht, NeueUebernahme, Protokoll};
 use serde::{Deserialize, Serialize};
@@ -84,10 +85,6 @@ pub struct Auswahl {
     /// Ohne Kopie: nur im WLAN hinaustragen.
     #[serde(default)]
     nur_wlan: bool,
-}
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
 }
 
 /// Die Übersicht der Medienbibliothek.

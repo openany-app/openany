@@ -13,16 +13,13 @@
 //! Standard-Postfach für neue Mails. Fällt eines aus (Passwort geändert),
 //! holen die anderen weiter ab.
 
+use crate::fehler;
 use crate::Zustand;
 use anyid_client::Tokenspeicher;
 use openany_post as post;
 use openany_store::Mail;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /// Wie viele der neuesten Mails ein Ordner beim ersten Abholen liefert.
 const ERSTMALS: usize = 50;
@@ -47,14 +44,6 @@ impl Postfach {
     }
 }
 
-/// Bis Stand 15 lag hier EIN Postfach als Objekt, jetzt eine Liste.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Abgelegt {
-    Liste(Vec<Postfach>),
-    Eines(Box<Postfach>),
-}
-
 fn ablage(zustand: &Zustand) -> Box<dyn Tokenspeicher + Send + Sync> {
     crate::tresor::ablage(zustand.ordner.join("ausweise").join("postfach"))
 }
@@ -64,11 +53,7 @@ fn postfaecher(zustand: &Zustand) -> Vec<Postfach> {
     let Some(roh) = ablage(zustand).lesen().ok().flatten() else {
         return Vec::new();
     };
-    match serde_json::from_str(&roh) {
-        Ok(Abgelegt::Liste(l)) => l,
-        Ok(Abgelegt::Eines(p)) => vec![*p],
-        Err(_) => Vec::new(),
-    }
+    serde_json::from_str(&roh).unwrap_or_default()
 }
 
 fn postfach(zustand: &Zustand, adresse: &str) -> Option<Postfach> {
@@ -253,18 +238,9 @@ pub async fn mail_abholen(
 /// holt er gleich alle ab).
 pub async fn starten(app: tauri::AppHandle, zustand: Arc<Zustand>) -> bool {
     let liste = postfaecher(&zustand);
-    let Some(erstes) = liste.first() else {
+    if liste.is_empty() {
         return false;
-    };
-    // Einmal nach Stand 15: Was noch keinem Postfach gehört, stammt aus der
-    // Zeit mit genau einem -- und das steht jetzt vorn. Die alte Form im
-    // Tresor gleich als Liste zurückschreiben.
-    let _ = zustand
-        .speicher
-        .lock()
-        .await
-        .mails_zuordnen(erstes.adresse());
-    let _ = speichern(&zustand, &liste);
+    }
 
     let mut lage = zustand.post.lock().await;
     if lage

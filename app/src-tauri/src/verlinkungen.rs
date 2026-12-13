@@ -99,7 +99,7 @@ pub async fn notizbuch_verlinkungen(
     mappe: Option<u32>,
 ) -> Result<Vec<Verlinkung>, String> {
     let speicher = zustand.speicher.lock().await;
-    let pfad = crate::pfad_zu(&speicher, mappe)?.unwrap_or_default();
+    let pfad = crate::notizbefehle::pfad_zu(&speicher, mappe)?.unwrap_or_default();
     let anhaenge = speicher
         .anhaenge_der_mappe(&pfad)
         .map_err(|e| e.to_string())?;
@@ -163,7 +163,7 @@ pub async fn notizbuch_verlinkung_entfernen(
     loeschen: bool,
 ) -> Result<(), String> {
     let speicher = zustand.speicher.lock().await;
-    let mappenpfad = crate::pfad_zu(&speicher, mappe)?.unwrap_or_default();
+    let mappenpfad = crate::notizbefehle::pfad_zu(&speicher, mappe)?.unwrap_or_default();
     entfernen(&speicher, &mappenpfad, &pfad, loeschen)
 }
 

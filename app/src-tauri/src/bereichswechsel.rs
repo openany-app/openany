@@ -19,6 +19,7 @@ use std::sync::Arc;
 use openany_store::{Datei, Protokoll, Speicher};
 use serde::Serialize;
 
+use crate::fehler;
 use crate::Zustand;
 
 const DATEIEN: &str = "files";
@@ -49,10 +50,6 @@ pub(crate) fn bereich_fuer(mime: &str, name: &str) -> &'static str {
         return DOKUMENTE;
     }
     DATEIEN
-}
-
-fn fehler(e: impl std::fmt::Display) -> String {
-    e.to_string()
 }
 
 /// Der Ordner und alles darin, Ordner vor ihrem Inhalt.

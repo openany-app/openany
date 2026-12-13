@@ -20,11 +20,9 @@ use openany_nahbereich::planung::Eintrag;
 use openany_nahbereich::{projektnah, Gastgeber, Mitglied};
 use serde_json::{json, Value};
 
+use crate::fehler;
+use crate::projektmerker::{auf_server, merken, merker};
 use crate::{direktpost, projektchat, Zustand};
-
-fn text(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /// Wer ich in diesem Projekt bin, und wer dabei ist.
 pub(crate) struct Lage {
@@ -39,7 +37,7 @@ pub(crate) fn lage(
     let g = zustand.gastgeber.clone();
     let person = g.person().ok_or("This device has no person yet.")?;
     let (_, liste, _) = projektnah::lesen(speicher, projekt)?;
-    let mitglieder = liste.mitglieder(&|id| g.person_von(id)).map_err(text)?;
+    let mitglieder = liste.mitglieder(&|id| g.person_von(id)).map_err(fehler)?;
     let ich = mitglieder
         .iter()
         .find(|m| m.personen_id == person.personen_id || person.frueher.contains(&m.personen_id))
@@ -60,11 +58,11 @@ pub(crate) async fn schreiben(
     inhalt: Option<&Value>,
     hinweis: bool,
 ) -> Result<Eintrag, String> {
-    let ident = crate::geraet_identitaet(zustand)?;
+    let ident = crate::nahbefehle::geraet_identitaet(zustand)?;
     let roh = inhalt
         .map(serde_json::to_string)
         .transpose()
-        .map_err(text)?;
+        .map_err(fehler)?;
     let e = {
         let speicher = zustand.speicher.lock().await;
         let l = lage(zustand, &speicher, projekt)?;
@@ -77,7 +75,7 @@ pub(crate) async fn schreiben(
             &l.ich.personen_id,
             roh.as_deref(),
         )
-        .map_err(text)?;
+        .map_err(fehler)?;
         let neu = projektnah::planung_eintraege_aufnehmen(
             &speicher,
             zustand.gastgeber.as_ref(),
@@ -103,17 +101,6 @@ pub(crate) async fn schreiben(
         }
     }
     Ok(e)
-}
-
-async fn auf_server(zustand: &Zustand, projekt: &str) -> bool {
-    zustand
-        .speicher
-        .lock()
-        .await
-        .projekt(projekt)
-        .ok()
-        .flatten()
-        .is_some_and(|p| p.auf_server)
 }
 
 /// Mit Wolke: vor dem Lesen abgleichen. Geht das nicht (kein Netz), gilt,
@@ -156,36 +143,6 @@ fn eben_erst(projekt: &str) -> bool {
 const HOCHGELADEN: &str = "planung_hochgeladen";
 const MARKE: &str = "planung_marke";
 
-fn merker(speicher: &openany_store::Speicher, projekt: &str, art: &str) -> Value {
-    speicher
-        .projektsache(projekt, art)
-        .ok()
-        .flatten()
-        .map(|s| s.felder)
-        .unwrap_or_else(|| json!({}))
-}
-
-fn merken(
-    speicher: &openany_store::Speicher,
-    projekt: &str,
-    art: &str,
-    felder: Value,
-) -> Result<(), String> {
-    speicher
-        .projektsache_schreiben(
-            &openany_store::Projektsache {
-                projekt: projekt.to_string(),
-                art: art.into(),
-                uuid: art.into(),
-                eltern: None,
-                felder,
-                geaendert_at: String::new(),
-            },
-            openany_store::Protokoll::Still,
-        )
-        .map_err(text)
-}
-
 /// Welche Fassung (Zeit) je Eintrag schon dort liegt.
 fn hochgeladene(speicher: &openany_store::Speicher, projekt: &str) -> BTreeMap<String, String> {
     serde_json::from_value(merker(speicher, projekt, HOCHGELADEN)).unwrap_or_default()
@@ -207,7 +164,7 @@ fn als_hochgeladen(
         speicher,
         projekt,
         HOCHGELADEN,
-        serde_json::to_value(dort).map_err(text)?,
+        serde_json::to_value(dort).map_err(fehler)?,
     )
 }
 
@@ -246,10 +203,10 @@ async fn hochladen_eine(
     hinweis: bool,
 ) -> Result<(), String> {
     let (p, ich) = (&s.p, &s.ich);
-    let roh = serde_json::to_string(e).map_err(text)?;
+    let roh = serde_json::to_string(e).map_err(fehler)?;
     let (v, version) =
         openany_direktpost::projektfeld_verschluesseln(ich, p, projekt, &feld(&e.id), &roh)
-            .map_err(text)?;
+            .map_err(fehler)?;
     let mut koerper = json!({ "inhalt": v.inhalt, "signatur": v.signatur, "version": version });
     if hinweis {
         koerper["hinweis"] = json!("abstimmung");
@@ -261,7 +218,7 @@ async fn hochladen_eine(
             Some(koerper),
         )
         .await
-        .map_err(text)?;
+        .map_err(fehler)?;
     als_hochgeladen(&*zustand.speicher.lock().await, projekt, &[e])
 }
 
@@ -288,7 +245,7 @@ pub(crate) async fn abgleichen(
                 &[("seit", marke.to_string())],
             )
             .await
-            .map_err(text)?;
+            .map_err(fehler)?;
         let seite: Vec<Value> = antwort
             .get("eintraege")
             .and_then(Value::as_array)

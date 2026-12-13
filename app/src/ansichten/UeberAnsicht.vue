@@ -16,16 +16,13 @@ import RechtstextAnzeige from '@oberflaeche/shared/RechtstextAnzeige.vue';
 import ZurueckSchliesst from '@oberflaeche/base/ZurueckSchliesst.vue';
 import { gemerkterRechtstext, rechtstextHolen } from '../quellen/rechtstext';
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 
 const EINTRAEGE = [
   { id: 'datenschutz', icon: ShieldCheck },
   { id: 'agb', icon: FileText },
   { id: 'lizenzen', icon: Scale },
 ];
-// Nur das Impressum bleibt deutsch; Datenschutz und Nutzungsbedingungen kommen
-// übersetzt und sagen selbst, dass die deutsche Fassung maßgeblich ist.
-const nichtDeutsch = computed(() => !String(locale.value).startsWith('de') && offen.value === 'impressum');
 
 const version = ref('');
 getVersion().then((v) => { version.value = v; }).catch(() => {});
@@ -150,7 +147,6 @@ const schluessel = (p) => `${p.art}:${p.name}:${p.version}`;
       </section>
 
       <section v-else class="karte shadow-sm p-5 sm:p-8 space-y-4">
-        <p v-if="nichtDeutsch" class="rounded-xl bg-vertieft p-3 text-sm font-semibold text-schrift">{{ t('app.ueber.nurDeutsch') }}</p>
         <p v-if="veraltet" class="rounded-xl bg-vertieft p-3 text-sm text-schrift">{{ t('app.ueber.veraltet') }}</p>
         <div v-if="laedt && !text" class="flex justify-center py-8"><Loader2 class="w-8 h-8 text-marke animate-spin" /></div>
         <p v-else-if="fehlt" class="text-sm text-leise">{{ t('app.ueber.nichtErreichbar') }}</p>

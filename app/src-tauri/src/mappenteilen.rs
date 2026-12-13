@@ -29,12 +29,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::direktpost;
+use crate::fehler;
 use crate::projektchat::{self, Verzeichnisse};
 use crate::Zustand;
-
-fn text(e: impl ToString) -> String {
-    e.to_string()
-}
 
 pub(crate) use openany_hub::freigaben::{
     bester, chiffrat, kopf_auf, ort, projekt_kiste_ort, Freigabe, Kopf,
@@ -133,7 +130,7 @@ pub(crate) fn notiz_zu(
     schluessel: &Kontoschluessel,
     inhalt: &NotizInhalt,
 ) -> Result<(Verschluesselt, u32), String> {
-    let roh = serde_json::to_string(inhalt).map_err(text)?;
+    let roh = serde_json::to_string(inhalt).map_err(fehler)?;
     openany_direktpost::projektfeld_verschluesseln(
         ich,
         schluessel,
@@ -141,7 +138,7 @@ pub(crate) fn notiz_zu(
         &format!("notiz:{}", inhalt.zk_id),
         &roh,
     )
-    .map_err(text)
+    .map_err(fehler)
 }
 
 /// Eine Notiz oeffnen -- `None`, wenn sie nicht aufgeht.
@@ -182,7 +179,7 @@ pub(crate) async fn mappen_liste(zustand: &Arc<Zustand>, projekt: String) -> Res
     let liste = client
         .projekt_json(&format!("/projects/{projekt}/mappen"), &[])
         .await
-        .map_err(text)?;
+        .map_err(fehler)?;
     let p = projektchat::schluessel(zustand, &client, &projekt).await?;
     let mut verz = Verzeichnisse::fuer_hub(zustand.as_ref(), &client, &projekt);
     let mut aus = Vec::new();
@@ -267,7 +264,7 @@ pub(crate) async fn mappe_teilen(
         let speicher = zustand.speicher.lock().await;
         let m = speicher
             .mappen()
-            .map_err(text)?
+            .map_err(fehler)?
             .into_iter()
             .find(|m| m.id == mappe)
             .ok_or("This folder no longer exists.")?;
@@ -287,21 +284,21 @@ pub(crate) async fn mappe_teilen(
     {
         use openany_client::{Art, Was};
         let speicher = zustand.speicher.lock().await;
-        for n in speicher.notizen().map_err(text)? {
+        for n in speicher.notizen().map_err(fehler)? {
             if n.papierkorb_at.is_none() && f.umfasst(n.mappe.as_deref()) {
                 speicher
                     .merken(&Art::Notiz, &n.zk_id, Was::Da)
-                    .map_err(text)?;
+                    .map_err(fehler)?;
             }
         }
-        for a in speicher.anhaenge_alle().map_err(text)? {
+        for a in speicher.anhaenge_alle().map_err(fehler)? {
             if f.umfasst(Some(&a.mappe)) {
                 speicher
                     .merken(&Art::Notizanhang, &a.schluessel(), Was::Da)
-                    .map_err(text)?;
+                    .map_err(fehler)?;
                 speicher
                     .merken(&Art::Datei, &a.ziel_uuid, Was::Da)
-                    .map_err(text)?;
+                    .map_err(fehler)?;
             }
         }
     }
@@ -332,7 +329,7 @@ pub async fn projekt_mappe_beenden(
             None,
         )
         .await
-        .map_err(text)?;
+        .map_err(fehler)?;
     if let Some(f) = vor_ort {
         let _ = crate::projektbefehle::lokal_freigeben(
             &zustand,
@@ -364,7 +361,7 @@ pub async fn projekt_mappe_notizen(
             &[],
         )
         .await
-        .map_err(text)?;
+        .map_err(fehler)?;
     let mut verz = Verzeichnisse::fuer_hub(zustand.inner().as_ref(), &client, &projekt);
     let mut notizen = Vec::new();
     for n in roh
@@ -518,7 +515,7 @@ pub async fn projekt_mappe_notiz_loeschen(
         )
         .await
         .map(|_| ())
-        .map_err(text)
+        .map_err(fehler)
 }
 
 #[cfg(test)]

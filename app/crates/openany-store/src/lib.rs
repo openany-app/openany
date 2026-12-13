@@ -57,7 +57,6 @@ mod notizbuch;
 mod notizordner;
 mod notizordner_bilder;
 mod papierkorb;
-mod pgp;
 mod projekte;
 mod protokoll;
 mod sachen;
@@ -84,7 +83,6 @@ pub use notizordner_bilder::{ist_bild, Bilderlauf, Bildfund};
 pub use papierkorb::{
     ist_datei as papierkorb_ist_datei, Weggelegt, PAPIERKORB_SEITE, PAPIERKORB_TAGE,
 };
-pub use pgp::{Abgelegt as PgpAbgelegt, PgpSchluessel};
 pub use projekte::{Projekt, Projektaenderung, Projektsache};
 pub use protokoll::{Aenderung, Protokoll};
 pub use sachen::{

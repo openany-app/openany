@@ -13,6 +13,7 @@
 //! ins tiefste. Gibt es am Ziel schon einen Ordner oder ein Album mit dem
 //! Namen, kommt alles dort hinein: Zweimal ablegen legt nichts doppelt an.
 
+use crate::fehler;
 use crate::Zustand;
 use openany_store::{Datei, Eingereiht, NeueUebernahme, Protokoll, Speicher};
 use std::collections::HashMap;
@@ -25,10 +26,6 @@ const ALBENTIEFE: usize = 7;
 
 /// Was zuletzt abgelegt wurde -- bis das Fenster sagt, wohin.
 pub type Abgelegt = std::sync::Mutex<Option<Vec<PathBuf>>>;
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /// Ein Ereignis des Fensters beim Ziehen. Unter Android zieht niemand Dateien
 /// ins Fenster.

@@ -25,11 +25,8 @@ use openany_direktpost::{Kontoschluessel, Verschluesselt};
 use serde_json::{json, Value};
 
 use crate::direktpost;
+use crate::fehler;
 use crate::Zustand;
-
-fn text(e: impl ToString) -> String {
-    e.to_string()
-}
 
 fn gueltige_uuid(projekt: &str) -> Result<&str, String> {
     if projekt.is_empty() || projekt.contains('/') || projekt.contains("..") {
@@ -139,7 +136,7 @@ pub(crate) async fn name_setzen(
     let ich = direktpost::schluessel(zustand)?;
     let (v, version) =
         openany_direktpost::projektfeld_verschluesseln(&ich, &p, projekt, "name", name.trim())
-            .map_err(text)?;
+            .map_err(fehler)?;
     client
         .projekt_senden(
             Method::PUT,
@@ -147,7 +144,7 @@ pub(crate) async fn name_setzen(
             Some(json!({ "name_inhalt": v.inhalt, "name_signatur": v.signatur, "name_version": version })),
         )
         .await
-        .map_err(text)
+        .map_err(fehler)
 }
 
 /// Den Namen hier im Speicher nachziehen -- sonst stuende bis zum naechsten
@@ -161,7 +158,7 @@ async fn name_hier(
     let speicher = zustand.speicher.lock().await;
     let mut p = speicher
         .projekt(projekt)
-        .map_err(text)?
+        .map_err(fehler)?
         .unwrap_or(openany_store::Projekt {
             uuid: projekt.to_string(),
             name: String::new(),
@@ -173,7 +170,7 @@ async fn name_hier(
     p.name = name.trim().to_string();
     // Wer hier einen Namen beim Server setzt, hat das Projekt dort.
     p.auf_server = true;
-    speicher.projekt_schreiben(&p).map_err(text)
+    speicher.projekt_schreiben(&p).map_err(fehler)
 }
 
 #[tauri::command]

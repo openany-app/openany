@@ -13,16 +13,13 @@
 //! Mitgliederliste (`openany_nahbereich::Mitgliederliste`) und ohne Weg zum
 //! Server. Eingeladen wird spaeter vor Ort.
 
+use crate::fehler;
 use crate::Zustand;
 use openany_client::{Delta, Eintrag, Ergebnis, OpenanyClient, OpenanyError};
 use openany_store::Projekt;
 use openany_sync::{projekt_lauf, Projektbericht, Projektgegenstelle};
 use serde::Serialize;
 use std::sync::Arc;
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /// Der Strom eines Projekts auf openany.de.
 pub struct ProjektGegenstelle {
@@ -361,7 +358,7 @@ pub(crate) async fn projekt_lokal_anlegen(
     if name.is_empty() {
         return Err("A project needs a name.".into());
     }
-    let ident = crate::geraet_identitaet(zustand)?;
+    let ident = crate::nahbefehle::geraet_identitaet(zustand)?;
     let mut person = zustand
         .gastgeber
         .person()
@@ -440,7 +437,7 @@ pub async fn projekt_mitglieder(
     };
     let liste: openany_nahbereich::Mitgliederliste = serde_json::from_str(&json).map_err(fehler)?;
     let ich = zustand.gastgeber.person();
-    let ident = crate::geraet_identitaet(&zustand).ok();
+    let ident = crate::nahbefehle::geraet_identitaet(&zustand).ok();
     // Bekannte Personen: die eigene und die anderer Mitglieder; fuer
     // Unbekannte gilt ihr Anker (das Geraet, das beim Beitritt dabei war).
     let g = zustand.gastgeber.clone();
@@ -505,7 +502,7 @@ pub async fn projekt_mitglied_entfernen(
 ) -> Result<(), String> {
     use openany_nahbereich::Gastgeber;
     let g = zustand.gastgeber.clone();
-    let ident = crate::geraet_identitaet(&zustand)?;
+    let ident = crate::nahbefehle::geraet_identitaet(&zustand)?;
     let speicher = zustand.speicher.lock().await;
     let (p, mut liste, _) = openany_nahbereich::projektnah::lesen(&speicher, &projekt)?;
     let m = liste.mitglieder(&|id| g.person_von(id)).map_err(fehler)?;
@@ -544,7 +541,7 @@ pub async fn projekt_austreten(
     use openany_nahbereich::Gastgeber;
     let g = zustand.gastgeber.clone();
     let ich = g.person().ok_or("This device has no person yet.")?;
-    let ident = crate::geraet_identitaet(&zustand)?;
+    let ident = crate::nahbefehle::geraet_identitaet(&zustand)?;
     let (mut liste, m) = {
         let speicher = zustand.speicher.lock().await;
         let (_, liste, _) = openany_nahbereich::projektnah::lesen(&speicher, &projekt)?;
@@ -672,7 +669,7 @@ pub async fn projekt_notiz_sperren(
     if geraete.is_empty() {
         return Err("Read only: the device that shared this note is not nearby right now.".into());
     }
-    let ident = crate::geraet_identitaet(&zustand)?;
+    let ident = crate::nahbefehle::geraet_identitaet(&zustand)?;
     let mut letzter = String::new();
     for d in geraete {
         match openany_nahbereich::anruf::notiz_sperren(
@@ -709,8 +706,8 @@ pub async fn projekt_notiz_speichern(
     inhalt: String,
 ) -> Result<(), String> {
     let (_, _, zk_id) = notiz_herkunft(&zustand, &projekt, &id).await?;
-    let adresse = crate::adresse_von_geraet(&zustand, &geraet).await?;
-    let ident = crate::geraet_identitaet(&zustand)?;
+    let adresse = crate::nahbefehle::adresse_von_geraet(&zustand, &geraet).await?;
+    let ident = crate::nahbefehle::geraet_identitaet(&zustand)?;
     openany_nahbereich::anruf::notiz_speichern(
         &ident,
         &adresse,
@@ -743,8 +740,8 @@ pub async fn projekt_notiz_entsperren(
     geraet: String,
 ) -> Result<(), String> {
     let (_, _, zk_id) = notiz_herkunft(&zustand, &projekt, &id).await?;
-    let adresse = crate::adresse_von_geraet(&zustand, &geraet).await?;
-    let ident = crate::geraet_identitaet(&zustand)?;
+    let adresse = crate::nahbefehle::adresse_von_geraet(&zustand, &geraet).await?;
+    let ident = crate::nahbefehle::geraet_identitaet(&zustand)?;
     openany_nahbereich::anruf::notiz_entsperren(
         &ident,
         &adresse,
@@ -1247,7 +1244,7 @@ pub(crate) async fn lokal_freigeben(
     }
     let g = zustand.gastgeber.clone();
     let ich = g.person().ok_or("This device has no person yet.")?;
-    let ident = crate::geraet_identitaet(zustand)?;
+    let ident = crate::nahbefehle::geraet_identitaet(zustand)?;
     let speicher = zustand.speicher.lock().await;
     let (_, liste, mut freigaben) = openany_nahbereich::projektnah::lesen(&speicher, &projekt)?;
     let m = liste.mitglieder(&|id| g.person_von(id)).map_err(fehler)?;
@@ -1423,7 +1420,7 @@ pub async fn projekt_geteilter_inhalt(
                     .into(),
             );
         }
-        let ident = crate::geraet_identitaet(&zustand)?;
+        let ident = crate::nahbefehle::geraet_identitaet(&zustand)?;
         let mut letzter = String::new();
         for d in geraete {
             match openany_nahbereich::anruf::projekt_inhalt_holen(
@@ -1479,7 +1476,7 @@ pub async fn projekte_nah_abgleichen(
 ) -> Result<Vec<NahProjektlauf>, String> {
     use openany_nahbereich::Gastgeber;
     let g = zustand.gastgeber.clone();
-    let ident = crate::geraet_identitaet(&zustand)?;
+    let ident = crate::nahbefehle::geraet_identitaet(&zustand)?;
     let geraete: Vec<openany_nahbereich::GeraetInDerNaehe> = zustand
         .nah
         .lock()

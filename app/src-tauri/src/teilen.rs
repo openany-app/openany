@@ -13,15 +13,12 @@
 //! Die Kopien im Zwischenspeicher räumt der Lauf weg, sobald sie übernommen
 //! (oder abgewiesen) sind ([`aufraeumen`]).
 
+use crate::fehler;
 use crate::Zustand;
 use openany_store::{Eingereiht, NeueUebernahme};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 fn ordner(zustand: &Zustand) -> PathBuf {
     zustand.zwischenspeicher.join("teilen")

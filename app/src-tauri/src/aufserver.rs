@@ -15,16 +15,13 @@
 //! Sache hier oder auf einem erreichbaren Gerät nachweislich liegt: Die letzte
 //! Kopie bleibt, wo sie ist.
 
+use crate::fehler;
 use crate::Zustand;
 use openany_client::{Art, OpenanyClient};
 use openany_store::{Protokoll, Speicher, SpeicherFehler};
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
-
-fn fehler(e: impl std::fmt::Display) -> String {
-    e.to_string()
-}
 
 /// Einmal gelesen, was auf den Server soll. Für viele Fragen hintereinander.
 pub(crate) struct Gewuenscht {

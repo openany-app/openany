@@ -20,25 +20,19 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use openany_nahbereich::sitzungen::{ist_whiteboard, Ausweis, ServerAnfrage, ServerPruefer};
 use serde_json::Value;
 
 use crate::projektchat;
-use crate::{direktpost, mappenteilen, GETEILT};
+use crate::{direktpost, jetzt_sekunden, mappenteilen, GETEILT};
 
 /// Wie alt ein Ausweis hoechstens sein darf (Uhren gehen nicht gleich).
 const AUSWEIS_GILT: u64 = 300;
 /// Wie lange eine Antwort auf „ist diese Mappe hier geteilt?" gilt -- `hat`
 /// fragt jeder in der Naehe, ohne Ausweis.
 const MAPPE_GILT: Duration = Duration::from_secs(60);
-
-pub(crate) fn jetzt() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
-}
 
 /// (Projekt, Freigabe) → (wann gefragt, Pfad der Mappe, wenn sie dort zum
 /// Bearbeiten geteilt ist).
@@ -126,7 +120,7 @@ impl ServerPruefer for ServerPruefen {
 
     async fn pruefen(&self, a: ServerAnfrage) -> Result<(String, String), String> {
         let w = &a.ausweis;
-        if !zeit_gilt(w, jetzt()) {
+        if !zeit_gilt(w, jetzt_sekunden()) {
             return Err("This identification has expired.".into());
         }
         let zustand = GETEILT.get().cloned().ok_or("Not started yet.")?;
@@ -160,7 +154,7 @@ impl ServerPruefer for ServerPruefen {
         let ed = direktpost::aktives_geraet(&zustand, &client, &w.name, w.geraet)
             .await
             .ok_or("This device is not in the key directory.")?;
-        let ich = crate::geraet_identitaet(&zustand)?.fingerabdruck;
+        let ich = crate::nahbefehle::geraet_identitaet(&zustand)?.fingerabdruck;
         openany_direktpost::ausweis_pruefen(
             &ed,
             &ich,
@@ -199,8 +193,8 @@ pub(crate) fn ausweis(zustand: &crate::Zustand, ziel: &str) -> Result<Ausweis, S
     let ich = direktpost::schluessel(zustand)?;
     let name = direktpost::mein_name(zustand).ok_or("This device is not set up yet.")?;
     let geraet = direktpost::mein_geraet(zustand).ok_or("This device is not set up yet.")?;
-    let anrufer = crate::geraet_identitaet(zustand)?.fingerabdruck;
-    let zeit = jetzt();
+    let anrufer = crate::nahbefehle::geraet_identitaet(zustand)?.fingerabdruck;
+    let zeit = jetzt_sekunden();
     Ok(Ausweis {
         signatur: openany_direktpost::ausweis_unterschreiben(
             &ich, ziel, &anrufer, &name, geraet, zeit,

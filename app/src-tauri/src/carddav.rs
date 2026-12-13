@@ -12,8 +12,8 @@
 //! Programm schickt die ganze Karte, wie es sie von hier bekam.
 
 use crate::caldav::{
-    antwort_eintrag, hrefs, percent_decode, percent_encode, rechte, xml, Anfrage, Antwort, FUSS,
-    KOPF,
+    antwort_eintrag, hrefs, name_von, percent_decode, percent_encode, rechte, xml, Anfrage,
+    Antwort, FUSS, KOPF,
 };
 use base64::Engine;
 use openany_store::{Davname, Kontakt, Protokoll, Speicher, Weg};
@@ -497,13 +497,6 @@ fn ctag(kontakte: &[Kontakt]) -> String {
         text.push_str(&k.abdruck());
     }
     openany_store::fotoabdruck(text.as_bytes())[..24].to_string()
-}
-
-fn name_von(uuid: &str, namen: &HashMap<String, Davname>) -> (String, String) {
-    namen
-        .get(uuid)
-        .map(|n| (n.name.clone(), n.uid.clone()))
-        .unwrap_or_else(|| (uuid.to_string(), uuid.to_string()))
 }
 
 fn href(name: &str) -> String {

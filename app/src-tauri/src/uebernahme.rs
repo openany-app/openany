@@ -14,6 +14,7 @@
 //! im Dialog des Systems (hier, in Rust) oder legt es ab (D1) -- ein Befehl
 //! „übernimm Pfad X“ wäre eine Tür für jede fremde Zeile im Webview.
 
+use crate::fehler;
 use crate::Zustand;
 use openany_store::{Eingereiht, NeueUebernahme, NichtUebernommen, Uebernahme, Uebernahmestand};
 use std::io::Read;
@@ -44,10 +45,6 @@ pub struct Anzeige {
     stand: Uebernahmestand,
     laeuft: bool,
     pausiert: bool,
-}
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
 }
 
 async fn anzeige(zustand: &Zustand) -> Result<Anzeige, String> {

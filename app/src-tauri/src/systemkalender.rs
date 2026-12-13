@@ -24,14 +24,11 @@
 
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
+use crate::fehler;
 use crate::Zustand;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::sync::{Arc, Mutex};
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 /// Ein Kalender, wie er ins System kommt.
 #[derive(Serialize, Debug, PartialEq)]
@@ -316,7 +313,7 @@ async fn uebernehmen(zustand: &Arc<Zustand>, a: &Aenderung) -> Result<Erledigt, 
     };
     if a.geloescht {
         if let Some(u) = a.schluessel.as_deref() {
-            crate::serie_wegwerfen(&speicher, u)?;
+            crate::kalenderbefehle::serie_wegwerfen(&speicher, u)?;
         }
         return Ok(Erledigt {
             loeschen: true,

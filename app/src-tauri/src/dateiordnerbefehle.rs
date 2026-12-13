@@ -11,6 +11,7 @@
 //! **Den Ordner wählt der Mensch im Dialog des Systems**, in Rust -- wie bei
 //! den Notiz-Ordnern (`notizordnerbefehle.rs`).
 
+use crate::fehler;
 use crate::Zustand;
 use serde::Serialize;
 use std::sync::Arc;
@@ -29,10 +30,6 @@ pub struct Paarlage {
 
 fn nicht_hier() -> String {
     "Only available in the desktop app.".into()
-}
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
 }
 
 /// Was auf diesem Computer verbunden ist.

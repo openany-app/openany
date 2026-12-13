@@ -31,6 +31,7 @@
 //! openany.de getrennt, denn die Daten koennen von einem anderen stammen.
 
 use crate::einstellungen::Einstellungen;
+use crate::fehler;
 use crate::{tresor, Zustand};
 use anyid_client::Tokenspeicher;
 use openany_sicherung::Kopf;
@@ -72,10 +73,6 @@ const NAH: &[&str] = &[
     "abgelehnt.json",
     "einstellungen.json",
 ];
-
-fn fehler(e: impl ToString) -> String {
-    e.to_string()
-}
 
 fn ablage(ordner: &Path, name: &str) -> Box<dyn Tokenspeicher + Send + Sync> {
     tresor::ablage(ordner.join("ausweise").join(name))

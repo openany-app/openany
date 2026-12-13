@@ -16,7 +16,7 @@ use rusqlite::Connection;
 
 /// Der Stand, den dieses Programm kennt. Jede Aenderung am Aufbau erhoeht ihn
 /// und bekommt einen Schritt in [`SCHRITTE`].
-pub const STAND: i64 = 40;
+pub const STAND: i64 = 41;
 
 /// Ein Schritt je Stand. Der Index ist der Stand davor: `SCHRITTE[0]` fuehrt
 /// von 0 nach 1.
@@ -26,6 +26,7 @@ const SCHRITTE: [&str; STAND as usize] = [
     SCHRITT_17, SCHRITT_18, SCHRITT_19, SCHRITT_20, SCHRITT_21, SCHRITT_22, SCHRITT_23, SCHRITT_24,
     SCHRITT_25, SCHRITT_26, SCHRITT_27, SCHRITT_28, SCHRITT_29, SCHRITT_30, SCHRITT_31, SCHRITT_32,
     SCHRITT_33, SCHRITT_34, SCHRITT_35, SCHRITT_36, SCHRITT_37, SCHRITT_38, SCHRITT_39, SCHRITT_40,
+    SCHRITT_41,
 ];
 
 pub fn stand(db: &Connection) -> Ergebnis<i64> {
@@ -893,6 +894,13 @@ const SCHRITT_40: &str = "
 ALTER TABLE anhaenge ADD COLUMN verlinkt INTEGER NOT NULL DEFAULT 0;
 ";
 
+/// Stand 41: Die Sammlung `pgp_schluessel` geht. Ein öffentlicher Schlüssel
+/// liegt am E-Mail-Weg seines Kontakts (openany docs/plan-pgp-am-kontakt.md);
+/// die App hat die Sammlung dorthin übernommen und dabei geleert.
+const SCHRITT_41: &str = "
+DROP TABLE IF EXISTS pgp_schluessel;
+";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1029,6 +1037,34 @@ mod tests {
         .unwrap();
     }
 
+    /// Stand 41: Die alte Schlüsselsammlung geht samt Inhalt.
+    #[test]
+    fn stand_41_nimmt_die_schluesselsammlung_weg() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(&format!(
+            "{} PRAGMA user_version = 40;",
+            SCHRITTE[..40].join("\n")
+        ))
+        .unwrap();
+        db.execute_batch(
+            "INSERT INTO pgp_schluessel (adresse, fingerabdruck, oeffentlich, quelle, zuerst_at, aktualisiert_at)
+             VALUES ('max@beispiel.test', 'A', 'k', 'autocrypt', 'x', 'x');",
+        )
+        .unwrap();
+
+        nachziehen(&db).unwrap();
+
+        let zahl: i64 = db
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE name = 'pgp_schluessel'",
+                [],
+                |z| z.get(0),
+            )
+            .unwrap();
+        assert_eq!(zahl, 0);
+        assert_eq!(stand(&db).unwrap(), STAND);
+    }
+
     #[test]
     fn nachziehen_ist_wiederholbar() {
         let db = Connection::open_in_memory().unwrap();
@@ -1081,7 +1117,6 @@ mod tests {
                 "notizordner",
                 "notizordner_bilder",
                 "notizordner_dateien",
-                "pgp_schluessel",
                 "projekte",
                 "projektsachen",
                 "sache_dort",

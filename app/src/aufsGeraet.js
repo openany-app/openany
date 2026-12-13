@@ -4,38 +4,35 @@
  * Die Arbeitsflächen aus dem Paket rufen `downloadBlob` (Notiz als PDF oder
  * Markdown, Druckfassung). In der Webansicht führt der Browser-Download ins
  * Leere; hier geht die Datei denselben Weg wie ein Nachrichten-Anhang
- * (quellen/nachrichten.js): auf Android nach „Download" (MainActivity.kt),
- * auf dem Schreibtisch in einen Speichern-Dialog (ablagebefehle.rs).
+ * und der PGP-Schlüssel (base64AufsGeraet).
  */
 import { invoke } from '@tauri-apps/api/core';
 import { setBlobAblage } from '@oberflaeche/shared/download';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { i18n } from '@oberflaeche/i18n';
 import { einsortieren } from './quellen/ablage';
+import { alsBase64 } from './base64';
 
-/** Blob -> Base64 ohne „data:…;base64,"-Vorspann. */
-function alsBase64(blob) {
-    return new Promise((fertig, fehler) => {
-        const leser = new FileReader();
-        leser.onload = () => fertig(String(leser.result).replace(/^data:[^,]*,/, ''));
-        leser.onerror = () => fehler(leser.error);
-        leser.readAsDataURL(blob);
-    });
+/**
+ * Base64-Inhalt aufs Gerät, außerhalb von „Dateien“ (die gehen in den
+ * Abgleich): auf Android nach „Download“ (MainActivity.kt), sonst in einen
+ * Speichern-Dialog (ablagebefehle.rs). Gibt zurück, wo er liegt, `null` bei
+ * Abbruch, oder wirft den Grund.
+ */
+export async function base64AufsGeraet(name, mime, b64) {
+    if (window.openanyAblage?.inDownloadsBase64) {
+        const fehler = window.openanyAblage.inDownloadsBase64(name, mime || 'application/octet-stream', b64);
+        if (fehler) throw new Error(fehler);
+        return `Download/${name}`;
+    }
+    return invoke('aufs_geraet', { name, daten: b64 });
 }
 
-/** Eine Datei aus dem Speicher der App aufs Gerät (Handy: „Download“, Schreibtisch: Dialog). */
+/** Eine Datei aus dem Speicher der App aufs Gerät, mit Meldung. */
 export async function ablegen(blob, name) {
-    const b64 = await alsBase64(blob);
-    let ort;
-    if (window.openanyAblage?.inDownloadsBase64) {
-        const fehler = window.openanyAblage.inDownloadsBase64(name, blob.type || 'application/octet-stream', b64);
-        if (fehler) throw new Error(fehler);
-        ort = `Download/${name}`;
-    } else {
-        // Schreibtisch: `null` = abgebrochen, dann keine Meldung.
-        ort = await invoke('aufs_geraet', { name, daten: b64 });
-        if (!ort) return null;
-    }
+    const ort = await base64AufsGeraet(name, blob.type, await alsBase64(blob));
+    // `null` = abgebrochen, dann keine Meldung.
+    if (!ort) return null;
     useToast().success(i18n.global.t('app.download.gespeichert', { ort }));
     return ort;
 }

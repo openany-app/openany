@@ -28,6 +28,7 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 use crate::adressbuch::Adressbuch;
+use crate::hex;
 use crate::mappenteilen::Freigabe;
 
 /// Felder, die nicht in den Kopf gehoeren: Zeitpunkt und Abgleichs-Beiwerk.
@@ -70,10 +71,6 @@ fn ist_ordner(e: &Eintrag) -> bool {
 /// Braucht dieser Eintrag einen Inhaltsschluessel (eine Datei, kein Ordner)?
 pub(crate) fn traegt_inhalt(e: &Eintrag) -> bool {
     e.art == Art::Datei && !ist_ordner(e)
-}
-
-fn hex(d: impl AsRef<[u8]>) -> String {
-    d.as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Womit ein Kopf verschlossen wird: der Kontoschluessel oder der einer

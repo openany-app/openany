@@ -22,6 +22,7 @@ import { stueckeSchicken, inhaltLesen, dateiExternOeffnen } from './dateien';
 import { sitzungOeffnen } from '../sitzung';
 import { i18n } from '@oberflaeche/i18n';
 import { SCHREIBTISCH } from '../plattform.js';
+import { alsBase64 } from '../base64';
 
 const antwort = (data) => ({ data });
 
@@ -33,16 +34,6 @@ function zitierVorschlag(e) {
         author: (e.author ?? []).map((a) => a?.family ?? a?.literal).filter(Boolean).join(', '),
         year: e.issued?.['date-parts']?.[0]?.[0] ?? null,
     };
-}
-
-/** Blob -> Base64 ohne „data:…;base64,"-Vorspann (wie app/src/aufsGeraet.js). */
-function alsBase64(blob) {
-    return new Promise((fertig, fehler) => {
-        const leser = new FileReader();
-        leser.onload = () => fertig(String(leser.result).replace(/^data:[^,]*,/, ''));
-        leser.onerror = () => fehler(leser.error);
-        leser.readAsDataURL(blob);
-    });
 }
 
 /*
