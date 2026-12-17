@@ -156,7 +156,7 @@ export default {
     user: 'Username',
     userPlaceholder: 'e.g. tiffy',
     password: 'Password',
-    passwordHint: 'Used once to sign in and never stored.',
+    passwordHint: 'Stays locked on this device and goes into the backup.',
     connect: 'Connect',
     connected: 'Matrix account connected.',
     connectedAs: 'Connected as',

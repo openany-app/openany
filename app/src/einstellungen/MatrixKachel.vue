@@ -37,6 +37,37 @@ const hinzufuegen = ref(false);
 // Welches Konto gerade getrennt wird.
 const trennt = ref(null);
 
+/*
+ * MITGEREISTE ZUGÄNGE (docs/plan-geraetepaket.md, K5-4): von einem
+ * gekoppelten Gerät, hier noch nicht angemeldet. Mit Passwort melden sie sich
+ * selbst an; hier stehen die ohne Passwort und die, bei denen es nicht ging.
+ * Je Zugang ein Passwortfeld, `wartendArbeitet` sperrt alle Knöpfe.
+ */
+const wartendPasswort = ref({});
+const wartendArbeitet = ref(null);
+const wartendFehler = ref({});
+
+async function wartendAnmelden(mxid) {
+    wartendArbeitet.value = mxid;
+    wartendFehler.value = { ...wartendFehler.value, [mxid]: '' };
+    try {
+        lage.value = await quelle.wartendAnmelden(mxid, wartendPasswort.value[mxid] ?? '');
+        toast.success(t('settings.matrix.connected'));
+    } catch (e) {
+        wartendFehler.value = { ...wartendFehler.value, [mxid]: String(e) };
+    } finally {
+        // Auch hier: das Passwort nicht im Speicher der Seite lassen.
+        wartendPasswort.value = { ...wartendPasswort.value, [mxid]: '' };
+        wartendArbeitet.value = null;
+    }
+}
+
+async function wartendVerwerfen(mxid) {
+    wartendArbeitet.value = mxid;
+    try { lage.value = await quelle.wartendVerwerfen(mxid); } catch (e) { toast.error(String(e)); }
+    finally { wartendArbeitet.value = null; }
+}
+
 async function lesen() {
     try {
         lage.value = await quelle.lage();
@@ -129,6 +160,31 @@ const feld = 'mt-1 w-full px-3 py-2 rounded-xl border border-linie bg-vertieft t
               <Loader2 v-if="trennt === k.mxid" class="w-4 h-4 animate-spin" /><Unplug v-else class="w-4 h-4" /> {{ t('settings.matrix.disconnect') }}
             </BaseButton>
           </div>
+        </li>
+      </ul>
+      <ul v-if="lage.wartend?.length" class="space-y-3">
+        <li v-for="w in lage.wartend" :key="w.mxid" class="rounded-xl border border-linie p-3 space-y-2">
+          <strong class="block text-schrift break-all">{{ w.mxid }}</strong>
+          <p v-if="wartendFehler[w.mxid] || w.fehler" class="text-sm text-warnung flex items-start gap-2">
+            <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" /><span class="min-w-0 break-words">{{ wartendFehler[w.mxid] || w.fehler }}</span>
+          </p>
+          <p v-else-if="w.passwort_fehlt" class="text-sm text-leise">{{ t('app.matrix.passwortFehlt') }}</p>
+          <form class="space-y-2" @submit.prevent="wartendAnmelden(w.mxid)">
+            <label class="block">
+              <span class="block text-sm font-bold text-fliess">{{ t('settings.matrix.password') }}</span>
+              <PasswortFeld v-model="wartendPasswort[w.mxid]" required autocomplete="current-password" :class="feld"/>
+            </label>
+            <div class="flex flex-wrap gap-2">
+              <BaseButton type="submit" :disabled="wartendArbeitet !== null">
+                <Loader2 v-if="wartendArbeitet === w.mxid" class="w-4 h-4 animate-spin" />
+                <MessageSquare v-else class="w-4 h-4" />
+                {{ t('settings.matrix.connect') }}
+              </BaseButton>
+              <BaseButton variant="secondary" :disabled="wartendArbeitet !== null" @click="wartendVerwerfen(w.mxid)">
+                {{ t('app.matrix.nichtUebernehmen') }}
+              </BaseButton>
+            </div>
+          </form>
         </li>
       </ul>
       <template v-if="lage.konten.length">

@@ -160,7 +160,7 @@ export default {
     user: 'Benutzername',
     userPlaceholder: 'z. B. tiffy',
     password: 'Passwort',
-    passwordHint: 'Wird einmal zum Anmelden benutzt und nicht gespeichert.',
+    passwordHint: 'Bleibt verschlossen auf diesem Gerät und kommt mit in die Sicherung.',
     connect: 'Verbinden',
     connected: 'Matrix-Konto verbunden.',
     connectedAs: 'Verbunden als',

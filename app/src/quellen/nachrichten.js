@@ -158,6 +158,9 @@ export const nachrichtenQuelle = {
     lage: () => invoke('nachrichten_lage'),
     anmelden: (homeserver, benutzer, passwort) => invoke('nachrichten_anmelden', { homeserver, benutzer, passwort }),
     abmelden: (mxid) => invoke('nachrichten_abmelden', { mxid }),
+    // Mitgereiste Zugänge (docs/plan-geraetepaket.md, K5-4).
+    wartendAnmelden: (mxid, passwort) => invoke('nachrichten_wartend_anmelden', { mxid, passwort }),
+    wartendVerwerfen: (mxid) => invoke('nachrichten_wartend_verwerfen', { mxid }),
     // Welches Matrix-Konto neue Nachrichten schickt (das erste der Liste).
     standard: (mxid) => invoke('nachrichten_standard', { mxid }),
     // Filter und Suche: `{ wege, ungelesen, anhang, q, mit }`.

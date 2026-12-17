@@ -1,5 +1,5 @@
 //! Der eigene Dienst jedes Geraets: HTTPS mit gegenseitiger
-//! Zertifikatspruefung, fuer Paaren und Abgleich.
+//! Zertifikatspruefung, fuer Koppeln und Abgleich.
 //!
 //! **Ein eigener Port neben LocalSend** ([`DIENST_PORT`]). LocalSends Server
 //! kennt nur seine eigenen Wege und laesst keine weiteren zu. Gefunden wird
@@ -9,7 +9,7 @@
 //! des Anrufers aus dem TLS-Handschlag, nicht aus dem Inhalt -- er laesst sich
 //! also nicht behaupten.
 
-use crate::paaren::{OffenePaarung, Paarungen};
+use crate::koppeln::{self, Kopplungen};
 use crate::tls::{dienst_konfiguration, fingerabdruck};
 use crate::Identitaet;
 use bytes::Bytes;
@@ -34,15 +34,63 @@ pub trait Besorger: Send + Sync {
     async fn besorgen(&self, abdruck: String, groesse: u64) -> Result<(), String>;
 }
 
+/// Die Antwort auf `/openany/v1/geheimnisse`, solange dieses Geraet den
+/// Anrufer (noch) nicht als gekoppelt kennt -- gleich nach dem Koppeln kann
+/// das einen Augenblick dauern.
+pub const NICHT_GEKOPPELT: &str = "Not linked.";
+
+/// Der Anmeldename eines Kontos (`/openany/v1/konto`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Kontoname {
+    pub name: String,
+}
+
+/// Was ein gekoppeltes Geraet zum Freischalten schickt
+/// (`/openany/v1/konto/freischalten`): die Anfrage bei anyid und die Ziffern,
+/// die es sonst angezeigt haette.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Freischaltwunsch {
+    pub anfrage: String,
+    pub ziffern: String,
+}
+
 /// Was der Dienst von der Anwendung wissen und ihr sagen muss.
 pub trait Gastgeber: Send + Sync + 'static {
     fn mein_name(&self) -> String;
-    /// Das Geheimnis im gerade gezeigten QR-Code, falls einer gezeigt wird.
-    fn qr_geheimnis(&self) -> Option<String>;
-    /// Eine Paarung ist fertig: das andere Geraet dauerhaft merken.
+    /// Eine Kopplung ist fertig: das andere Geraet dauerhaft merken.
     fn gepaart(&self, fingerabdruck: &str, name: &str);
     /// Ist dieses Geraet schon gepaart?
     fn ist_gepaart(&self, fingerabdruck: &str) -> bool;
+    /// Beim Koppeln hat sich gezeigt: `fingerabdruck` gehoert zu einem
+    /// anderen Konto (koppeln.rs). Steht es in der eigenen Person -- etwa nach
+    /// einem frueheren Paaren --, gehoert es dort heraus.
+    fn fremdes_geraet(&self, _fingerabdruck: &str) {}
+    /// Zu welchem Konto dieses Geraet gehoert -- sein oeffentliches
+    /// Kontosiegel. Koppeln geht nur zwischen Geraeten desselben Kontos
+    /// (koppeln.rs). `None`: ohne Konto, oder es kennt sein Siegel noch nicht.
+    fn konto(&self) -> Option<String> {
+        None
+    }
+    /// Der Geheimnis-Stand dieses Geraets fuer ein GEKOPPELTES Geraet
+    /// (docs/plan-geraetepaket.md im openany-Repo): Postfaecher, Matrix,
+    /// bestaetigte Kontakte. Die Form gehoert der Anwendung; der Dienst gibt
+    /// ihn nur weiter. `None`: Dieses Geraet teilt keine.
+    fn geheimnisse(&self) -> Option<serde_json::Value> {
+        None
+    }
+    /// Der Anmeldename des Kontos dieses Geraets -- fuer ein GEKOPPELTES
+    /// Geraet ohne Konto, das sich ueber dieses anmelden will
+    /// (docs/plan-geraetepaket.md, K5-6). `None`: ohne Konto.
+    fn kontoname(&self) -> Option<String> {
+        None
+    }
+    /// Ein gekoppeltes Geraet bittet, seine Anmeldung bei anyid mit diesen
+    /// Ziffern freizuschalten -- dieselbe Freischaltung wie per Hand, nur
+    /// tippt niemand: Die Ziffern kommen ueber die bewiesene Verbindung.
+    /// `true`: angenommen (die Anwendung schaltet im Hintergrund frei).
+    fn freischalten(&self, _anrufer: &str, _wunsch: Freischaltwunsch) -> bool {
+        false
+    }
     /// Der Speicher fuer den Abgleich. `None`: Dieses Geraet paart nur.
     fn speicher(&self) -> Option<crate::abgleich::GemeinsamerSpeicher> {
         None
@@ -118,35 +166,6 @@ pub trait Gastgeber: Send + Sync + 'static {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-pub struct Anfrage {
-    pub name: String,
-    pub zufall: String,
-}
-
-#[derive(Serialize, Deserialize)]
-pub struct Antwort {
-    pub name: String,
-    pub zufall: String,
-}
-
-#[derive(Serialize, Deserialize, Default)]
-pub struct Stand {
-    /// Hat der Mensch am GEFRAGTEN Geraet schon bestaetigt?
-    pub bestaetigt: bool,
-    pub bekannt: bool,
-    /// Drueben schon fertig und gemerkt. Dann gibt es dort keine offene
-    /// Paarung mehr -- und das ist kein Abbruch, sondern das Gegenteil.
-    #[serde(default)]
-    pub gepaart: bool,
-}
-
-#[derive(Serialize, Deserialize)]
-pub struct GeheimnisAnfrage {
-    pub name: String,
-    pub geheimnis: String,
-}
-
 /// Eine freigegebene Notiz bearbeiten (sperren.rs).
 #[derive(Serialize, Deserialize)]
 pub struct NotizPost {
@@ -175,18 +194,7 @@ pub struct ChatPost {
     pub aktionen: Vec<crate::chat::Aktion>,
 }
 
-pub type GemeinsamePaarungen = Arc<Mutex<Paarungen>>;
-
-/// Eine offene Paarung ist fertig? Dann merken und aus der Liste nehmen.
-pub fn abschliessen(
-    paarungen: &GemeinsamePaarungen,
-    gastgeber: &dyn Gastgeber,
-    fp: &str,
-) -> Option<OffenePaarung> {
-    let fertig = paarungen.lock().ok()?.entfernen_wenn_fertig(fp)?;
-    gastgeber.gepaart(&fertig.fingerabdruck, &fertig.name);
-    Some(fertig)
-}
+pub type GemeinsameKopplungen = Arc<Mutex<Kopplungen>>;
 
 pub struct Dienst {
     pub port: u16,
@@ -197,7 +205,7 @@ impl Dienst {
     pub async fn starten(
         ident: &Identitaet,
         port: u16,
-        paarungen: GemeinsamePaarungen,
+        kopplungen: GemeinsameKopplungen,
         gastgeber: Arc<dyn Gastgeber>,
     ) -> Result<Self, String> {
         let konfiguration = dienst_konfiguration(&ident.zertifikat_pem, &ident.schluessel_pem)
@@ -218,7 +226,7 @@ impl Dienst {
                     _ = &mut halt_rx => return,
                 };
                 let annehmer = annehmer.clone();
-                let paarungen = paarungen.clone();
+                let kopplungen = kopplungen.clone();
                 let gastgeber = gastgeber.clone();
                 let ich = ich.clone();
                 let ident = ident.clone();
@@ -236,7 +244,7 @@ impl Dienst {
                         return;
                     };
                     let dienst = hyper::service::service_fn(move |anfrage| {
-                        let paarungen = paarungen.clone();
+                        let kopplungen = kopplungen.clone();
                         let gastgeber = gastgeber.clone();
                         let anrufer = anrufer.clone();
                         let ich = ich.clone();
@@ -248,7 +256,7 @@ impl Dienst {
                                     &anrufer,
                                     &ich,
                                     &ident,
-                                    &paarungen,
+                                    &kopplungen,
                                     gastgeber.as_ref(),
                                 )
                                 .await,
@@ -290,7 +298,7 @@ async fn beantworten(
     anrufer: &str,
     ich: &str,
     ident: &Identitaet,
-    paarungen: &GemeinsamePaarungen,
+    kopplungen: &GemeinsameKopplungen,
     gastgeber: &dyn Gastgeber,
 ) -> Response<Full<Bytes>> {
     if crate::abgleich::ist_abgleich(anfrage.uri().path()) {
@@ -301,84 +309,63 @@ async fn beantworten(
         anfrage.method().clone(),
         anfrage.uri().path().to_string().as_str(),
     ) {
-        (Method::POST, "/openany/v1/paaren") => {
-            let Some(a) = lesen::<Anfrage>(anfrage).await else {
+        (Method::POST, "/openany/v1/koppeln") => {
+            let Some(a) = lesen::<koppeln::Anfrage>(anfrage).await else {
                 return fehler(StatusCode::BAD_REQUEST, "unlesbar");
             };
-            let zufall = uuid::Uuid::new_v4().simple().to_string();
-            if let Ok(mut p) = paarungen.lock() {
-                p.eingang(anrufer, &a.name, ich, &a.zufall, &zufall);
-            }
-            json(
-                StatusCode::OK,
-                &Antwort {
-                    name: gastgeber.mein_name(),
-                    zufall,
-                },
-            )
-        }
-        (Method::POST, "/openany/v1/paaren/bestaetigt") => {
-            let bekannt = paarungen
+            let eingang = kopplungen
                 .lock()
-                .map(|mut p| p.dort_bestaetigt(anrufer).is_some())
-                .unwrap_or(false);
-            if !bekannt {
-                return fehler(StatusCode::NOT_FOUND, "No open pairing.");
-            }
-            abschliessen(paarungen, gastgeber, anrufer);
-            json(StatusCode::OK, &serde_json::json!({}))
-        }
-        (Method::GET, "/openany/v1/paaren/stand") => {
-            let stand = if gastgeber.ist_gepaart(anrufer) {
-                Stand {
-                    bestaetigt: true,
-                    bekannt: true,
-                    gepaart: true,
-                }
-            } else {
-                paarungen
-                    .lock()
-                    .ok()
-                    .and_then(|mut p| {
-                        p.get(anrufer).map(|o| Stand {
-                            bestaetigt: o.hier_bestaetigt,
-                            bekannt: true,
-                            gepaart: false,
-                        })
-                    })
-                    .unwrap_or_default()
-            };
-            json(StatusCode::OK, &stand)
-        }
-        (Method::POST, "/openany/v1/paaren/abbrechen") => {
-            if let Ok(mut p) = paarungen.lock() {
-                p.abbrechen(anrufer);
-            }
-            json(StatusCode::OK, &serde_json::json!({}))
-        }
-        (Method::POST, "/openany/v1/paaren/geheimnis") => {
-            let Some(a) = lesen::<GeheimnisAnfrage>(anfrage).await else {
-                return fehler(StatusCode::BAD_REQUEST, "unlesbar");
-            };
-            match gastgeber.qr_geheimnis() {
-                Some(g) if !g.is_empty() && g == a.geheimnis => {
-                    if let Ok(mut p) = paarungen.lock() {
-                        p.durch_geheimnis(anrufer, &a.name);
-                    }
-                    abschliessen(paarungen, gastgeber, anrufer);
+                .map_err(|_| koppeln::grund::ABGELAUFEN)
+                .and_then(|mut k| k.eingang(anrufer, &a));
+            match eingang {
+                Ok(()) => {
+                    gastgeber.angenommen();
                     json(
                         StatusCode::OK,
-                        &Antwort {
+                        &koppeln::Antwort {
                             name: gastgeber.mein_name(),
-                            zufall: String::new(),
                         },
                     )
                 }
-                _ => fehler(
-                    StatusCode::FORBIDDEN,
-                    "This code is not (or no longer) valid.",
-                ),
+                Err(g) if g == koppeln::grund::GESPERRT => fehler(StatusCode::TOO_MANY_REQUESTS, g),
+                Err(g) => fehler(StatusCode::BAD_REQUEST, g),
             }
+        }
+        (Method::GET, "/openany/v1/koppeln/stand") => {
+            let stand = kopplungen
+                .lock()
+                .map(|mut k| k.stand(anrufer))
+                .unwrap_or_default();
+            json(StatusCode::OK, &stand)
+        }
+        (Method::POST, "/openany/v1/koppeln/beweis") => {
+            let Some(b) = lesen::<koppeln::Beweis>(anfrage).await else {
+                return fehler(StatusCode::BAD_REQUEST, "unlesbar");
+            };
+            let geprueft = kopplungen
+                .lock()
+                .map_err(|_| koppeln::grund::ABGELAUFEN)
+                .and_then(|mut k| k.beweis_pruefen(anrufer, &b));
+            gastgeber.angenommen();
+            match geprueft {
+                Ok(name) => {
+                    gastgeber.gepaart(anrufer, &name);
+                    json(StatusCode::OK, &serde_json::json!({}))
+                }
+                Err(g) => {
+                    if g == koppeln::grund::FREMDES_KONTO {
+                        gastgeber.fremdes_geraet(anrufer);
+                    }
+                    fehler(StatusCode::FORBIDDEN, g)
+                }
+            }
+        }
+        (Method::POST, "/openany/v1/koppeln/abbrechen") => {
+            if let Ok(mut k) = kopplungen.lock() {
+                k.abbruch_von_drueben(anrufer);
+            }
+            gastgeber.angenommen();
+            json(StatusCode::OK, &serde_json::json!({}))
         }
         // Die Person austauschen (person.rs) -- nur mit eigenen, gepaarten
         // Geraeten. Andere Menschen bekommen sie spaeter mit der Einladung.
@@ -407,12 +394,12 @@ async fn beantworten(
                     "This device does not accept invitations.",
                 );
             };
-            let Some(a) = lesen::<crate::einladen::Anfrage>(anfrage).await else {
+            let Some(a) = lesen::<crate::einladen::Leitung>(anfrage).await else {
                 return fehler(StatusCode::BAD_REQUEST, "unlesbar");
             };
             let zufall = uuid::Uuid::new_v4().simple().to_string();
             if let Ok(mut e) = einladungen.lock() {
-                e.eingang(anrufer, &a.geraet, ich, &a, &zufall);
+                e.eingang(anrufer, &a.geraet, &a, &zufall);
             }
             json(
                 StatusCode::OK,
@@ -421,6 +408,19 @@ async fn beantworten(
                     zufall,
                 },
             )
+        }
+        (Method::POST, "/openany/v1/einladung/aufdecken") => {
+            let Some(a) = lesen::<crate::einladen::Aufdecken>(anfrage).await else {
+                return fehler(StatusCode::BAD_REQUEST, "unlesbar");
+            };
+            let passt = gastgeber
+                .einladungen()
+                .and_then(|e| Some(e.lock().ok()?.aufdecken(anrufer, ich, &a.zufall)))
+                .unwrap_or(false);
+            if !passt {
+                return fehler(StatusCode::FORBIDDEN, "The commitment does not match.");
+            }
+            json(StatusCode::OK, &serde_json::json!({}))
         }
         (Method::GET, "/openany/v1/einladung/stand") => {
             let bestaetigt = gastgeber
@@ -542,6 +542,42 @@ async fn beantworten(
                     json(StatusCode::OK, &serde_json::json!({}))
                 }
                 Err(e) => fehler(StatusCode::FORBIDDEN, &e),
+            }
+        }
+        // Der Geheimnis-Stand -- NUR fuer ein gekoppeltes Geraet. Die
+        // Verbindung ist TLS mit festgenageltem Zertifikat, `anrufer` also
+        // bewiesen.
+        (Method::GET, "/openany/v1/geheimnisse") => {
+            if !gastgeber.ist_gepaart(anrufer) {
+                return fehler(StatusCode::FORBIDDEN, NICHT_GEKOPPELT);
+            }
+            match gastgeber.geheimnisse() {
+                Some(stand) => json(StatusCode::OK, &stand),
+                None => fehler(StatusCode::NOT_FOUND, "No secrets here."),
+            }
+        }
+        // Das Konto -- NUR fuer ein gekoppeltes Geraet (K5-6): sein Name, und
+        // die Freischaltung mit Ziffern, die es nicht anzeigen muss.
+        (Method::GET, "/openany/v1/konto") => {
+            if !gastgeber.ist_gepaart(anrufer) {
+                return fehler(StatusCode::FORBIDDEN, NICHT_GEKOPPELT);
+            }
+            match gastgeber.kontoname() {
+                Some(name) => json(StatusCode::OK, &Kontoname { name }),
+                None => fehler(StatusCode::NOT_FOUND, "No account here."),
+            }
+        }
+        (Method::POST, "/openany/v1/konto/freischalten") => {
+            if !gastgeber.ist_gepaart(anrufer) {
+                return fehler(StatusCode::FORBIDDEN, NICHT_GEKOPPELT);
+            }
+            let Some(wunsch) = lesen::<Freischaltwunsch>(anfrage).await else {
+                return fehler(StatusCode::BAD_REQUEST, "unlesbar");
+            };
+            if gastgeber.freischalten(anrufer, wunsch) {
+                json(StatusCode::ACCEPTED, &serde_json::json!({ "ok": true }))
+            } else {
+                fehler(StatusCode::NOT_FOUND, "No account here.")
             }
         }
         // Chat-Nachrichten, die ein Mitglied vor Ort gerade geschrieben hat.

@@ -30,7 +30,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::Manager;
 
-/// Was aufbewahrt wird, um die Sitzung wieder aufzunehmen. **Kein Passwort.**
+/// Was aufbewahrt wird, um die Sitzung wieder aufzunehmen -- im Tresor und
+/// damit auch in der Sicherungsdatei (docs/plan-sichern-und-leeren.md).
 #[derive(Serialize, Deserialize, Clone)]
 struct Sitzung {
     homeserver: String,
@@ -44,6 +45,17 @@ struct Sitzung {
     /// Konto (aus der Zeit mit nur einem) liegt in `matrix`.
     #[serde(default = "erster_ordner")]
     ordner: String,
+    /// Das Passwort vom Anmelden. Die Sitzung braucht es nicht; aufbewahrt
+    /// wird es, damit es mit der Sicherung nicht verloren geht und ein
+    /// weiteres Geraet sich ohne Nachfrage anmelden kann. `None` bei Konten,
+    /// die vor dem Aufbewahren angemeldet wurden.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    passwort: Option<String>,
+    /// Der Wiederherstellungsschluessel (oder die Sicherheitsphrase), sobald
+    /// dieses Geraet ihn kennt: eingegeben ([`matrix_bestaetigen`]) oder
+    /// angelegt ([`matrix_sicherung_anlegen`]). Aus demselben Grund.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wiederherstellung: Option<String>,
 }
 
 fn erster_ordner() -> String {
@@ -74,10 +86,7 @@ fn speicherordner(zustand: &Zustand, s: &Sitzung) -> PathBuf {
 
 /// Alle Sitzungen, das Standard-Konto zuerst.
 fn sitzungen(zustand: &Zustand) -> Vec<Sitzung> {
-    let Some(roh) = sitzungsablage(zustand).lesen().ok().flatten() else {
-        return Vec::new();
-    };
-    serde_json::from_str(&roh).unwrap_or_default()
+    sitzungen_in(&*sitzungsablage(zustand))
 }
 
 fn sitzung(zustand: &Zustand, mxid: &str) -> Option<Sitzung> {
@@ -91,6 +100,162 @@ fn sitzungen_speichern(zustand: &Zustand, liste: &[Sitzung]) -> Result<(), Strin
     sitzungsablage(zustand)
         .schreiben(&serde_json::to_string(liste).map_err(fehler)?)
         .map_err(fehler)
+}
+
+/// Ein Matrix-Zugang, wie er zu einem gekoppelten Gerät reist
+/// (docs/plan-geraetepaket.md): ohne Sitzung -- das Gerät meldet sich selbst
+/// an und hat dann seine eigene.
+#[derive(Serialize, Deserialize, Clone)]
+pub(crate) struct Zugang {
+    homeserver: String,
+    mxid: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    passwort: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wiederherstellung: Option<String>,
+}
+
+/// Mitgereiste Zugänge, die sich hier noch nicht angemeldet haben -- im
+/// Tresor, sie tragen Passwörter.
+fn wartende_ablage(zustand: &Zustand) -> Box<dyn Tokenspeicher + Send + Sync> {
+    crate::tresor::ablage(zustand.ordner.join("ausweise").join("matrix-wartet"))
+}
+
+fn wartende(ablage: &dyn Tokenspeicher) -> Result<Vec<Zugang>, String> {
+    match ablage.lesen().map_err(fehler)? {
+        Some(roh) => serde_json::from_str(&roh).map_err(fehler),
+        None => Ok(Vec::new()),
+    }
+}
+
+fn sitzungen_in(ablage: &dyn Tokenspeicher) -> Vec<Sitzung> {
+    ablage
+        .lesen()
+        .ok()
+        .flatten()
+        .and_then(|roh| serde_json::from_str(&roh).ok())
+        .unwrap_or_default()
+}
+
+/// Die Matrix-Zugänge für den Geheimnis-Stand (geheimnisse.rs): angemeldete
+/// und noch wartende, je Kennung einmal. Liest den Tresor streng: Eine leere
+/// Liste hieße für die anderen Geräte „alle getrennt“.
+pub(crate) fn fuer_stand(zustand: &Zustand) -> Result<Vec<(String, serde_json::Value)>, String> {
+    let angemeldet: Vec<Sitzung> = match sitzungsablage(zustand).lesen().map_err(fehler)? {
+        Some(roh) => serde_json::from_str(&roh).map_err(fehler)?,
+        None => Vec::new(),
+    };
+    let mut zugaenge: Vec<Zugang> = angemeldet
+        .into_iter()
+        .map(|s| Zugang {
+            homeserver: s.homeserver,
+            mxid: s.mxid,
+            passwort: s.passwort,
+            wiederherstellung: s.wiederherstellung,
+        })
+        .collect();
+    for w in wartende(&*wartende_ablage(zustand))? {
+        if !zugaenge.iter().any(|z| z.mxid == w.mxid) {
+            zugaenge.push(w);
+        }
+    }
+    Ok(zugaenge
+        .into_iter()
+        .filter_map(|z| Some((z.mxid.clone(), serde_json::to_value(&z).ok()?)))
+        .collect())
+}
+
+/// Matrix-Zugänge eines gekoppelten Geräts ergänzen: nur Kennungen, die
+/// hier weder angemeldet sind noch warten. Gibt zurück, wie viele dazukamen.
+pub(crate) fn ergaenzen(zustand: &Zustand, werte: &[serde_json::Value]) -> Result<u32, String> {
+    ergaenzen_in(&*sitzungsablage(zustand), &*wartende_ablage(zustand), werte)
+}
+
+fn ergaenzen_in(
+    sitzungen: &dyn Tokenspeicher,
+    wartend: &dyn Tokenspeicher,
+    werte: &[serde_json::Value],
+) -> Result<u32, String> {
+    let angemeldet: Vec<String> = sitzungen_in(sitzungen)
+        .into_iter()
+        .map(|s| s.mxid)
+        .collect();
+    let mut liste = wartende(wartend)?;
+    let mut neu = 0;
+    for wert in werte {
+        let Ok(z) = serde_json::from_value::<Zugang>(wert.clone()) else {
+            continue;
+        };
+        if z.mxid.is_empty()
+            || angemeldet.contains(&z.mxid)
+            || liste.iter().any(|w| w.mxid == z.mxid)
+        {
+            continue;
+        }
+        liste.push(z);
+        neu += 1;
+    }
+    if neu > 0 {
+        wartend
+            .schreiben(&serde_json::to_string(&liste).map_err(fehler)?)
+            .map_err(fehler)?;
+    }
+    Ok(neu)
+}
+
+/// Zugänge eines gekoppelten Geräts ersetzen (K6): Passwort und
+/// Wiederherstellungsschlüssel einer angemeldeten Sitzung, sonst den
+/// wartenden Zugang. Die Sitzung selbst bleibt. Gibt zurück, wie viele.
+pub(crate) fn ersetzen(zustand: &Zustand, werte: &[serde_json::Value]) -> Result<u32, String> {
+    ersetzen_in(&*sitzungsablage(zustand), &*wartende_ablage(zustand), werte)
+}
+
+fn ersetzen_in(
+    sitzungen: &dyn Tokenspeicher,
+    wartend: &dyn Tokenspeicher,
+    werte: &[serde_json::Value],
+) -> Result<u32, String> {
+    // Streng gelesen: Ließe sich der Tresor nicht lesen, schriebe das
+    // Ersetzen eine leere Liste.
+    let mut angemeldet: Vec<Sitzung> = match sitzungen.lesen().map_err(fehler)? {
+        Some(roh) => serde_json::from_str(&roh).map_err(fehler)?,
+        None => Vec::new(),
+    };
+    let mut liste = wartende(wartend)?;
+    let (mut in_sitzung, mut in_warteliste) = (0, 0);
+    for wert in werte {
+        let Ok(z) = serde_json::from_value::<Zugang>(wert.clone()) else {
+            continue;
+        };
+        if let Some(s) = angemeldet.iter_mut().find(|s| s.mxid == z.mxid) {
+            s.passwort = z.passwort;
+            s.wiederherstellung = z.wiederherstellung;
+            in_sitzung += 1;
+        } else if let Some(w) = liste.iter_mut().find(|w| w.mxid == z.mxid) {
+            *w = z;
+            in_warteliste += 1;
+        }
+    }
+    if in_sitzung > 0 {
+        sitzungen
+            .schreiben(&serde_json::to_string(&angemeldet).map_err(fehler)?)
+            .map_err(fehler)?;
+    }
+    if in_warteliste > 0 {
+        wartend
+            .schreiben(&serde_json::to_string(&liste).map_err(fehler)?)
+            .map_err(fehler)?;
+    }
+    Ok(in_sitzung + in_warteliste)
+}
+
+/// Einen Zugang trennen, weil er auf einem gekoppelten Gerät getrennt wurde
+/// (K6): angemeldet heißt abmelden, wartend heißt aus der Liste.
+pub(crate) async fn trennen(zustand: &Zustand, mxid: &str) -> Result<(), String> {
+    if sitzung(zustand, mxid).is_some() {
+        abmelden(zustand, mxid).await?;
+    }
+    wartend_entfernen(zustand, mxid)
 }
 
 fn wiederaufnahme<'a>(s: &'a Sitzung) -> matrix::Wiederaufnahme<'a> {
@@ -141,6 +306,18 @@ pub struct NachrichtenLage {
     /// Mit einer openany-Instanz gekoppelt? Ohne Kopplung gibt es den Weg
     /// „openany" nicht (local-first: nur zeigen, was hier geht).
     server: bool,
+    /// Mitgereiste Zugänge, die sich hier noch nicht angemeldet haben.
+    wartend: Vec<WartendLage>,
+}
+
+#[derive(Serialize)]
+pub struct WartendLage {
+    mxid: String,
+    homeserver: String,
+    /// Kam ohne Passwort mit (vor dem Aufbewahren angemeldet).
+    passwort_fehlt: bool,
+    /// Warum das Anmelden zuletzt nicht ging.
+    fehler: Option<String>,
 }
 
 /// In derselben Form wie drueben (`MessageResource`), damit die Ansicht
@@ -439,6 +616,19 @@ async fn lage_von(zustand: &Arc<Zustand>) -> NachrichtenLage {
         konten,
         ungelesen,
         server: zustand.einstellungen.lock().await.verbunden(),
+        wartend: {
+            let fehler = WARTEND_FEHLER.lock().map(|f| f.clone()).unwrap_or_default();
+            wartende(&*wartende_ablage(zustand))
+                .unwrap_or_default()
+                .into_iter()
+                .map(|z| WartendLage {
+                    passwort_fehlt: z.passwort.as_deref().is_none_or(str::is_empty),
+                    fehler: fehler.get(&z.mxid).cloned(),
+                    mxid: z.mxid,
+                    homeserver: z.homeserver,
+                })
+                .collect()
+        },
     }
 }
 
@@ -464,14 +654,27 @@ pub async fn nachrichten_anmelden(
     benutzer: String,
     passwort: String,
 ) -> Result<NachrichtenLage, String> {
+    konto_anmelden(app, zustand.inner(), homeserver, benutzer, passwort).await?;
+    Ok(lage_von(&zustand).await)
+}
+
+/// Anmelden und den Abgleich starten -- aus der Kachel und für mitgereiste
+/// Zugänge ([`wartende_anmelden`]).
+async fn konto_anmelden(
+    app: tauri::AppHandle,
+    zustand: &Arc<Zustand>,
+    homeserver: String,
+    benutzer: String,
+    passwort: String,
+) -> Result<(), String> {
     let homeserver = homeserver.trim().trim_end_matches('/').to_string();
     let benutzer = benutzer.trim().to_string();
     if homeserver.is_empty() || benutzer.is_empty() || passwort.is_empty() {
         return Err("Please enter homeserver, user name and password.".into());
     }
-    let mut liste = sitzungen(&zustand);
+    let mut liste = sitzungen(zustand);
     if benutzer.starts_with('@') && liste.iter().any(|s| s.mxid.eq_ignore_ascii_case(&benutzer)) {
-        return Err("This account is already connected.".into());
+        return Err(SCHON_VERBUNDEN.into());
     }
 
     // Das erste Konto in `matrix` (wie bisher), jedes weitere daneben.
@@ -492,11 +695,13 @@ pub async fn nachrichten_anmelden(
         uuid::Uuid::new_v4().simple()
     );
 
+    let geraetename = zustand.einstellungen.lock().await.name();
     let angemeldet = match matrix::anmelden(
         matrix::Anmeldung {
             homeserver: &homeserver,
             benutzer: &benutzer,
             passwort: &passwort,
+            geraetename: &geraetename,
         },
         &ordner,
         &passphrase,
@@ -517,6 +722,8 @@ pub async fn nachrichten_anmelden(
         access_token: angemeldet.access_token,
         passphrase,
         ordner: ordnername,
+        passwort: Some(passwort),
+        wiederherstellung: None,
     };
     // Mit Kurzname angemeldet und doch schon da: das eben entstandene Geraet
     // wieder abmelden, sonst stuende es beim Homeserver herum.
@@ -527,14 +734,151 @@ pub async fn nachrichten_anmelden(
             let _ = matrix::abmelden(&c).await;
         }
         let _ = std::fs::remove_dir_all(&ordner);
-        return Err("This account is already connected.".into());
+        return Err(SCHON_VERBUNDEN.into());
     }
     liste.push(sitzung.clone());
-    sitzungen_speichern(&zustand, &liste)?;
+    sitzungen_speichern(zustand, &liste)?;
 
-    starten_eines(app, zustand.inner().clone(), sitzung).await;
+    starten_eines(app, zustand.clone(), sitzung).await;
     // Laeuft der Wachdienst schon, soll auch dieses neue Konto ihn wecken.
-    crate::wachdienst::matrix_nachtragen(zustand.inner()).await;
+    crate::wachdienst::matrix_nachtragen(zustand).await;
+    Ok(())
+}
+
+const SCHON_VERBUNDEN: &str = "This account is already connected.";
+
+/// Das Programm -- für das Anmelden mitgereister Zugänge, das nach einer
+/// Übernahme ohne Fenster-Befehl anläuft. Gesetzt in [`starten`].
+static APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+/// Warum sich ein mitgereister Zugang zuletzt nicht anmelden ließ.
+static WARTEND_FEHLER: std::sync::Mutex<std::collections::BTreeMap<String, String>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Nur ein Anmeldegang zugleich -- zwei hätten beim Homeserver zwei Geräte
+/// angelegt.
+static WARTEND_SPERRE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn wartend_fehler_setzen(mxid: &str, fehler: Option<String>) {
+    if let Ok(mut f) = WARTEND_FEHLER.lock() {
+        match fehler {
+            Some(e) => {
+                f.insert(mxid.to_string(), e);
+            }
+            None => {
+                f.remove(mxid);
+            }
+        }
+    }
+}
+
+fn wartend_entfernen(zustand: &Zustand, mxid: &str) -> Result<(), String> {
+    wartend_fehler_setzen(mxid, None);
+    ohne_in(&*wartende_ablage(zustand), mxid)
+}
+
+/// Einen Zugang aus der Warteliste nehmen; die letzte nimmt den Eintrag im
+/// Tresor mit.
+fn ohne_in(ablage: &dyn Tokenspeicher, mxid: &str) -> Result<(), String> {
+    let mut liste = wartende(ablage)?;
+    liste.retain(|z| z.mxid != mxid);
+    if liste.is_empty() {
+        return ablage.vergessen().map_err(fehler);
+    }
+    ablage
+        .schreiben(&serde_json::to_string(&liste).map_err(fehler)?)
+        .map_err(fehler)
+}
+
+/// Einen mitgereisten Zugang anmelden (docs/plan-geraetepaket.md, K5-4):
+/// eigene Sitzung mit dem Passwort, dann -- ist ein
+/// Wiederherstellungsschlüssel dabei -- gleich bestätigen. Passt der nicht,
+/// bleibt das Konto angemeldet und unbestätigt wie nach einem Anmelden von
+/// Hand.
+async fn zugang_anmelden(
+    app: tauri::AppHandle,
+    zustand: &Arc<Zustand>,
+    z: &Zugang,
+    passwort: String,
+) -> Result<(), String> {
+    match konto_anmelden(app, zustand, z.homeserver.clone(), z.mxid.clone(), passwort).await {
+        Ok(()) => {}
+        // Inzwischen von Hand verbunden: dann wartet nichts mehr.
+        Err(e) if e == SCHON_VERBUNDEN => return wartend_entfernen(zustand, &z.mxid),
+        Err(e) => {
+            wartend_fehler_setzen(&z.mxid, Some(e.clone()));
+            return Err(e);
+        }
+    }
+    wartend_entfernen(zustand, &z.mxid)?;
+    if let Some(w) = z
+        .wiederherstellung
+        .as_deref()
+        .filter(|w| !w.trim().is_empty())
+    {
+        if let Ok(client) = client_fuer(zustand, &z.mxid).await {
+            if matrix::bestaetigen(&client, w).await.is_ok() {
+                let _ = wiederherstellung_merken(zustand, &z.mxid, w);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Alle mitgereisten Zugänge mit Passwort anmelden. Was nicht geht (kein
+/// Netz, Passwort geändert), wartet weiter; die Kachel sagt warum.
+pub(crate) async fn wartende_anmelden(app: tauri::AppHandle, zustand: Arc<Zustand>) {
+    let _sperre = WARTEND_SPERRE.lock().await;
+    let Ok(liste) = wartende(&*wartende_ablage(&zustand)) else {
+        return;
+    };
+    for z in liste {
+        let Some(passwort) = z.passwort.clone().filter(|p| !p.is_empty()) else {
+            continue;
+        };
+        if let Err(e) = zugang_anmelden(app.clone(), &zustand, &z, passwort).await {
+            eprintln!("Matrix-Zugang {} wartet weiter: {e}", z.mxid);
+        }
+    }
+}
+
+/// Nach einer Übernahme (geheimnisse.rs): die neuen Zugänge im Hintergrund
+/// anmelden. Vor dem ersten Fenster (kein Programm) tut das [`starten`].
+pub(crate) fn wartende_anstossen() {
+    let (Some(app), Some(zustand)) = (APP.get().cloned(), crate::GETEILT.get().cloned()) else {
+        return;
+    };
+    tauri::async_runtime::spawn(wartende_anmelden(app, zustand));
+}
+
+/// Einen mitgereisten Zugang ohne (passendes) Passwort von Hand anmelden.
+#[tauri::command]
+pub async fn nachrichten_wartend_anmelden(
+    app: tauri::AppHandle,
+    zustand: tauri::State<'_, Arc<Zustand>>,
+    mxid: String,
+    passwort: String,
+) -> Result<NachrichtenLage, String> {
+    if passwort.is_empty() {
+        return Err("Please enter the password.".into());
+    }
+    let _sperre = WARTEND_SPERRE.lock().await;
+    let z = wartende(&*wartende_ablage(&zustand))?
+        .into_iter()
+        .find(|z| z.mxid == mxid)
+        .ok_or("This account is not waiting.")?;
+    zugang_anmelden(app, zustand.inner(), &z, passwort).await?;
+    Ok(lage_von(&zustand).await)
+}
+
+/// Einen mitgereisten Zugang hier nicht anmelden.
+#[tauri::command]
+pub async fn nachrichten_wartend_verwerfen(
+    zustand: tauri::State<'_, Arc<Zustand>>,
+    mxid: String,
+) -> Result<NachrichtenLage, String> {
+    let _sperre = WARTEND_SPERRE.lock().await;
+    wartend_entfernen(&zustand, &mxid)?;
     Ok(lage_von(&zustand).await)
 }
 
@@ -569,8 +913,12 @@ pub async fn nachrichten_abmelden(
     zustand: tauri::State<'_, Arc<Zustand>>,
     mxid: String,
 ) -> Result<Getrennt, String> {
-    let s = sitzung(&zustand, &mxid).ok_or("This account is not connected.")?;
-    let lauf = zustand.matrix.lock().await.remove(&mxid);
+    abmelden(&zustand, &mxid).await
+}
+
+async fn abmelden(zustand: &Zustand, mxid: &str) -> Result<Getrennt, String> {
+    let s = sitzung(zustand, mxid).ok_or("This account is not connected.")?;
+    let lauf = zustand.matrix.lock().await.remove(mxid);
     let geraet_abgemeldet = match lauf {
         Some(l) => {
             l.aufgabe.abort();
@@ -580,7 +928,7 @@ pub async fn nachrichten_abmelden(
         // aufnehmen -- sonst bliebe das Geraet beim Homeserver stehen.
         None => match matrix::wiederaufnehmen(
             wiederaufnahme(&s),
-            &speicherordner(&zustand, &s),
+            &speicherordner(zustand, &s),
             &s.passphrase,
         )
         .await
@@ -590,16 +938,16 @@ pub async fn nachrichten_abmelden(
         },
     };
 
-    let mut liste = sitzungen(&zustand);
+    let mut liste = sitzungen(zustand);
     liste.retain(|x| x.mxid != mxid);
-    sitzungen_speichern(&zustand, &liste)?;
-    let _ = std::fs::remove_dir_all(speicherordner(&zustand, &s));
-    zustand.matrix_fehler.lock().await.remove(&mxid);
+    sitzungen_speichern(zustand, &liste)?;
+    let _ = std::fs::remove_dir_all(speicherordner(zustand, &s));
+    zustand.matrix_fehler.lock().await.remove(mxid);
     zustand
         .speicher
         .lock()
         .await
-        .nachrichten_vergessen(&mxid)
+        .nachrichten_vergessen(mxid)
         .map_err(fehler)?;
 
     Ok(Getrennt { geraet_abgemeldet })
@@ -623,6 +971,136 @@ async fn client_fuer(zustand: &Zustand, mxid: &str) -> Result<matrix::Client, St
     .map_err(|e| format!("{e:#}"))
 }
 
+/* ── Sitzungen der anderen Geräte (docs/plan-koppeln.md, K7) ─────────────
+ *
+ * Jedes Gerät nennt im Geheimnis-Stand seine eigenen Matrix-Sitzungen
+ * (geheimnisse.rs); das andere merkt sie sich je Fingerabdruck. Wird ein
+ * Gerät zurückgezogen, meldet dieses seine Sitzungen beim Homeserver ab --
+ * soweit es sie kennt und das Passwort des Kontos hat.
+ */
+
+/// Eine Matrix-Sitzung: Konto und Sitzungs-Id beim Homeserver.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct MatrixSitzung {
+    pub(crate) mxid: String,
+    pub(crate) device_id: String,
+}
+
+/// Die eigenen Sitzungen dieses Geräts -- für den Stand.
+pub(crate) fn eigene_sitzungen(zustand: &Zustand) -> Vec<MatrixSitzung> {
+    sitzungen(zustand)
+        .into_iter()
+        .map(|s| MatrixSitzung {
+            mxid: s.mxid,
+            device_id: s.device_id,
+        })
+        .collect()
+}
+
+fn fremde_pfad(ordner: &std::path::Path) -> PathBuf {
+    ordner.join("nah").join("matrix-sitzungen.json")
+}
+
+fn fremde_lesen(
+    ordner: &std::path::Path,
+) -> std::collections::BTreeMap<String, Vec<MatrixSitzung>> {
+    std::fs::read_to_string(fremde_pfad(ordner))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn fremde_schreiben(
+    ordner: &std::path::Path,
+    alle: &std::collections::BTreeMap<String, Vec<MatrixSitzung>>,
+) {
+    if let Ok(t) = serde_json::to_string(alle) {
+        let _ = std::fs::write(fremde_pfad(ordner), t);
+    }
+}
+
+/// Was ein gekoppeltes Gerät über seine Sitzungen sagt, merken.
+pub(crate) fn fremde_merken(ordner: &std::path::Path, fp: &str, liste: Vec<MatrixSitzung>) {
+    let mut alle = fremde_lesen(ordner);
+    if alle.get(fp) == Some(&liste) {
+        return;
+    }
+    if liste.is_empty() {
+        alle.remove(fp);
+    } else {
+        alle.insert(fp.to_string(), liste);
+    }
+    fremde_schreiben(ordner, &alle);
+}
+
+/// Ein Gerät ist vergessen: seine Sitzungen auch.
+pub(crate) fn fremde_vergessen(ordner: &std::path::Path, fp: &str) {
+    let mut alle = fremde_lesen(ordner);
+    if alle.remove(fp).is_some() {
+        fremde_schreiben(ordner, &alle);
+    }
+}
+
+/// Die Sitzungen eines Geräts, die dieses abmelden kann: Das Konto ist
+/// hier verbunden, sein Passwort bekannt, und es ist nicht die eigene.
+fn abmeldbare(zustand: &Zustand, fp: &str) -> Vec<(MatrixSitzung, Sitzung)> {
+    let hier = sitzungen(zustand);
+    fremde_lesen(&zustand.ordner)
+        .remove(fp)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|f| {
+            let s = hier.iter().find(|s| s.mxid == f.mxid)?;
+            (s.passwort.is_some() && s.device_id != f.device_id).then(|| (f, s.clone()))
+        })
+        .collect()
+}
+
+/// Wie viele Matrix-Sitzungen eines gekoppelten Geräts sich beim
+/// Zurückziehen abmelden lassen -- für die Rückfrage.
+#[tauri::command]
+pub async fn matrix_sitzungen_von(
+    zustand: tauri::State<'_, Arc<Zustand>>,
+    fingerabdruck: String,
+) -> Result<usize, String> {
+    Ok(abmeldbare(&zustand, &fingerabdruck).len())
+}
+
+#[derive(Serialize)]
+pub struct Abgemeldet {
+    mxid: String,
+    fehler: Option<String>,
+}
+
+/// Die Matrix-Sitzungen eines Geräts beim Homeserver abmelden, das
+/// zurückgezogen wird. Was gelang, ist vergessen; der Rest bleibt gemerkt.
+#[tauri::command]
+pub async fn matrix_sitzungen_abmelden(
+    zustand: tauri::State<'_, Arc<Zustand>>,
+    fingerabdruck: String,
+) -> Result<Vec<Abgemeldet>, String> {
+    let mut aus = Vec::new();
+    let mut uebrig = Vec::new();
+    for (f, s) in abmeldbare(&zustand, &fingerabdruck) {
+        let passwort = s.passwort.clone().unwrap_or_default();
+        let ergebnis = match client_fuer(&zustand, &s.mxid).await {
+            Ok(c) => matrix::geraet_abmelden(&c, &f.device_id, &passwort)
+                .await
+                .map_err(|e| format!("{e:#}")),
+            Err(e) => Err(e),
+        };
+        if ergebnis.is_err() {
+            uebrig.push(f.clone());
+        }
+        aus.push(Abgemeldet {
+            mxid: f.mxid,
+            fehler: ergebnis.err(),
+        });
+    }
+    fremde_merken(&zustand.ordner, &fingerabdruck, uebrig);
+    Ok(aus)
+}
+
 /// Wie es um die Bestätigung dieses Geräts bei einem Konto steht.
 #[tauri::command]
 pub async fn matrix_bestaetigung(
@@ -635,8 +1113,18 @@ pub async fn matrix_bestaetigung(
         .map_err(|e| format!("{e:#}"))
 }
 
-/// M1: mit dem Wiederherstellungsschlüssel bestätigen. Der Schlüssel wird
-/// nicht aufbewahrt.
+/// Den Wiederherstellungsschluessel zur Sitzung legen, sobald er passt.
+fn wiederherstellung_merken(zustand: &Zustand, mxid: &str, schluessel: &str) -> Result<(), String> {
+    let mut liste = sitzungen(zustand);
+    let Some(s) = liste.iter_mut().find(|s| s.mxid == mxid) else {
+        return Ok(());
+    };
+    s.wiederherstellung = Some(schluessel.trim().to_string());
+    sitzungen_speichern(zustand, &liste)
+}
+
+/// M1: mit dem Wiederherstellungsschlüssel bestätigen. Passt er, bleibt er
+/// bei der Sitzung im Tresor.
 #[tauri::command]
 pub async fn matrix_bestaetigen(
     zustand: tauri::State<'_, Arc<Zustand>>,
@@ -647,6 +1135,7 @@ pub async fn matrix_bestaetigen(
     matrix::bestaetigen(&client, &schluessel)
         .await
         .map_err(|e| format!("{e:#}"))?;
+    wiederherstellung_merken(&zustand, &mxid, &schluessel)?;
     matrix::bestaetigung(&client)
         .await
         .map_err(|e| format!("{e:#}"))
@@ -654,6 +1143,7 @@ pub async fn matrix_bestaetigen(
 
 /// M2: Identität, Sicherung und geheime Ablage anlegen -- zurück kommt der
 /// neue Wiederherstellungsschlüssel, der nur dieses eine Mal zu sehen ist.
+/// Aufbewahrt wird er bei der Sitzung im Tresor.
 #[tauri::command]
 pub async fn matrix_sicherung_anlegen(
     zustand: tauri::State<'_, Arc<Zustand>>,
@@ -667,9 +1157,11 @@ pub async fn matrix_sicherung_anlegen(
     {
         return Err("This account already has an identity.".into());
     }
-    matrix::sicherung_anlegen(&client)
+    let schluessel = matrix::sicherung_anlegen(&client)
         .await
-        .map_err(|e| format!("{e:#}"))
+        .map_err(|e| format!("{e:#}"))?;
+    wiederherstellung_merken(&zustand, &mxid, &schluessel)?;
+    Ok(schluessel)
 }
 
 /* ── Der Abgleich ──────────────────────────────────────────────────────── */
@@ -677,9 +1169,12 @@ pub async fn matrix_sicherung_anlegen(
 /// Die Abgleiche starten, fuer jedes Konto, dessen nicht schon laeuft. Beim
 /// Start des Programms.
 pub async fn starten(app: tauri::AppHandle, zustand: Arc<Zustand>) {
+    let _ = APP.set(app.clone());
     for s in sitzungen(&zustand) {
         starten_eines(app.clone(), zustand.clone(), s).await;
     }
+    // Mitgereiste Zugänge, die sich noch nicht angemeldet haben (K5-4).
+    wartende_anmelden(app, zustand).await;
 }
 
 async fn starten_eines(app: tauri::AppHandle, zustand: Arc<Zustand>, sitzung: Sitzung) {
@@ -2048,6 +2543,46 @@ pub async fn nachricht_loeschen(
 mod tests {
     use super::*;
 
+    /// Gemerkte Sitzungen eines Geräts: ersetzt vom nächsten Stand, fort,
+    /// wenn das Gerät vergessen ist oder keine mehr nennt.
+    #[test]
+    fn sitzungen_anderer_geraete_merken_und_vergessen() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("nah")).unwrap();
+        let s = |d: &str| MatrixSitzung {
+            mxid: "@probe:beispiel.test".into(),
+            device_id: d.into(),
+        };
+        fremde_merken(dir.path(), "A", vec![s("EINS")]);
+        fremde_merken(dir.path(), "B", vec![s("ZWEI")]);
+        fremde_merken(dir.path(), "A", vec![s("DREI")]);
+        assert_eq!(fremde_lesen(dir.path())["A"], vec![s("DREI")]);
+        fremde_vergessen(dir.path(), "A");
+        fremde_merken(dir.path(), "B", vec![]);
+        assert!(fremde_lesen(dir.path()).is_empty());
+    }
+
+    /// Sitzungen von vor dem Aufbewahren lesen sich weiter; neue tragen
+    /// Passwort und Wiederherstellungsschluessel mit in Tresor und Sicherung.
+    #[test]
+    fn sitzung_traegt_passwort_und_wiederherstellung() {
+        let alt: Sitzung = serde_json::from_str(
+            r#"{"homeserver":"https://beispiel.test","mxid":"@probe:beispiel.test","device_id":"D","access_token":"t","passphrase":"p"}"#,
+        )
+        .unwrap();
+        assert!(alt.passwort.is_none() && alt.wiederherstellung.is_none());
+        assert!(!serde_json::to_string(&alt).unwrap().contains("passwort"));
+
+        let neu = Sitzung {
+            passwort: Some("geheim".into()),
+            wiederherstellung: Some("EsTc 1234".into()),
+            ..alt
+        };
+        let zurueck: Sitzung = serde_json::from_str(&serde_json::to_string(&neu).unwrap()).unwrap();
+        assert_eq!(zurueck.passwort.as_deref(), Some("geheim"));
+        assert_eq!(zurueck.wiederherstellung.as_deref(), Some("EsTc 1234"));
+    }
+
     fn eingang(absender: &str, gegenueber: Option<&str>) -> matrix::Eingang {
         matrix::Eingang {
             event_id: "$1".into(),
@@ -2111,5 +2646,98 @@ mod tests {
         let voll = "Sitzung konnte nicht wieder aufgenommen werden: M_UNKNOWN_TOKEN";
 
         assert_eq!(kurzgefasst(voll), voll);
+    }
+
+    #[test]
+    fn matrix_zugaenge_warten_nur_wenn_sie_hier_fehlen() {
+        let o = tempfile::tempdir().unwrap();
+        let sitzungen = anyid_client::Dateispeicher::neu(o.path().join("matrix-sitzung"));
+        let wartend = anyid_client::Dateispeicher::neu(o.path().join("matrix-wartet"));
+        sitzungen
+            .schreiben(
+                &serde_json::to_string(&[Sitzung {
+                    homeserver: "https://matrix.beispiel.test".into(),
+                    mxid: "@hier:beispiel.test".into(),
+                    device_id: "GERAET".into(),
+                    access_token: "geheim".into(),
+                    passphrase: "speicher".into(),
+                    ordner: "matrix".into(),
+                    passwort: None,
+                    wiederherstellung: None,
+                }])
+                .unwrap(),
+            )
+            .unwrap();
+        let zugang = |mxid: &str| {
+            serde_json::to_value(Zugang {
+                homeserver: "https://matrix.beispiel.test".into(),
+                mxid: mxid.into(),
+                passwort: Some("pw".into()),
+                wiederherstellung: Some("schluessel".into()),
+            })
+            .unwrap()
+        };
+        let drueben = [zugang("@hier:beispiel.test"), zugang("@neu:beispiel.test")];
+        // Angemeldet bleibt angemeldet; nur der neue wartet.
+        assert_eq!(ergaenzen_in(&sitzungen, &wartend, &drueben).unwrap(), 1);
+        assert_eq!(ergaenzen_in(&sitzungen, &wartend, &drueben).unwrap(), 0);
+        let w = wartende(&wartend).unwrap();
+        assert_eq!(w.len(), 1);
+        assert_eq!(w[0].mxid, "@neu:beispiel.test");
+        assert_eq!(w[0].passwort.as_deref(), Some("pw"));
+
+        // Angemeldet oder verworfen: Er wartet nicht mehr, und mit dem
+        // letzten geht der Eintrag im Tresor.
+        ohne_in(&wartend, "@neu:beispiel.test").unwrap();
+        assert!(wartende(&wartend).unwrap().is_empty());
+        assert!(wartend.lesen().unwrap().is_none());
+    }
+    #[test]
+    fn matrix_ersetzen_behaelt_die_sitzung_und_ersetzt_den_wartenden() {
+        let o = tempfile::tempdir().unwrap();
+        let sitzungen = anyid_client::Dateispeicher::neu(o.path().join("matrix-sitzung"));
+        let wartend = anyid_client::Dateispeicher::neu(o.path().join("matrix-wartet"));
+        let sitzung = Sitzung {
+            homeserver: "https://matrix.beispiel.test".into(),
+            mxid: "@hier:beispiel.test".into(),
+            device_id: "GERAET".into(),
+            access_token: "geheim".into(),
+            passphrase: "speicher".into(),
+            ordner: "matrix".into(),
+            passwort: Some("alt".into()),
+            wiederherstellung: None,
+        };
+        sitzungen
+            .schreiben(&serde_json::to_string(&[sitzung]).unwrap())
+            .unwrap();
+        let zugang = |mxid: &str, pw: &str| {
+            serde_json::to_value(Zugang {
+                homeserver: "https://matrix.beispiel.test".into(),
+                mxid: mxid.into(),
+                passwort: Some(pw.into()),
+                wiederherstellung: Some("schluessel".into()),
+            })
+            .unwrap()
+        };
+        ergaenzen_in(
+            &sitzungen,
+            &wartend,
+            &[zugang("@wartet:beispiel.test", "alt")],
+        )
+        .unwrap();
+        let drueben = [
+            zugang("@hier:beispiel.test", "neu"),
+            zugang("@wartet:beispiel.test", "neu"),
+            zugang("@fremd:beispiel.test", "neu"),
+        ];
+        assert_eq!(ersetzen_in(&sitzungen, &wartend, &drueben).unwrap(), 2);
+        let s = sitzungen_in(&sitzungen);
+        assert_eq!(s.len(), 1);
+        assert_eq!(s[0].access_token, "geheim");
+        assert_eq!(s[0].passwort.as_deref(), Some("neu"));
+        assert_eq!(s[0].wiederherstellung.as_deref(), Some("schluessel"));
+        let w = wartende(&wartend).unwrap();
+        assert_eq!(w.len(), 1);
+        assert_eq!(w[0].passwort.as_deref(), Some("neu"));
     }
 }

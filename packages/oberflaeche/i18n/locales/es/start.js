@@ -26,7 +26,7 @@ export default {
     },
     sparsam: {
       titel: 'Sin contraseña ni correo electrónico',
-      text: 'Creas tu cuenta en la app y queda ligada a tus dispositivos: un dispositivo nuevo lo activas con 6 cifras en uno que ya tienes. No se guardan direcciones de correo ni direcciones IP. Las cuentas de correo y de Matrix las configuras en el dispositivo, que habla él mismo con sus servidores.',
+      text: 'Creas tu cuenta en la app y queda ligada a tus dispositivos: un dispositivo nuevo lo vinculas con 6 cifras a uno que ya tienes. No se guardan direcciones de correo ni direcciones IP. Las cuentas de correo y de Matrix las configuras en el dispositivo, que habla él mismo con sus servidores.',
     },
     beweglich: {
       titel: 'Tus datos siguen siendo tuyos',

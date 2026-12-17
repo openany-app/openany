@@ -34,3 +34,14 @@ sha2 = "0.10"
 # waeren sie auf dem Geraet ohnehin nutzlos.
 [profile.release]
 strip = true
+
+# Die Passphrase der Sicherungsdatei geht durch scrypt (Aufwand 17). Ohne
+# Optimierung dauert das im Entwicklungs- und Testbau je Datei rund zwanzig
+# Sekunden; optimiert eine.
+[profile.dev.package.scrypt]
+opt-level = 3
+[profile.dev.package.salsa20]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+

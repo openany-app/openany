@@ -6,6 +6,8 @@
   <string>openany takes photos and videos with the camera for your media library and scans documents.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>openany records audio with the microphone for your media library.</string>
+  <key>NSFaceIDUsageDescription</key>
+  <string>openany asks for Face ID before linking a device, so that only you can link your devices.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>openany finds your own devices and hub members nearby and syncs with them directly, without a server.</string>
 </dict>

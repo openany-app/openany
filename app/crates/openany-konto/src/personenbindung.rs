@@ -132,6 +132,32 @@ pub async fn pruefen(
     )))
 }
 
+/// Die eigenen Geraete: Geraet im Verzeichnis -> Fingerabdruck im
+/// Nahbereich, nur mit gueltiger Unterschrift eines freigegebenen Geraets.
+/// Damit fuehrt die App ihre Liste „Meine Geraete" zusammen: ein Geraet, das
+/// ueber das Konto und vor Ort dabei ist, steht einmal da (openany
+/// docs/plan-koppeln.md, K1).
+pub async fn eigene_fingerabdruecke(
+    g: &dyn Geraet,
+    client: &OpenanyClient,
+) -> Result<BTreeMap<i64, String>, String> {
+    let Some(name) = crate::mein_name(g) else {
+        return Ok(BTreeMap::new());
+    };
+    let verzeichnis = crate::verzeichnis_vertraut(g, client, &name)
+        .await
+        .map_err(|e| e.to_string())?;
+    let antwort = client
+        .personen_bindungen(&name)
+        .await
+        .map_err(|e| e.to_string())?;
+    let bindungen = bindungen_aus(&antwort);
+    Ok(gueltige(&name, &verzeichnis.geraete, &bindungen, true)
+        .into_iter()
+        .map(|b| (b.geraet, b.fingerabdruck.clone()))
+        .collect())
+}
+
 /// Was zuletzt gemeldet wurde -- gemeldet wird nur, was sich geaendert hat.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Gemeldet {

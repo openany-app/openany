@@ -210,6 +210,15 @@ pub(crate) mod schreibtisch {
         }
     }
 
+    /// Den Schluessel aus dem Schluesselbund nehmen (Leeren,
+    /// datenordner.rs). Nur beim Start, bevor ihn jemand geholt hat: Der
+    /// naechste Gebrauch legt einen neuen an.
+    pub(crate) fn schluessel_vergessen() {
+        if let Ok(e) = keyring::Entry::new(DIENST, KONTO) {
+            let _ = e.delete_credential();
+        }
+    }
+
     fn laden() -> io::Result<[u8; 32]> {
         let eintrag = keyring::Entry::new(DIENST, KONTO).map_err(io::Error::other)?;
         match eintrag.get_secret() {

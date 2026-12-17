@@ -34,6 +34,7 @@ import ToastHost from '@oberflaeche/base/ToastHost.vue';
 import ConfirmHost from '@oberflaeche/base/ConfirmHost.vue';
 import { rahmenOffen, lebt } from '@oberflaeche/composables/verlaufsrahmen';
 import { useHelligkeit } from '@oberflaeche/composables/useHelligkeit';
+import { einsetzen } from '@oberflaeche/shared/webspeicher';
 import { useDesign } from '@oberflaeche/composables/useDesign';
 import { useToast } from '@oberflaeche/composables/useToast';
 
@@ -51,7 +52,7 @@ const ImpressumAbschnitt = defineAsyncComponent(() => import('./ansichten/Impres
 // für sich, deshalb fragt die Seite Tauri und liest keine Datei.
 import { getVersion } from '@tauri-apps/api/app';
 import { useMindestversion } from './mindestversion';
-import PaarungsDialog from './PaarungsDialog.vue';
+import KopplungsDialog from './KopplungsDialog.vue';
 import EinladungsDialog from './EinladungsDialog.vue';
 import FreischaltAnfragen from './ansichten/FreischaltAnfragen.vue';
 import UnbestaetigtHinweis from './ansichten/UnbestaetigtHinweis.vue';
@@ -59,7 +60,7 @@ import BaseModal from '@oberflaeche/base/BaseModal.vue';
 import Nutzungsbedingungen from './einstellungen/Nutzungsbedingungen.vue';
 import KontoEntscheidung from './einstellungen/KontoEntscheidung.vue';
 import GeteiltBlatt from './ansichten/GeteiltBlatt.vue';
-import { useNahAbgleich } from './nahAbgleich';
+import { useNahAbgleich, nahFehlerText } from './nahAbgleich';
 import { hubsAbgleichen } from './hubAbgleich';
 
 // Die Hilfe zeigt hier, was nur das Programm kann (`nur: 'app'` in der
@@ -330,7 +331,7 @@ async function allesAbgleichen() {
         geaendert ||= Boolean(e.bericht?.gezogen || e.bericht?.konflikte);
         const fehler = e.fehler ?? e.bericht.fehler[0];
         if (fehler) {
-            toast.error(t('app.schale.laufFehler', { wer: e.name, fehler }));
+            toast.error(t('app.schale.laufFehler', { wer: e.name, fehler: nahFehlerText(fehler, t) }));
         } else {
             toast.success(berichtSatz(e.name, e.bericht));
         }
@@ -546,6 +547,15 @@ watch(() => lage.value?.gekoppelt, (jetzt, vorher) => {
 });
 
 onMounted(() => {
+    // Hat dieser Start das Gerät geleert oder eine Sicherung eingespielt,
+    // bekommt der Webspeicher den Stand dazu (sicherungsbefehle.rs,
+    // webspeicher_abholen) -- und neu laden, damit Sprache und Aussehen
+    // nicht mehr das vorher Gelesene halten.
+    invoke('webspeicher_abholen').then((werte) => {
+        if (!werte) return;
+        try { einsetzen(localStorage, werte); sessionStorage.clear(); } catch { /* gesperrt: nichts drin */ }
+        location.reload();
+    }).catch(() => {});
     helligkeit.anwenden();
     lageLesen();
     document.addEventListener('visibilitychange', () => {
@@ -585,12 +595,13 @@ watch(() => offen.value, ungeleseneLesen);
          :style="{ height: 'var(--rand-oben)' }"></div>
 
     <!-- Offline: nur dann. Der Streifen ist eine Auskunft, kein Dauerzustand. -->
-    <div v-if="offline" class="sticky z-50" :style="{ top: 'var(--rand-oben)' }">
-      <div class="flex items-center justify-center gap-2 px-4 py-2 bg-flaeche text-marke text-sm font-bold">
+    <!-- Ein Tipp führt zum Grund (Einstellungen → Abgleich, K6-6). -->
+    <button v-if="offline" type="button" class="sticky z-50 w-full" :style="{ top: 'var(--rand-oben)' }" @click="gehZu('settings')">
+      <span class="flex items-center justify-center gap-2 px-4 py-2 bg-flaeche text-marke text-sm font-bold">
         <CloudOff class="w-4 h-4 shrink-0" />
         <span>{{ t('app.schale.offline') }}</span>
-      </div>
-    </div>
+      </span>
+    </button>
 
     <!-- Nicht bestätigte Geräte, schmal: Hier gibt es keinen Kopf. Breit
          steht dasselbe als Schild im Kopf. -->
@@ -641,7 +652,9 @@ watch(() => offen.value, ungeleseneLesen);
         <button type="button" class="underline" @click="kontoBehalten('zweite')">{{ t('app.konto.behalten') }}</button>
       </template>
     </div>
-    <div v-else-if="sicherungFaellig && !sicherungSpaeter && offen !== 'settings'"
+    <!-- Ein in der Nähe gekoppeltes Gerät hat alles, auch die Zugänge: Es
+         ist ein Weg zurück, das Banner entfällt (docs/plan-koppeln.md, K8). -->
+    <div v-else-if="sicherungFaellig && !sicherungSpaeter && offen !== 'settings' && !nahAbgleich.nah.value?.gepaarte?.length"
          class="sticky z-50 w-full flex flex-wrap items-center justify-center gap-2 px-4 py-3 bg-flaeche text-schrift text-sm font-bold border-b border-linie"
          :style="{ top: 'var(--rand-oben)' }">
       <span>{{ t('app.konto.sicherungFaellig') }}</span>
@@ -749,7 +762,7 @@ watch(() => offen.value, ungeleseneLesen);
       @waehlen="gehZu"
     />
 
-    <PaarungsDialog />
+    <KopplungsDialog />
     <EinladungsDialog />
     <GeteiltBlatt />
     <ToastHost />

@@ -117,6 +117,34 @@ fn kiste_erwarten(zustand: &Zustand, kontosiegel: Option<String>) {
     schreiben(zustand, &m);
 }
 
+/// Wie oft und wie lange das neue Gerät nach der Kiste sieht: so lange,
+/// wie es sie erwartet (15 Minuten, `kiste_erwarten`).
+const KISTE_TAKT: Duration = Duration::from_secs(5);
+const KISTE_RUNDEN: u32 = 15 * 60 / 5;
+
+/// DAS NEUE GERÄT HOLT DIE KISTE SELBST, im Takt, bis der Kontoschlüssel da
+/// ist -- nicht erst, wenn jemand „Gekoppelte Geräte“ öffnet. Gleich danach
+/// die Personenbindung melden: Bis dahin stünde dieses Gerät auf den anderen
+/// zweimal da (Konto und Nähe), und wer die falsche Zeile zurückzieht, trennt
+/// es nicht vom Konto.
+async fn kiste_abholen(zustand: Arc<Zustand>) {
+    for _ in 0..KISTE_RUNDEN {
+        if direktpost::konto(&zustand).is_some() {
+            if let Some(client) = crate::server_client(&zustand).await {
+                crate::personenbindung::melden(&zustand, &client).await;
+            }
+            return;
+        }
+        if !kiste_erwartet(&zustand) {
+            return;
+        }
+        tokio::time::sleep(KISTE_TAKT).await;
+        if let Some(client) = crate::server_client(&zustand).await {
+            let _ = direktpost::bereit(&zustand, &client).await;
+        }
+    }
+}
+
 /// Das per Ziffern bewiesene Kontosiegel, falls dieses Geraet eins gelernt
 /// hat (docs/plan-geraete-vertrauen.md).
 pub(crate) fn gemerktes_kontosiegel(zustand: &Zustand) -> Option<String> {
@@ -179,11 +207,20 @@ pub async fn freischaltung_beginnen(
     zustand: tauri::State<'_, Arc<Zustand>>,
     name: Option<String>,
 ) -> Result<FreischaltAnzeige, String> {
+    Ok(beginnen(&zustand, name).await?.0)
+}
+
+/// Wie [`freischaltung_beginnen`]; dazu die Anfrage bei anyid -- für die
+/// Freischaltung über ein gekoppeltes Gerät in der Nähe (kontonah.rs).
+pub(crate) async fn beginnen(
+    zustand: &Arc<Zustand>,
+    name: Option<String>,
+) -> Result<(FreischaltAnzeige, String), String> {
     let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
 
     let kopplung = match &name {
         Some(name) => {
-            crate::openany_vorbereiten(&zustand).await?;
+            crate::openany_vorbereiten(zustand).await?;
             zustand
                 .anmeldung()
                 .await?
@@ -203,7 +240,7 @@ pub async fn freischaltung_beginnen(
         .clone()
         .ok_or("anyid did not open a request. Update anyid and try again.")?;
 
-    let (age, ed25519) = direktpost::schluessel(&zustand)?.oeffentlich();
+    let (age, ed25519) = direktpost::schluessel(zustand)?.oeffentlich();
     let ziffern = ziffern_wuerfeln();
     let (pake, erste) =
         NeuesGeraet::beginnen(&anfrage, &ziffern, Geraeteschluessel { age, ed25519 })
@@ -224,7 +261,15 @@ pub async fn freischaltung_beginnen(
     };
     let anzeige = FreischaltAnzeige::aus(&lauf);
     *zustand.freischaltung.lock().await = Some(lauf);
-    Ok(anzeige)
+    Ok((anzeige, anfrage))
+}
+
+impl FreischaltAnzeige {
+    /// Die Ziffern -- nur für das gekoppelte Gerät in der Nähe, das sie
+    /// statt eines Menschen eintippt.
+    pub(crate) fn ziffern(&self) -> &str {
+        &self.ziffern
+    }
 }
 
 /// Laeuft hier eine Freischaltung? Fuer den Neuaufbau der Oberflaeche.
@@ -253,6 +298,11 @@ pub async fn freischaltung_abbrechen(
 pub async fn freischaltung_schritt(
     zustand: tauri::State<'_, Arc<Zustand>>,
 ) -> Result<Freischaltstand, String> {
+    schritt(&zustand).await
+}
+
+/// Ein Schritt der Freischaltung auf dem neuen Gerät (s. oben).
+pub(crate) async fn schritt(zustand: &Arc<Zustand>) -> Result<Freischaltstand, String> {
     let mut halter = zustand.freischaltung.lock().await;
     let Some(lauf) = halter.as_mut() else {
         return Ok(Freischaltstand::Ungueltig);
@@ -282,7 +332,7 @@ pub async fn freischaltung_schritt(
                     .briefkasten(&lauf.kopplung, Some(&letzte.nachricht))
                     .await
                     .map_err(|e| e.to_string())?;
-                kiste_erwarten(&zustand, letzte.kontosiegel);
+                kiste_erwarten(zustand, letzte.kontosiegel);
             }
             Err(_) => {
                 *halter = None;
@@ -292,6 +342,7 @@ pub async fn freischaltung_schritt(
 
         if lauf.nur_schluessel {
             *halter = None;
+            tauri::async_runtime::spawn(kiste_abholen(zustand.clone()));
             return Ok(Freischaltstand::Gesendet);
         }
     }
@@ -311,12 +362,13 @@ pub async fn freischaltung_schritt(
         Kopplungsstand::Gekoppelt { name } => {
             *halter = None;
             drop(halter);
-            crate::kontoname_merken(&zustand, &name).await;
+            crate::kontoname_merken(zustand, &name).await;
             // Gleich melden, damit das alte Geraet die Schluessel im
             // Verzeichnis findet und die Kiste legen kann.
-            if let Some(client) = crate::server_client(&zustand).await {
-                let _ = direktpost::bereit(&zustand, &client).await;
+            if let Some(client) = crate::server_client(zustand).await {
+                let _ = direktpost::bereit(zustand, &client).await;
             }
+            tauri::async_runtime::spawn(kiste_abholen(zustand.clone()));
             Ok(Freischaltstand::Gekoppelt { name })
         }
         Kopplungsstand::Ungueltig => {
@@ -437,16 +489,36 @@ pub async fn anfrage_ablehnen(
 
 /// Mit den getippten Ziffern freischalten. Kehrt erst zurueck, wenn der PAKE
 /// durch ist (oder gescheitert).
+///
+/// Vorher bestätigen (K3): Nur hier, beim Gerät, das tippt -- das neue hat
+/// noch nichts, was jemand holen könnte. Nicht in [`freischalten_mit`]:
+/// Bittet ein gekoppeltes Gerät in der Nähe darum, wurde schon beim
+/// Koppeln bestätigt.
 #[tauri::command]
 pub async fn anfrage_freischalten(
+    app: tauri::AppHandle,
     zustand: tauri::State<'_, Arc<Zustand>>,
     anfrage: String,
     ziffern: String,
+    abfrage: crate::geraetebestaetigung::Abfrage,
+) -> Result<crate::geraetebestaetigung::Ergebnis, String> {
+    let ergebnis = crate::geraetebestaetigung::bestaetigen(&app, &abfrage).await?;
+    freischalten_mit(&zustand, &anfrage, &ziffern).await?;
+    Ok(ergebnis)
+}
+
+/// Wie [`anfrage_freischalten`] -- auch für ein gekoppeltes Gerät in der
+/// Nähe, das die Ziffern selbst schickt (kontonah.rs).
+pub(crate) async fn freischalten_mit(
+    zustand: &Arc<Zustand>,
+    anfrage: &str,
+    ziffern: &str,
 ) -> Result<(), String> {
-    if lesen(&zustand).fehlschlaege.len() >= FEHLSCHLAEGE_JE_STUNDE {
+    let anfrage = anfrage.to_string();
+    if lesen(zustand).fehlschlaege.len() >= FEHLSCHLAEGE_JE_STUNDE {
         return Err("Too many failed attempts. Try again in an hour.".into());
     }
-    if direktpost::konto(&zustand).is_none() {
+    if direktpost::konto(zustand).is_none() {
         return Err("This device does not have the account key yet.".into());
     }
 
@@ -471,11 +543,11 @@ pub async fn anfrage_freischalten(
 
     // Das Kontosiegel geht mit, wenn dieses Konto schon eins hat -- und nur,
     // wenn das neue Geraet es annehmen kann (entscheidet die Crate).
-    let kontosiegel = direktpost::konto(&zustand)
+    let kontosiegel = direktpost::konto(zustand)
         .and_then(|k| k.siegel())
         .map(|s| s.oeffentlich());
     let (pake, antwort) =
-        match AltesGeraet::antworten(&anfrage, &ziffern, erste, kontosiegel.as_deref()) {
+        match AltesGeraet::antworten(&anfrage, ziffern, erste, kontosiegel.as_deref()) {
             Ok(x) => x,
             Err(Freischaltfehler::Ziffern) => return Err("Enter the 6 digits.".into()),
             Err(e) => {
@@ -512,9 +584,9 @@ pub async fn anfrage_freischalten(
     let schluessel = match schluessel {
         Ok(s) => s,
         Err(_) => {
-            let mut m = lesen(&zustand);
+            let mut m = lesen(zustand);
             m.fehlschlaege.push(jetzt_sekunden());
-            schreiben(&zustand, &m);
+            schreiben(zustand, &m);
             let _ = anmeldung.anfrage_verwerfen(&anfrage).await;
             return Err("The digits do not match. Start again on the new device.".into());
         }
@@ -522,13 +594,13 @@ pub async fn anfrage_freischalten(
 
     // Erst merken, dann anmelden: Meldet sich das neue Geraet schneller, als
     // hier geschrieben wird, faende es sonst keine Erwartung vor.
-    let mut m = lesen(&zustand);
+    let mut m = lesen(zustand);
     m.erwartet.push(Erwartet {
         age: schluessel.age,
         ed25519: schluessel.ed25519,
         bis: jetzt_sekunden() + ERWARTET_SEKUNDEN,
     });
-    schreiben(&zustand, &m);
+    schreiben(zustand, &m);
 
     if art == "anmelden" {
         if !anmeldung
@@ -543,8 +615,8 @@ pub async fn anfrage_freischalten(
     }
 
     // Schon im Verzeichnis (Nur-Schluessel)? Dann gleich die Kiste.
-    if let Some(client) = crate::server_client(&zustand).await {
-        let _ = direktpost::bereit(&zustand, &client).await;
+    if let Some(client) = crate::server_client(zustand).await {
+        let _ = direktpost::bereit(zustand, &client).await;
     }
 
     Ok(())

@@ -36,6 +36,11 @@ pub(crate) fn starten(zustand: Arc<Zustand>) {
 }
 
 async fn runde(zustand: &Arc<Zustand>, zuletzt: &mut HashMap<String, Instant>) {
+    // Fehlt etwas (Anschluss belegt, kein Netz beim Start): noch einmal
+    // versuchen -- auch ohne gepaarte Geraete, Koppeln braucht die Naehe.
+    if zustand.nah.lock().await.is_none() || zustand.nah_dienst.lock().await.is_none() {
+        crate::nahbefehle::nah_starten(zustand.clone()).await;
+    }
     let gepaarte = zustand.gastgeber.gepaarte();
     if gepaarte.is_empty() {
         return;

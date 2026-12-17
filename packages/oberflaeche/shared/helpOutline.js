@@ -60,7 +60,7 @@ export const HELP_OUTLINE = [
     { id: 'spracheDesign', p: 1 },
     { id: 'abgleich', p: 3 }, { id: 'geraeteNah', p: 2 },
     { id: 'meineGeraete', p: 2 }, { id: 'fristen', p: 2 },
-    { id: 'speicherGeraet', p: 3 }, { id: 'sicherung', p: 2 },
+    { id: 'speicherGeraet', p: 3 }, { id: 'sicherung', p: 3 },
     { id: 'sofort', p: 1 }, { id: 'signal', p: 2 }, { id: 'tresor', p: 1 },
     { id: 'aktualisierung', p: 1 },
   ] },

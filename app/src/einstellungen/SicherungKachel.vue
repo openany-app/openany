@@ -11,6 +11,11 @@
  *
  * EINSPIELEN ERSETZT. Erst öffnen (Passphrase prüfen, Kopf zeigen), dann
  * nachfragen, dann neu starten -- getauscht wird beim Start.
+ *
+ * SICHERN UND LEEREN (docs/plan-sichern-und-leeren.md): Mit dem Schalter
+ * prüft die Kachel die Datei, bevor irgendetwas gelöscht wird -- die eigene
+ * Kopie vor dem Weitergeben, auf dem Schreibtisch dazu die gespeicherte
+ * Datei. Erst dann fragt sie nach; geleert wird beim Neustart.
  */
 import PasswortFeld from '@oberflaeche/base/PasswortFeld.vue';
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
@@ -20,6 +25,8 @@ import { Archive, Download, Upload, RefreshCw, Loader2, AlertTriangle } from 'lu
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
 import HilfeLink from '@oberflaeche/base/HilfeLink.vue';
+import { ANDROID, SCHREIBTISCH } from '../plattform.js';
+import { einsammeln } from '@oberflaeche/shared/webspeicher';
 
 const { t, locale } = useI18n();
 const toast = useToast();
@@ -28,6 +35,11 @@ const toast = useToast();
  * Die Fehler der Sicherung kommen aus Rust (openany-sicherung) und sind
  * englisch; die bekannten übersetzt die Kachel, alles andere bleibt, wie es ist.
  */
+/** Der Webspeicher für die Sicherung -- gesperrt: keiner. */
+function webspeicherLesen() {
+    try { return einsammeln(localStorage); } catch { return null; }
+}
+
 function meldung(e) {
     const text = String(e?.message ?? e);
     if (text === 'Wrong passphrase.') return t('app.sicherung.fehler.passphrase');
@@ -41,7 +53,7 @@ function meldung(e) {
 
 const android = typeof window !== 'undefined' && !!window.openanyAblage?.sicherungWaehlen;
 
-// '' | 'anlegen' | 'oeffnen' | 'bestaetigen'
+// '' | 'anlegen' | 'oeffnen' | 'bestaetigen' | 'leeren'
 const schritt = ref('');
 const arbeitet = ref(false);
 const fehler = ref('');
@@ -52,6 +64,8 @@ const vorschlag = ref('');
 const eigene = ref(false);
 const eigeneText = ref('');
 const aufgeschrieben = ref(false);
+const leeren = ref(false);
+const mitKonto = ref(false);
 
 // Einspielen
 const quelle = ref('');
@@ -76,6 +90,7 @@ function zuruecksetzen() {
     eigene.value = false;
     eigeneText.value = '';
     aufgeschrieben.value = false;
+    leeren.value = false;
     passphrase.value = '';
     quelle.value = '';
     kopf.value = null;
@@ -98,9 +113,12 @@ async function anlegen() {
     fehler.value = '';
     arbeitet.value = true;
     try {
-        const a = await invoke('sicherung_anlegen', { passphrase: gewaehlt.value });
+        const a = await invoke('sicherung_anlegen', { passphrase: gewaehlt.value, webspeicher: webspeicherLesen() });
         window.dispatchEvent(new CustomEvent('openany-fristen'));
         groesse = a.groesse;
+        mitKonto.value = a.mit_anmeldung;
+        // Leeren nur nach einer Sicherung, die sich ganz lesen lässt.
+        if (leeren.value && !(await geprueft(a.pfad))) return;
         if (android) {
             // Weiter geht es im Ereignis „abgelegt".
             if (!window.openanyAblage.sicherungAblegen(a.pfad, a.name)) throw new Error(t('app.sicherung.nichtAbgelegt'));
@@ -112,7 +130,39 @@ async function anlegen() {
         arbeitet.value = false;
         if (!ort) return;
         toast.success(t('app.sicherung.gesichert', { ort, groesse: bytes(groesse) }));
+        if (leeren.value) {
+            arbeitet.value = true;
+            if (await geprueft(ort)) { arbeitet.value = false; schritt.value = 'leeren'; }
+            return;
+        }
         zuruecksetzen();
+    } catch (e) {
+        fehler.value = meldung(e);
+        arbeitet.value = false;
+    }
+}
+
+/* ── Leeren ── */
+
+/** Die Datei ganz lesen. Scheitert es, wird nichts gelöscht. */
+async function geprueft(pfad) {
+    try {
+        await invoke('sicherung_pruefen', { pfad, passphrase: gewaehlt.value });
+        return true;
+    } catch (e) {
+        console.error('sicherung_pruefen', e);
+        fehler.value = t('app.sicherung.leeren.nichtGeprueft');
+        arbeitet.value = false;
+        return false;
+    }
+}
+
+async function geraetLeeren() {
+    arbeitet.value = true;
+    try {
+        await invoke('geraet_leeren');
+        // Auf dem Schreibtisch startet die Schale selbst neu.
+        window.openanyAblage?.neuStarten?.();
     } catch (e) {
         fehler.value = meldung(e);
         arbeitet.value = false;
@@ -179,7 +229,11 @@ function antwort(ev) {
     const d = ev.detail ?? {};
     if (d.art === 'abgelegt') {
         arbeitet.value = false;
-        if (d.ok) { toast.success(t('app.sicherung.gesichertOhneOrt', { groesse: bytes(groesse) })); zuruecksetzen(); }
+        if (d.ok) {
+            toast.success(t('app.sicherung.gesichertOhneOrt', { groesse: bytes(groesse) }));
+            if (leeren.value) schritt.value = 'leeren';
+            else zuruecksetzen();
+        }
         else if (d.fehler) fehler.value = d.fehler;
         // Abgebrochen: Die Datei ist fort (MainActivity löscht sie), die
         // Passphrase steht noch -- einfach noch einmal.
@@ -234,6 +288,16 @@ const feld = 'mt-1 w-full px-3 py-2 rounded-xl border border-linie bg-vertieft t
         <button type="button" class="text-sm font-bold text-marke cursor-pointer" :disabled="arbeitet" @click="eigene = false">{{ t('app.sicherung.dochVorschlag') }}</button>
       </template>
       <label class="flex items-start gap-2 text-sm text-fliess">
+        <input v-model="leeren" type="checkbox" class="mt-1" :disabled="arbeitet" />
+        <span>
+          <span class="font-bold text-schrift">{{ t('app.sicherung.leeren.schalter') }}</span>
+          <span class="block text-xs text-leise mt-0.5">{{ t('app.sicherung.leeren.hinweis') }}</span>
+        </span>
+      </label>
+      <p v-if="leeren" class="text-sm text-warnung flex items-start gap-2">
+        <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" /><span>{{ t('app.sicherung.leeren.ort') }}</span>
+      </p>
+      <label class="flex items-start gap-2 text-sm text-fliess">
         <input v-model="aufgeschrieben" type="checkbox" class="mt-1" />
         <span>{{ t('app.sicherung.aufgeschrieben') }}</span>
       </label>
@@ -271,6 +335,21 @@ const feld = 'mt-1 w-full px-3 py-2 rounded-xl border border-linie bg-vertieft t
           <Loader2 v-if="arbeitet" class="w-4 h-4 animate-spin" /> {{ t('app.sicherung.ersetzenKnopf') }}
         </BaseButton>
         <BaseButton variant="secondary" :disabled="arbeitet" @click="verwerfen">{{ t('common.cancel') }}</BaseButton>
+      </div>
+    </div>
+
+    <div v-else-if="schritt === 'leeren'" class="space-y-3">
+      <p class="text-sm text-schrift font-bold">{{ t('app.sicherung.leeren.frage') }}</p>
+      <p class="text-sm text-warnung flex items-start gap-2">
+        <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" /><span>{{ mitKonto ? t('app.sicherung.leeren.mitKonto') : t('app.sicherung.leeren.ohneKonto') }}</span>
+      </p>
+      <p v-if="ANDROID" class="text-sm text-fliess">{{ t('app.sicherung.leeren.telefon') }}</p>
+      <p v-else-if="SCHREIBTISCH" class="text-sm text-fliess">{{ t('app.sicherung.leeren.desktop') }}</p>
+      <div class="flex flex-wrap gap-2">
+        <BaseButton variant="danger" :disabled="arbeitet" @click="geraetLeeren">
+          <Loader2 v-if="arbeitet" class="w-4 h-4 animate-spin" /> {{ t('app.sicherung.leeren.knopf') }}
+        </BaseButton>
+        <BaseButton variant="secondary" :disabled="arbeitet" @click="zuruecksetzen">{{ t('common.cancel') }}</BaseButton>
       </div>
     </div>
 

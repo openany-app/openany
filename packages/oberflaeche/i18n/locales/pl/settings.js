@@ -156,7 +156,7 @@ export default {
     user: 'Nazwa użytkownika',
     userPlaceholder: 'np. tiffy',
     password: 'Hasło',
-    passwordHint: 'Używane jednorazowo do logowania i nie jest zapisywane.',
+    passwordHint: 'Pozostaje zamknięte na tym urządzeniu i trafia do kopii zapasowej.',
     connect: 'Połącz',
     connected: 'Konto Matrix połączone.',
     connectedAs: 'Połączono jako',

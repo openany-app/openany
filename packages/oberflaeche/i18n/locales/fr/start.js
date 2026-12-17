@@ -26,7 +26,7 @@ export default {
     },
     sparsam: {
       titel: 'Ni mot de passe, ni adresse e-mail',
-      text: 'Tu crées ton compte dans l’app, et il est lié à tes appareils : tu actives un nouvel appareil avec 6 chiffres sur un appareil que tu as déjà. Aucune adresse e-mail ni adresse IP n’est stockée. Tu configures tes comptes mail et Matrix sur l’appareil ; il parle lui-même avec leurs serveurs.',
+      text: 'Tu crées ton compte dans l’app, et il est lié à tes appareils : tu lies un nouvel appareil avec 6 chiffres à un appareil que tu as déjà. Aucune adresse e-mail ni adresse IP n’est stockée. Tu configures tes comptes mail et Matrix sur l’appareil ; il parle lui-même avec leurs serveurs.',
     },
     beweglich: {
       titel: 'Tes données restent libres',

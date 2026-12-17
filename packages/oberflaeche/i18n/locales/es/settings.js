@@ -156,7 +156,7 @@ export default {
     user: 'Nombre de usuario',
     userPlaceholder: 'p. ej. tiffy',
     password: 'Contraseña',
-    passwordHint: 'Se usa una sola vez para iniciar sesión y no se guarda.',
+    passwordHint: 'Se guarda cifrada en este dispositivo y va incluida en la copia de seguridad.',
     connect: 'Conectar',
     connected: 'Cuenta de Matrix conectada.',
     connectedAs: 'Conectado como',

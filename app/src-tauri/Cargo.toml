@@ -44,6 +44,10 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 kamadak-exif = "0.6"
 # Feed-Adressen pruefen, bevor das Geraet sie anfasst (`abo_pruefen`).
 url = "2"
+# Die Sicherung nimmt von den Matrix-Datenbanken ein Abbild (`VACUUM INTO`,
+# datenordner.rs), waehrend matrix-sdk sie offen haelt. Dieselbe Fassung wie
+# in openany-store und matrix-sdk-sqlite -- es darf nur ein SQLite geben.
+rusqlite = { version = "0.40", features = ["bundled"] }
 
 openany-anmeldung = { path = "../crates/openany-anmeldung" }
 openany-client = { path = "../crates/openany-client" }
@@ -78,6 +82,10 @@ futures = "0.3"
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 
+# Gerätename nach Modell (einstellungen.rs): iPhone oder iPad aus hw.machine.
+[target.'cfg(target_os = "ios")'.dependencies]
+libc = "0.2"
+
 # Der Tresor auf dem Schreibtisch (docs/plan-desktop.md, 1a): ein Schluessel
 # im Schluesselbund des Systems -- Keychain, Windows-Anmeldeinformationen,
 # Secret Service --, die Dateien mit AES-256-GCM. `vendored` baut libdbus
@@ -109,6 +117,15 @@ aes-gcm = "0.10"
 # Schreibtisch, iOS hat auch keinen Papierkorb.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies.trash]
 version = "5"
+
+# Gerät bestätigen (geraetebestaetigung.rs, K3): Fingerabdruck, Gesicht oder
+# Gerätecode vor dem Koppeln. Windows fragt über Windows Hello, Linux gar nicht.
+[target.'cfg(any(target_os = "android", target_os = "ios", target_os = "macos"))'.dependencies]
+tauri-plugin-biometric = "2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["Security_Credentials_UI", "Win32_Foundation", "Win32_System_WinRT"] }
+windows-future = "0.3"
 
 [dev-dependencies]
 tempfile = "3"

@@ -274,6 +274,21 @@ impl Person {
         }
     }
 
+    /// Ohne das Geraet `fp`: seine Eintraege, die Buergschaften, die es
+    /// geleistet hat, und alles, was danach von `ich` aus nicht mehr traegt.
+    /// Fuer ein Geraet, das nicht (mehr) zu dieser Person gehoert -- nach dem
+    /// Zurueckziehen oder wenn sich zeigt, dass es zu einem anderen Konto
+    /// gehoert.
+    ///
+    /// Die Id bleibt: Sie ist ein Name, keine Sicherheit (siehe oben). Was
+    /// gilt, entscheidet die Kette -- und in der steht `fp` danach nicht mehr.
+    pub fn ohne_geraet(&self, fp: &str, ich: &str) -> Person {
+        let mut p = self.clone();
+        p.eintraege
+            .retain(|e| e.fingerabdruck != fp && e.buerge != fp);
+        p.nur_gueltige(&[ich])
+    }
+
     /// Hat `buerge` schon fuer `fingerabdruck` gebuergt?
     pub fn hat_buergschaft(&self, fingerabdruck: &str, buerge: &str) -> bool {
         self.eintraege
@@ -467,5 +482,39 @@ mod tests {
             ..b.clone()
         };
         assert!(aufnehmen(&telefon, &mut a, &leer, &mallory.fingerabdruck).is_err());
+    }
+
+    #[test]
+    fn ein_geraet_verlaesst_die_person_samt_seinen_buergschaften() {
+        // Tablet und Mac gehoeren zusammen; das S7 kam durch ein falsches
+        // Koppeln dazu und hat fuer das Tablet gebuergt, das Tablet fuer es.
+        let tablet = geraet();
+        let mac = geraet();
+        let s7 = geraet();
+        let mut p = Person::neu(&tablet, "Tablet").unwrap();
+        p.eintraege
+            .push(Geraeteeintrag::buergen(&tablet, &mac.zertifikat_pem, "Mac").unwrap());
+        p.eintraege
+            .push(Geraeteeintrag::buergen(&tablet, &s7.zertifikat_pem, "S7").unwrap());
+        p.eintraege
+            .push(Geraeteeintrag::buergen(&s7, &tablet.zertifikat_pem, "Tablet").unwrap());
+        p.eintraege
+            .push(Geraeteeintrag::buergen(&s7, &s7.zertifikat_pem, "S7").unwrap());
+        assert_eq!(p.gueltige(&[&tablet.fingerabdruck]).len(), 3);
+
+        // Beim Tablet: das S7 heraus, der Mac bleibt.
+        let ohne = p.ohne_geraet(&s7.fingerabdruck, &tablet.fingerabdruck);
+        let g = ohne.gueltige(&[&tablet.fingerabdruck]);
+        assert_eq!(g.len(), 2);
+        assert!(!g.contains_key(&s7.fingerabdruck));
+        assert!(ohne.eintraege.iter().all(|e| e.buerge != s7.fingerabdruck));
+        assert_eq!(ohne.personen_id, p.personen_id);
+
+        // Beim S7: das Tablet heraus -- und damit auch der Mac, fuer den nur
+        // das Tablet gebuergt hat.
+        let beim_s7 = p.ohne_geraet(&tablet.fingerabdruck, &s7.fingerabdruck);
+        let g = beim_s7.gueltige(&[&s7.fingerabdruck]);
+        assert_eq!(g.len(), 1);
+        assert!(g.contains_key(&s7.fingerabdruck));
     }
 }

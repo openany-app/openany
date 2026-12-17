@@ -529,11 +529,14 @@ class MainActivity : TauriActivity() {
     }
 
     /**
-     * Nach dem Einspielen: ganz neu anfangen. Der Rust-Teil tauscht die
-     * Daten beim Start, bevor er die Datenbank oeffnet.
+     * Nach dem Einspielen oder vor dem Leeren: ganz neu anfangen. Der
+     * Rust-Teil tauscht oder leert die Daten beim Start, bevor er die
+     * Datenbank oeffnet. Angezeigte Mitteilungen gehoeren zum Bisherigen und
+     * gehen mit -- sonst stuende eine Nachricht noch im Benachrichtigungsfeld.
      */
     @JavascriptInterface
     fun neuStarten() {
+      getSystemService(android.app.NotificationManager::class.java)?.cancelAll()
       val start = packageManager.getLaunchIntentForPackage(packageName) ?: return
       startActivity(Intent.makeRestartActivityTask(start.component))
       Runtime.getRuntime().exit(0)

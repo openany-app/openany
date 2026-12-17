@@ -156,7 +156,7 @@ export default {
     user: 'Nome de utilizador',
     userPlaceholder: 'p. ex. tiffy',
     password: 'Palavra-passe',
-    passwordHint: 'Usada uma única vez para iniciar sessão e não é guardada.',
+    passwordHint: 'Fica trancada neste dispositivo e vai na cópia de segurança.',
     connect: 'Ligar',
     connected: 'Conta Matrix ligada.',
     connectedAs: 'Ligado como',

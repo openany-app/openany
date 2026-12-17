@@ -86,3 +86,10 @@
 -keep class de.openany.app.Fotowaechter {
     public static native <methods>;
 }
+# Geraet leeren (datenordner.rs): Tauris clear_all_browsing_data ruft
+# RustWebView.clearAllBrowsingData ueber JNI. Die Regel, die wry 0.57.0 dafuer
+# mitbringt (generated/proguard-wry.pro), nennt die Methode nicht; ohne diese
+# Regel nimmt R8 sie heraus, und das Leeren stuerzt im Release-Bau ab.
+-keep class de.openany.app.RustWebView {
+    void clearAllBrowsingData();
+}

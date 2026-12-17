@@ -2,9 +2,8 @@
 //! man erwartet. Stimmt er nicht, scheitert schon der TLS-Handschlag -- es
 //! geht kein einziges Byte der Anfrage hinaus.
 
-use crate::dienst::{
-    abschliessen, Anfrage, Antwort, Gastgeber, GeheimnisAnfrage, GemeinsamePaarungen, Stand,
-};
+use crate::dienst::{Gastgeber, GemeinsameKopplungen};
+use crate::koppeln::{self, grund, Beginn, Schritt};
 use crate::tls::anruf_konfiguration;
 use crate::Identitaet;
 use serde::de::DeserializeOwned;
@@ -129,6 +128,7 @@ pub async fn einladen(
     fp_anderer: &str,
     anfrage: &crate::einladen::Anfrage,
 ) -> Result<String, String> {
+    // Erst die Zusage, die Zufallszahl erst nach B's Antwort (einladen.rs).
     let antwort: crate::einladen::Antwort = senden(
         ident,
         adresse,
@@ -136,7 +136,7 @@ pub async fn einladen(
         fp_anderer,
         reqwest::Method::POST,
         "/openany/v1/einladung",
-        Some(anfrage),
+        Some(&crate::einladen::Leitung::from(anfrage)),
     )
     .await?;
     let e = einladungen
@@ -149,6 +149,24 @@ pub async fn einladen(
             anfrage,
             &antwort.zufall,
         );
+    let aufgedeckt: Result<serde_json::Value, String> = senden(
+        ident,
+        adresse,
+        port,
+        fp_anderer,
+        reqwest::Method::POST,
+        "/openany/v1/einladung/aufdecken",
+        Some(&crate::einladen::Aufdecken {
+            zufall: anfrage.zufall.clone(),
+        }),
+    )
+    .await;
+    if let Err(fehler) = aufgedeckt {
+        if let Ok(mut e) = einladungen.lock() {
+            e.entfernen(fp_anderer);
+        }
+        return Err(fehler);
+    }
     Ok(e.code)
 }
 
@@ -412,6 +430,75 @@ pub async fn wer(
     .await
 }
 
+/// Den Geheimnis-Stand eines GEKOPPELTEN Geraets holen (dienst.rs,
+/// `/openany/v1/geheimnisse`). Drueben antwortet nur, wer dieses Geraet als
+/// gekoppelt kennt.
+pub async fn geheimnisse_holen(
+    ident: &Identitaet,
+    adresse: &str,
+    port: u16,
+    fp_anderer: &str,
+) -> Result<serde_json::Value, String> {
+    senden::<(), _>(
+        ident,
+        adresse,
+        port,
+        fp_anderer,
+        reqwest::Method::GET,
+        "/openany/v1/geheimnisse",
+        None,
+    )
+    .await
+}
+
+/// Den Anmeldenamen des Kontos eines GEKOPPELTEN Geraets (K5-6). `Ok(None)`:
+/// drueben gibt es kein Konto.
+pub async fn kontoname_holen(
+    ident: &Identitaet,
+    adresse: &str,
+    port: u16,
+    fp_anderer: &str,
+) -> Result<Option<String>, String> {
+    match senden::<(), crate::dienst::Kontoname>(
+        ident,
+        adresse,
+        port,
+        fp_anderer,
+        reqwest::Method::GET,
+        "/openany/v1/konto",
+        None,
+    )
+    .await
+    {
+        Ok(k) => Ok(Some(k.name)),
+        Err(e) if e == "No account here." => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Ein GEKOPPELTES Geraet bitten, die eigene Anmeldung mit diesen Ziffern
+/// freizuschalten (K5-6). Kehrt zurueck, sobald es angenommen hat; ob die
+/// Freischaltung gelingt, zeigt die Anmeldung bei anyid.
+pub async fn konto_freischalten(
+    ident: &Identitaet,
+    adresse: &str,
+    port: u16,
+    fp_anderer: &str,
+    wunsch: &crate::dienst::Freischaltwunsch,
+) -> Result<(), String> {
+    senden::<_, serde_json::Value>(
+        ident,
+        adresse,
+        port,
+        fp_anderer,
+        reqwest::Method::POST,
+        "/openany/v1/konto/freischalten",
+        Some(wunsch),
+    )
+    .await
+    .map(|_| ())
+}
+
 /// Wie eine Direktnachricht ausging.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Zustellung {
@@ -595,112 +682,148 @@ pub async fn sitzung<T: DeserializeOwned>(
     .await
 }
 
-/// Eine Paarung anfragen. Gibt den Vergleichscode zurueck.
-pub async fn anfragen(
+/// Koppeln anfragen (docs/plan-koppeln.md, K4): Dieses Geraet zeigt die
+/// Ziffern, das andere tippt sie ein. Gibt die Ziffern zurueck.
+pub async fn koppeln_anfragen(
     ident: &Identitaet,
-    paarungen: &GemeinsamePaarungen,
+    kopplungen: &GemeinsameKopplungen,
     adresse: &str,
     port: u16,
     fp_anderer: &str,
     mein_name: &str,
 ) -> Result<String, String> {
-    let zufall = uuid::Uuid::new_v4().simple().to_string();
-    let antwort: Antwort = senden(
+    let beginn = Beginn::neu(&ident.fingerabdruck, fp_anderer);
+    let antwort: koppeln::Antwort = senden(
         ident,
         adresse,
         port,
         fp_anderer,
         reqwest::Method::POST,
-        "/openany/v1/paaren",
-        Some(&Anfrage {
-            name: mein_name.to_string(),
-            zufall: zufall.clone(),
-        }),
+        "/openany/v1/koppeln",
+        Some(&beginn.anfrage(mein_name)),
     )
-    .await?;
-
-    let code = paarungen
+    .await
+    .map_err(|e| aelter_erkennen(&e))?;
+    Ok(kopplungen
         .lock()
-        .map_err(|_| "Pairing not possible.".to_string())?
-        .ausgang(
-            fp_anderer,
-            &antwort.name,
-            &ident.fingerabdruck,
-            &zufall,
-            &antwort.zufall,
-        );
-    Ok(code)
+        .map_err(|_| grund::ABGELAUFEN.to_string())?
+        .zeigt(fp_anderer, &antwort.name, beginn))
 }
 
-/// Hier bestaetigt (anfragende Seite): hinueber melden, dann nachsehen, ob
-/// drueben auch schon bestaetigt ist. `true` = fertig gepaart.
-pub async fn bestaetigen(
+/// Eine Fassung ohne Koppeln kennt den Weg nicht -- der Dienst sagt dann
+/// „Unbekannt.".
+fn aelter_erkennen(fehler: &str) -> String {
+    if fehler == "Unbekannt." {
+        grund::AELTER.into()
+    } else {
+        fehler.into()
+    }
+}
+
+/// Hat drueben jemand getippt? Dann die Beweise tauschen. `Ok(true)`:
+/// gekoppelt und gemerkt. Abgelehnt, abgelaufen oder falsch steht danach in
+/// der Kopplung ([`Schritt`]) -- die Oberflaeche zeigt es.
+pub async fn koppeln_nachsehen(
     ident: &Identitaet,
-    paarungen: &GemeinsamePaarungen,
+    kopplungen: &GemeinsameKopplungen,
     gastgeber: &dyn Gastgeber,
     adresse: &str,
     port: u16,
     fp_anderer: &str,
 ) -> Result<bool, String> {
-    paarungen
-        .lock()
-        .map_err(|_| "Pairing not possible.".to_string())?
-        .hier_bestaetigen(fp_anderer);
-    let _: serde_json::Value = senden::<(), _>(
-        ident,
-        adresse,
-        port,
-        fp_anderer,
-        reqwest::Method::POST,
-        "/openany/v1/paaren/bestaetigt",
-        None,
-    )
-    .await?;
-    nachsehen(ident, paarungen, gastgeber, adresse, port, fp_anderer).await
-}
-
-/// Hat drueben schon jemand bestaetigt? `true` = fertig gepaart.
-pub async fn nachsehen(
-    ident: &Identitaet,
-    paarungen: &GemeinsamePaarungen,
-    gastgeber: &dyn Gastgeber,
-    adresse: &str,
-    port: u16,
-    fp_anderer: &str,
-) -> Result<bool, String> {
-    let stand: Stand = senden::<(), _>(
+    let setzen = |schritt| {
+        if let Ok(mut k) = kopplungen.lock() {
+            k.setzen(fp_anderer, schritt);
+        }
+    };
+    let stand: koppeln::Stand = senden::<(), _>(
         ident,
         adresse,
         port,
         fp_anderer,
         reqwest::Method::GET,
-        "/openany/v1/paaren/stand",
+        "/openany/v1/koppeln/stand",
         None,
     )
     .await?;
     if !stand.bekannt {
-        if let Ok(mut p) = paarungen.lock() {
-            p.abbrechen(fp_anderer);
-        }
-        return Err("The other device cancelled the pairing.".into());
+        setzen(Schritt::Abgelehnt);
+        return Ok(false);
     }
-    if stand.bestaetigt {
-        if let Ok(mut p) = paarungen.lock() {
-            p.dort_bestaetigt(fp_anderer);
-        }
+    if stand.pake.is_none() {
+        return Ok(false);
     }
-    Ok(abschliessen(paarungen, gastgeber, fp_anderer).is_some())
+    let geprueft = kopplungen
+        .lock()
+        .map_err(|_| grund::ABGELAUFEN.to_string())?
+        .antwort_pruefen(
+            &ident.fingerabdruck,
+            fp_anderer,
+            &stand,
+            gastgeber.konto().as_deref(),
+        );
+    let koppeln::Pruefung { beweis, fremd } = match geprueft {
+        Ok(p) => p,
+        Err(g) => {
+            // Drueben erfaehrt es und zaehlt den Fehlschlag.
+            let _ = senden::<(), serde_json::Value>(
+                ident,
+                adresse,
+                port,
+                fp_anderer,
+                reqwest::Method::POST,
+                "/openany/v1/koppeln/abbrechen",
+                None,
+            )
+            .await;
+            return Err(g.into());
+        }
+    };
+    let angenommen: Result<serde_json::Value, String> = senden(
+        ident,
+        adresse,
+        port,
+        fp_anderer,
+        reqwest::Method::POST,
+        "/openany/v1/koppeln/beweis",
+        Some(&beweis),
+    )
+    .await;
+    // Ein anderes Konto: Der Beweis ging trotzdem hinueber, damit drueben
+    // dasselbe steht. Gemerkt wird nichts.
+    if fremd {
+        gastgeber.fremdes_geraet(fp_anderer);
+        return Err(grund::FREMDES_KONTO.into());
+    }
+    if let Err(e) = angenommen {
+        if e == grund::FREMDES_KONTO {
+            gastgeber.fremdes_geraet(fp_anderer);
+            setzen(Schritt::FremdesKonto);
+        } else {
+            setzen(Schritt::Falsch);
+        }
+        return Err(e);
+    }
+    let name = kopplungen
+        .lock()
+        .ok()
+        .and_then(|mut k| k.name(fp_anderer))
+        .unwrap_or_default();
+    gastgeber.gepaart(fp_anderer, &name);
+    setzen(Schritt::Fertig);
+    Ok(true)
 }
 
-pub async fn abbrechen(
+/// Hier abbrechen und drueben Bescheid sagen.
+pub async fn koppeln_abbrechen(
     ident: &Identitaet,
-    paarungen: &GemeinsamePaarungen,
+    kopplungen: &GemeinsameKopplungen,
     adresse: &str,
     port: u16,
     fp_anderer: &str,
 ) {
-    if let Ok(mut p) = paarungen.lock() {
-        p.abbrechen(fp_anderer);
+    if let Ok(mut k) = kopplungen.lock() {
+        k.entfernen(fp_anderer);
     }
     let _ = senden::<(), serde_json::Value>(
         ident,
@@ -708,48 +831,21 @@ pub async fn abbrechen(
         port,
         fp_anderer,
         reqwest::Method::POST,
-        "/openany/v1/paaren/abbrechen",
+        "/openany/v1/koppeln/abbrechen",
         None,
     )
     .await;
-}
-
-/// Der QR-Weg: mit dem Geheimnis aus dem gescannten Code paaren.
-pub async fn mit_geheimnis(
-    ident: &Identitaet,
-    gastgeber: &dyn Gastgeber,
-    adresse: &str,
-    port: u16,
-    fp_anderer: &str,
-    geheimnis: &str,
-) -> Result<String, String> {
-    let antwort: Antwort = senden(
-        ident,
-        adresse,
-        port,
-        fp_anderer,
-        reqwest::Method::POST,
-        "/openany/v1/paaren/geheimnis",
-        Some(&GeheimnisAnfrage {
-            name: gastgeber.mein_name(),
-            geheimnis: geheimnis.to_string(),
-        }),
-    )
-    .await?;
-    gastgeber.gepaart(fp_anderer, &antwort.name);
-    Ok(antwort.name)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::dienst::Dienst;
-    use crate::paaren::Paarungen;
+    use crate::koppeln::Kopplungen;
     use std::sync::{Arc, Mutex};
 
     struct Merker {
         name: String,
-        geheimnis: Option<String>,
         gepaart: Mutex<Vec<(String, String)>>,
         person: Mutex<Option<crate::Person>>,
         einladungen: crate::einladen::GemeinsameEinladungen,
@@ -759,6 +855,10 @@ mod tests {
         /// Was ein „Server" auf Wunsch nachliefert (Abdruck -> Bytes).
         nachschub: Mutex<std::collections::HashMap<String, Vec<u8>>>,
         sperren: crate::sperren::GemeinsameSperren,
+        konto: Mutex<Option<String>>,
+        geheimnisse: Mutex<Option<serde_json::Value>>,
+        kontoname: Mutex<Option<String>>,
+        wuensche: Mutex<Vec<(String, crate::dienst::Freischaltwunsch)>>,
     }
 
     struct Nachschub(Arc<openany_store::Inhalte>, Vec<u8>);
@@ -789,14 +889,27 @@ mod tests {
                 _ => Err(crate::direkt::grund::NICHT_ANGENOMMEN.into()),
             }
         }
-        fn qr_geheimnis(&self) -> Option<String> {
-            self.geheimnis.clone()
-        }
         fn gepaart(&self, fp: &str, name: &str) {
             self.gepaart.lock().unwrap().push((fp.into(), name.into()));
         }
         fn ist_gepaart(&self, fp: &str) -> bool {
             self.gepaart.lock().unwrap().iter().any(|(f, _)| f == fp)
+        }
+        fn konto(&self) -> Option<String> {
+            self.konto.lock().unwrap().clone()
+        }
+        fn geheimnisse(&self) -> Option<serde_json::Value> {
+            self.geheimnisse.lock().unwrap().clone()
+        }
+        fn kontoname(&self) -> Option<String> {
+            self.kontoname.lock().unwrap().clone()
+        }
+        fn freischalten(&self, anrufer: &str, wunsch: crate::dienst::Freischaltwunsch) -> bool {
+            if self.kontoname.lock().unwrap().is_none() {
+                return false;
+            }
+            self.wuensche.lock().unwrap().push((anrufer.into(), wunsch));
+            true
         }
         fn person(&self) -> Option<crate::Person> {
             self.person.lock().unwrap().clone()
@@ -836,18 +949,14 @@ mod tests {
         }
     }
 
-    fn geraet(
-        name: &str,
-        geheimnis: Option<&str>,
-    ) -> (Identitaet, GemeinsamePaarungen, Arc<Merker>) {
+    fn geraet(name: &str) -> (Identitaet, GemeinsameKopplungen, Arc<Merker>) {
         let ordner = tempfile::tempdir().unwrap();
         let ident = Identitaet::laden_oder_erzeugen(&ordner.path().join("i.json")).unwrap();
         (
             ident.clone(),
-            Arc::new(Mutex::new(Paarungen::default())),
+            Arc::new(Mutex::new(Kopplungen::default())),
             Arc::new(Merker {
                 name: name.into(),
-                geheimnis: geheimnis.map(Into::into),
                 gepaart: Mutex::new(vec![]),
                 person: Mutex::new(Some(crate::Person::neu(&ident, name).unwrap())),
                 einladungen: Default::default(),
@@ -863,135 +972,261 @@ mod tests {
                 ),
                 nachschub: Mutex::new(Default::default()),
                 sperren: Default::default(),
+                konto: Mutex::new(None),
+                geheimnisse: Mutex::new(None),
+                kontoname: Mutex::new(None),
+                wuensche: Mutex::new(Vec::new()),
             }),
         )
     }
 
     #[tokio::test]
-    async fn zwei_geraete_paaren_sich_ueber_echtes_tls() {
-        let (id_a, p_a, g_a) = geraet("Tablet", None);
-        let (id_b, p_b, g_b) = geraet("Telefon", None);
-        let dienst_b = Dienst::starten(&id_b, 0, p_b.clone(), g_b.clone())
+    async fn zwei_geraete_koppeln_sich_ueber_echtes_tls() {
+        let (id_a, k_a, g_a) = geraet("Mac");
+        let (id_b, k_b, g_b) = geraet("Tablet");
+        let dienst_b = Dienst::starten(&id_b, 0, k_b.clone(), g_b.clone())
             .await
             .unwrap();
+        let port = dienst_b.port;
+        let fp_b = id_b.fingerabdruck.clone();
 
-        let code_a = anfragen(
-            &id_a,
-            &p_a,
-            "127.0.0.1",
-            dienst_b.port,
-            &id_b.fingerabdruck,
-            "Tablet",
-        )
-        .await
-        .unwrap();
-        let code_b = p_b
-            .lock()
-            .unwrap()
-            .get(&id_a.fingerabdruck)
-            .unwrap()
-            .code
-            .clone();
-        assert_eq!(code_a, code_b, "beide zeigen denselben Code");
+        let ziffern = koppeln_anfragen(&id_a, &k_a, "127.0.0.1", port, &fp_b, "Mac")
+            .await
+            .unwrap();
+        let drueben = k_b.lock().unwrap().alle();
+        assert_eq!(drueben[0].name, "Mac");
+        assert_eq!(drueben[0].rolle, koppeln::Rolle::Tippt);
+        assert_eq!(drueben[0].ziffern, None, "die Ziffern reisen nicht mit");
 
-        // A bestaetigt zuerst: noch nicht fertig, B hat nicht bestaetigt.
-        assert!(!bestaetigen(
-            &id_a,
-            &p_a,
-            g_a.as_ref(),
-            "127.0.0.1",
-            dienst_b.port,
-            &id_b.fingerabdruck
-        )
-        .await
-        .unwrap());
-        assert!(g_b.gepaart.lock().unwrap().is_empty());
-
-        // B bestaetigt am Geraet.
-        p_b.lock().unwrap().hier_bestaetigen(&id_a.fingerabdruck);
-        abschliessen(&p_b, g_b.as_ref(), &id_a.fingerabdruck);
-        assert_eq!(
-            g_b.gepaart.lock().unwrap()[0],
-            (id_a.fingerabdruck.clone(), "Tablet".into())
+        // Noch nicht getippt: nichts zu tun.
+        assert!(
+            !koppeln_nachsehen(&id_a, &k_a, g_a.as_ref(), "127.0.0.1", port, &fp_b)
+                .await
+                .unwrap()
         );
 
-        // A sieht nach und ist fertig.
-        assert!(nachsehen(
-            &id_a,
-            &p_a,
-            g_a.as_ref(),
-            "127.0.0.1",
-            dienst_b.port,
-            &id_b.fingerabdruck
-        )
-        .await
-        .unwrap());
+        // Der Mensch am Tablet tippt die Ziffern ein.
+        k_b.lock()
+            .unwrap()
+            .eintippen(&fp_b, &id_a.fingerabdruck, &ziffern, None)
+            .unwrap();
+        assert!(
+            koppeln_nachsehen(&id_a, &k_a, g_a.as_ref(), "127.0.0.1", port, &fp_b)
+                .await
+                .unwrap()
+        );
+        assert_eq!(
+            g_b.gepaart.lock().unwrap()[0],
+            (id_a.fingerabdruck.clone(), "Mac".into())
+        );
         assert_eq!(
             g_a.gepaart.lock().unwrap()[0],
-            (id_b.fingerabdruck.clone(), "Telefon".into())
+            (fp_b.clone(), "Tablet".into())
+        );
+        assert_eq!(k_a.lock().unwrap().alle()[0].schritt, Schritt::Fertig);
+        assert_eq!(k_b.lock().unwrap().alle()[0].schritt, Schritt::Fertig);
+    }
+
+    #[tokio::test]
+    async fn geheimnisse_nur_fuer_gekoppelte() {
+        let (id_a, _k_a, _g_a) = geraet("Mac");
+        let (id_b, k_b, g_b) = geraet("Tablet");
+        *g_b.geheimnisse.lock().unwrap() = Some(serde_json::json!({ "v": 1 }));
+        let dienst_b = Dienst::starten(&id_b, 0, k_b.clone(), g_b.clone())
+            .await
+            .unwrap();
+        let port = dienst_b.port;
+        let fp_b = id_b.fingerabdruck.clone();
+
+        // Nicht gekoppelt: nichts.
+        assert!(geheimnisse_holen(&id_a, "127.0.0.1", port, &fp_b)
+            .await
+            .is_err());
+
+        // Gekoppelt: der Stand.
+        g_b.gepaart(&id_a.fingerabdruck, "Mac");
+        assert_eq!(
+            geheimnisse_holen(&id_a, "127.0.0.1", port, &fp_b)
+                .await
+                .unwrap(),
+            serde_json::json!({ "v": 1 })
+        );
+
+        // Teilt das Geraet keine, sagt es das.
+        *g_b.geheimnisse.lock().unwrap() = None;
+        assert!(geheimnisse_holen(&id_a, "127.0.0.1", port, &fp_b)
+            .await
+            .is_err());
+    }
+
+    #[tokio::test]
+    async fn konto_nur_fuer_gekoppelte() {
+        let (id_a, _k_a, _g_a) = geraet("Neu");
+        let (id_b, k_b, g_b) = geraet("Tablet");
+        let dienst_b = Dienst::starten(&id_b, 0, k_b.clone(), g_b.clone())
+            .await
+            .unwrap();
+        let port = dienst_b.port;
+        let fp_b = id_b.fingerabdruck.clone();
+        let wunsch = crate::dienst::Freischaltwunsch {
+            anfrage: "a-1".into(),
+            ziffern: "123456".into(),
+        };
+        *g_b.kontoname.lock().unwrap() = Some("tiffy".into());
+
+        // Nicht gekoppelt: weder Name noch Freischaltung.
+        assert!(kontoname_holen(&id_a, "127.0.0.1", port, &fp_b)
+            .await
+            .is_err());
+        assert!(konto_freischalten(&id_a, "127.0.0.1", port, &fp_b, &wunsch)
+            .await
+            .is_err());
+        assert!(g_b.wuensche.lock().unwrap().is_empty());
+
+        // Gekoppelt: der Name, und der Wunsch kommt an -- mit dem Anrufer.
+        g_b.gepaart(&id_a.fingerabdruck, "Neu");
+        assert_eq!(
+            kontoname_holen(&id_a, "127.0.0.1", port, &fp_b)
+                .await
+                .unwrap(),
+            Some("tiffy".into())
+        );
+        konto_freischalten(&id_a, "127.0.0.1", port, &fp_b, &wunsch)
+            .await
+            .unwrap();
+        assert_eq!(
+            *g_b.wuensche.lock().unwrap(),
+            vec![(id_a.fingerabdruck.clone(), wunsch.clone())]
+        );
+
+        // Ohne Konto drueben: kein Name, keine Freischaltung.
+        *g_b.kontoname.lock().unwrap() = None;
+        assert_eq!(
+            kontoname_holen(&id_a, "127.0.0.1", port, &fp_b)
+                .await
+                .unwrap(),
+            None
+        );
+        assert!(konto_freischalten(&id_a, "127.0.0.1", port, &fp_b, &wunsch)
+            .await
+            .is_err());
+    }
+
+    #[tokio::test]
+    async fn falsch_getippt_koppelt_nicht_und_zaehlt_drueben() {
+        let (id_a, k_a, g_a) = geraet("Mac");
+        let (id_b, k_b, g_b) = geraet("Tablet");
+        let dienst_b = Dienst::starten(&id_b, 0, k_b.clone(), g_b.clone())
+            .await
+            .unwrap();
+        let port = dienst_b.port;
+        let fp_b = id_b.fingerabdruck.clone();
+
+        for _ in 0..koppeln::FEHLVERSUCHE {
+            let ziffern = koppeln_anfragen(&id_a, &k_a, "127.0.0.1", port, &fp_b, "Mac")
+                .await
+                .unwrap();
+            let falsch = if ziffern == "000 000" {
+                "111 111"
+            } else {
+                "000 000"
+            };
+            k_b.lock()
+                .unwrap()
+                .eintippen(&fp_b, &id_a.fingerabdruck, falsch, None)
+                .unwrap();
+            assert_eq!(
+                koppeln_nachsehen(&id_a, &k_a, g_a.as_ref(), "127.0.0.1", port, &fp_b).await,
+                Err(grund::FALSCH.into())
+            );
+            assert_eq!(k_b.lock().unwrap().alle()[0].schritt, Schritt::Falsch);
+            k_b.lock().unwrap().entfernen(&id_a.fingerabdruck);
+        }
+        assert!(g_a.gepaart.lock().unwrap().is_empty());
+        assert!(g_b.gepaart.lock().unwrap().is_empty());
+        // Nach drei Fehlschlaegen: eine Stunde Pause.
+        assert_eq!(
+            koppeln_anfragen(&id_a, &k_a, "127.0.0.1", port, &fp_b, "Mac").await,
+            Err(grund::GESPERRT.into())
         );
     }
 
     #[tokio::test]
-    async fn ein_falscher_fingerabdruck_scheitert_im_handschlag() {
-        let (id_a, p_a, _) = geraet("Tablet", None);
-        let (id_b, p_b, g_b) = geraet("Telefon", None);
-        let (id_m, _, _) = geraet("Fremd", None);
-        let dienst_b = Dienst::starten(&id_b, 0, p_b.clone(), g_b).await.unwrap();
+    async fn zwei_konten_koppeln_sich_auch_ueber_tls_nicht() {
+        let (id_a, k_a, g_a) = geraet("S7");
+        let (id_b, k_b, g_b) = geraet("Tablet");
+        *g_a.konto.lock().unwrap() = Some("siegel-beispiel".into());
+        *g_b.konto.lock().unwrap() = Some("siegel-tiffy".into());
+        let dienst_b = Dienst::starten(&id_b, 0, k_b.clone(), g_b.clone())
+            .await
+            .unwrap();
+        let port = dienst_b.port;
+        let fp_b = id_b.fingerabdruck.clone();
 
-        let fehler = anfragen(
+        let ziffern = koppeln_anfragen(&id_a, &k_a, "127.0.0.1", port, &fp_b, "S7")
+            .await
+            .unwrap();
+        k_b.lock()
+            .unwrap()
+            .eintippen(&fp_b, &id_a.fingerabdruck, &ziffern, g_b.konto().as_deref())
+            .unwrap();
+        assert_eq!(
+            koppeln_nachsehen(&id_a, &k_a, g_a.as_ref(), "127.0.0.1", port, &fp_b).await,
+            Err(grund::FREMDES_KONTO.into())
+        );
+        assert!(g_a.gepaart.lock().unwrap().is_empty());
+        assert!(g_b.gepaart.lock().unwrap().is_empty());
+        assert_eq!(k_a.lock().unwrap().alle()[0].schritt, Schritt::FremdesKonto);
+        assert_eq!(k_b.lock().unwrap().alle()[0].schritt, Schritt::FremdesKonto);
+    }
+
+    #[tokio::test]
+    async fn abgelehnt_sieht_die_zeigende_seite() {
+        let (id_a, k_a, g_a) = geraet("Mac");
+        let (id_b, k_b, g_b) = geraet("Tablet");
+        let dienst_b = Dienst::starten(&id_b, 0, k_b.clone(), g_b).await.unwrap();
+        let port = dienst_b.port;
+        let fp_b = id_b.fingerabdruck.clone();
+
+        koppeln_anfragen(&id_a, &k_a, "127.0.0.1", port, &fp_b, "Mac")
+            .await
+            .unwrap();
+        k_b.lock().unwrap().entfernen(&id_a.fingerabdruck);
+        assert!(
+            !koppeln_nachsehen(&id_a, &k_a, g_a.as_ref(), "127.0.0.1", port, &fp_b)
+                .await
+                .unwrap()
+        );
+        assert_eq!(k_a.lock().unwrap().alle()[0].schritt, Schritt::Abgelehnt);
+    }
+
+    #[tokio::test]
+    async fn ein_falscher_fingerabdruck_scheitert_im_handschlag() {
+        let (id_a, k_a, _) = geraet("Mac");
+        let (id_b, k_b, g_b) = geraet("Tablet");
+        let (id_m, _, _) = geraet("Fremd");
+        let dienst_b = Dienst::starten(&id_b, 0, k_b.clone(), g_b).await.unwrap();
+
+        let fehler = koppeln_anfragen(
             &id_a,
-            &p_a,
+            &k_a,
             "127.0.0.1",
             dienst_b.port,
             &id_m.fingerabdruck,
-            "Tablet",
+            "Mac",
         )
         .await;
         assert!(fehler.is_err());
         assert!(
-            p_b.lock().unwrap().alle().is_empty(),
+            k_b.lock().unwrap().alle().is_empty(),
             "drueben kam nichts an"
         );
     }
 
     #[tokio::test]
-    async fn der_qr_weg_braucht_das_richtige_geheimnis() {
-        let (id_a, _, g_a) = geraet("Tablet", None);
-        let (id_b, p_b, g_b) = geraet("Telefon", Some("geheim-123"));
-        let dienst_b = Dienst::starten(&id_b, 0, p_b, g_b.clone()).await.unwrap();
-
-        assert!(mit_geheimnis(
-            &id_a,
-            g_a.as_ref(),
-            "127.0.0.1",
-            dienst_b.port,
-            &id_b.fingerabdruck,
-            "falsch"
-        )
-        .await
-        .is_err());
-        assert!(g_b.gepaart.lock().unwrap().is_empty());
-
-        let name = mit_geheimnis(
-            &id_a,
-            g_a.as_ref(),
-            "127.0.0.1",
-            dienst_b.port,
-            &id_b.fingerabdruck,
-            "geheim-123",
-        )
-        .await
-        .unwrap();
-        assert_eq!(name, "Telefon");
-        assert_eq!(g_b.gepaart.lock().unwrap().len(), 1);
-        assert_eq!(g_a.gepaart.lock().unwrap().len(), 1);
-    }
-
-    #[tokio::test]
     async fn gepaarte_tauschen_ihre_person_und_buergen_fuereinander() {
-        let (id_a, _, g_a) = geraet("Tablet", None);
-        let (id_b, p_b, g_b) = geraet("Telefon", None);
+        let (id_a, _, g_a) = geraet("Tablet");
+        let (id_b, p_b, g_b) = geraet("Telefon");
         let dienst_b = Dienst::starten(&id_b, 0, p_b, g_b.clone()).await.unwrap();
 
         // Ungepaart: abgewiesen.
@@ -1028,8 +1263,8 @@ mod tests {
     #[tokio::test]
     async fn ein_kontakt_vor_ort_ueber_echtes_tls() {
         use crate::einladen::{Anfrage, KONTAKT};
-        let (id_a, _, g_a) = geraet("Annas Telefon", None);
-        let (id_b, p_b, g_b) = geraet("Bens Telefon", None);
+        let (id_a, _, g_a) = geraet("Annas Telefon");
+        let (id_b, p_b, g_b) = geraet("Bens Telefon");
         let dienst_b = Dienst::starten(&id_b, 0, p_b, g_b.clone()).await.unwrap();
         let port = dienst_b.port;
         let fp_b = id_b.fingerabdruck.clone();
@@ -1063,7 +1298,7 @@ mod tests {
                 .unwrap()
         );
         // Eine Person, die sich nicht mit Annas Geraet vorstellt: abgewiesen.
-        let (_, _, g_c) = geraet("Carlas Telefon", None);
+        let (_, _, g_c) = geraet("Carlas Telefon");
         assert!(
             kontakt_aufnahme_senden(&id_a, "127.0.0.1", port, &fp_b, &g_c.person().unwrap())
                 .await
@@ -1085,8 +1320,8 @@ mod tests {
     async fn eine_einladung_vor_ort_ueber_echtes_tls() {
         use crate::einladen::{Anfrage, Aufnahme};
         use crate::mitglieder::MITGLIED;
-        let (id_a, _, g_a) = geraet("Annas Telefon", None);
-        let (id_b, p_b, g_b) = geraet("Bens Telefon", None);
+        let (id_a, _, g_a) = geraet("Annas Telefon");
+        let (id_b, p_b, g_b) = geraet("Bens Telefon");
         let dienst_b = Dienst::starten(&id_b, 0, p_b, g_b.clone()).await.unwrap();
         let port = dienst_b.port;
         let fp_b = id_b.fingerabdruck.clone();
@@ -1197,9 +1432,9 @@ mod tests {
         use crate::projektnah::{stand_uebernehmen, GETEILTE_NOTIZ};
         use openany_store::{Notiz, Projekt, Protokoll};
 
-        let (id_a, p_a, g_a) = geraet("Annas Telefon", None);
-        let (id_b, _, g_b) = geraet("Bens Telefon", None);
-        let (id_c, _, g_c) = geraet("Fremd", None);
+        let (id_a, p_a, g_a) = geraet("Annas Telefon");
+        let (id_b, _, g_b) = geraet("Bens Telefon");
+        let (id_c, _, g_c) = geraet("Fremd");
         let dienst_a = Dienst::starten(&id_a, 0, p_a, g_a.clone()).await.unwrap();
         let port = dienst_a.port;
         let anna = g_a.person().unwrap();
@@ -1333,9 +1568,9 @@ mod tests {
         use crate::projektnah::{stand_uebernehmen, GETEILTE_DATEI};
         use openany_store::{Datei, Projekt, Protokoll};
 
-        let (id_a, p_a, g_a) = geraet("Annas Telefon", None);
-        let (id_b, _, g_b) = geraet("Bens Telefon", None);
-        let (id_c, _, _) = geraet("Fremd", None);
+        let (id_a, p_a, g_a) = geraet("Annas Telefon");
+        let (id_b, _, g_b) = geraet("Bens Telefon");
+        let (id_c, _, _) = geraet("Fremd");
         let dienst_a = Dienst::starten(&id_a, 0, p_a, g_a.clone()).await.unwrap();
         let port = dienst_a.port;
         let anna = g_a.person().unwrap();
@@ -1549,8 +1784,8 @@ mod tests {
         use crate::projektnah::stand_uebernehmen;
         use openany_store::Projekt;
 
-        let (id_a, p_a, g_a) = geraet("Annas Telefon", None);
-        let (id_b, _, g_b) = geraet("Bens Telefon", None);
+        let (id_a, p_a, g_a) = geraet("Annas Telefon");
+        let (id_b, _, g_b) = geraet("Bens Telefon");
         let dienst_a = Dienst::starten(&id_a, 0, p_a, g_a.clone()).await.unwrap();
         let port = dienst_a.port;
         let anna = g_a.person().unwrap();
@@ -1658,9 +1893,9 @@ mod tests {
         use crate::projektnah::{chat_lesen, stand_uebernehmen};
         use openany_store::Projekt;
 
-        let (id_a, p_a, g_a) = geraet("Annas Telefon", None);
-        let (id_b, _, g_b) = geraet("Bens Telefon", None);
-        let (id_c, _, _) = geraet("Fremd", None);
+        let (id_a, p_a, g_a) = geraet("Annas Telefon");
+        let (id_b, _, g_b) = geraet("Bens Telefon");
+        let (id_c, _, _) = geraet("Fremd");
         let dienst_a = Dienst::starten(&id_a, 0, p_a, g_a.clone()).await.unwrap();
         let port = dienst_a.port;
         let anna = g_a.person().unwrap();
@@ -1763,9 +1998,9 @@ mod tests {
     async fn eine_direktnachricht_kommt_nur_echt_und_nur_an_die_richtige_person() {
         use crate::direkt::{DirektNachricht, Wer, KONTO};
 
-        let (id_a, _, g_a) = geraet("Annas Telefon", None);
-        let (id_b, p_b, g_b) = geraet("Bens Telefon", None);
-        let (id_c, _, _) = geraet("Fremd", None);
+        let (id_a, _, g_a) = geraet("Annas Telefon");
+        let (id_b, p_b, g_b) = geraet("Bens Telefon");
+        let (id_c, _, _) = geraet("Fremd");
         let dienst_b = Dienst::starten(&id_b, 0, p_b, g_b.clone()).await.unwrap();
         let port = dienst_b.port;
 
@@ -1823,8 +2058,8 @@ mod tests {
         use crate::mitglieder::MITGLIED;
         use openany_store::{Notiz, Projekt, Protokoll};
 
-        let (id_a, p_a, g_a) = geraet("Annas Telefon", None);
-        let (id_b, _, g_b) = geraet("Bens Telefon", None);
+        let (id_a, p_a, g_a) = geraet("Annas Telefon");
+        let (id_b, _, g_b) = geraet("Bens Telefon");
         let dienst_a = Dienst::starten(&id_a, 0, p_a, g_a.clone()).await.unwrap();
         let port = dienst_a.port;
         let fp_a = id_a.fingerabdruck.clone();

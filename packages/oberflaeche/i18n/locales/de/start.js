@@ -26,7 +26,7 @@ export default {
     },
     sparsam: {
       titel: 'Kein Passwort, keine E-Mail-Adresse',
-      text: 'Dein Konto legst du in der App an, und es hängt an deinen Geräten: Ein neues Gerät schaltest du mit 6 Ziffern auf einem vorhandenen frei. Es werden weder E-Mail- noch IP-Adressen gespeichert. Mail- und Matrix-Zugänge richtest du auf dem Gerät ein; es spricht selbst mit deren Servern.',
+      text: 'Dein Konto legst du in der App an, und es hängt an deinen Geräten: Ein neues Gerät koppelst du mit 6 Ziffern an ein vorhandenes. Es werden weder E-Mail- noch IP-Adressen gespeichert. Mail- und Matrix-Zugänge richtest du auf dem Gerät ein; es spricht selbst mit deren Servern.',
     },
     beweglich: {
       titel: 'Deine Daten bleiben beweglich',

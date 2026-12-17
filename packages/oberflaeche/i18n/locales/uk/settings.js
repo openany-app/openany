@@ -156,7 +156,7 @@ export default {
     user: 'Ім’я користувача',
     userPlaceholder: 'напр. tiffy',
     password: 'Пароль',
-    passwordHint: 'Використовується один раз для входу і не зберігається.',
+    passwordHint: 'Зберігається замкненим на цьому пристрої й потрапляє в резервну копію.',
     connect: 'Під’єднати',
     connected: 'Обліковий запис Matrix під’єднано.',
     connectedAs: 'Під’єднано як',

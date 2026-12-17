@@ -16,6 +16,7 @@ import { RefreshCw } from 'lucide-vue-next';
 import KontoAnlegen from './KontoAnlegen.vue';
 import FreischaltungNeu from './FreischaltungNeu.vue';
 import ProjekteAufServer from './ProjekteAufServer.vue';
+import KontoLoeschen from './KontoLoeschen.vue';
 import HilfeLink from '@oberflaeche/base/HilfeLink.vue';
 
 defineProps({ lage: { type: Object, default: null } });
@@ -193,6 +194,11 @@ async function alles() {
     await abgleichen();
 }
 
+function zeitpunkt(iso) {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+}
+
 function bytes(n) {
     if (n === null || n === undefined) return t('app.abgleich.unbegrenzt');
 
@@ -283,6 +289,10 @@ onUnmounted(() => {
     <template v-else-if="lage?.gekoppelt">
       <p class="text-sm text-fliess">{{ lage.kontoname ? t('app.abgleich.angemeldetAls', { name: lage.kontoname }) : t('app.abgleich.kontoUnbekannt') }}</p>
       <p v-if="lage.geraetename" class="text-sm text-leise">{{ t('app.abgleich.geraetZeile', { name: lage.geraetename }) }}</p>
+      <!-- Was der letzte Lauf brachte, bleibt stehen -- auch nach einem im
+           Hintergrund (docs/plan-geheimnisse-laufend.md, K6-6). -->
+      <p v-if="lage.letzter_lauf" class="text-sm text-leise">{{ t('app.abgleich.zuletzt', { zeit: zeitpunkt(lage.letzter_lauf) }) }}</p>
+      <p v-if="lage.letzter_fehler" class="text-sm text-rose-600 dark:text-rose-400 break-words">{{ t('app.abgleich.letzterFehler', { fehler: lage.letzter_fehler }) }}</p>
       <div class="flex items-center gap-2 mt-2">
         <button @click="abmelden" class="knopf">{{ t('app.abgleich.trennen') }}</button>
       </div>
@@ -456,5 +466,7 @@ onUnmounted(() => {
     <p class="text-sm text-leise font-mono break-all">{{ lage?.ordner }}</p>
     <p v-if="lage?.tresor" class="mt-1 text-sm text-leise">{{ t('app.abgleich.tresorJa') }}</p>
     <p v-else class="mt-1 text-sm text-rose-600 dark:text-rose-400">{{ t('app.abgleich.tresorNein') }}</p>
+
+    <KontoLoeschen v-if="lage?.gekoppelt" @geloescht="emit('lage-geaendert')" />
   </div>
 </template>

@@ -28,7 +28,7 @@ use serde_json::Value;
 use crate::{tresor, Zustand};
 
 use openany_konto::vertrautes_siegel;
-pub(crate) use openany_konto::{Eintrag, Gemeldet, Verzeichnis, TRESOR, TRESOR_KONTO};
+pub(crate) use openany_konto::{Eintrag, Gemeldet, Verzeichnis, TRESOR_KONTO};
 
 /// Was die App dem Konto-Teil (`openany_konto`) bereitstellt.
 impl openany_konto::Geraet for Zustand {
@@ -89,6 +89,12 @@ fn siegel_neu_merken(zustand: &Zustand, name: &str, siegel: Option<String>) {
 
 fn siegel_gewechselt(zustand: &Zustand, name: &str, heute: Option<&str>) -> bool {
     openany_konto::siegel_gewechselt(zustand, name, heute)
+}
+
+/// Das oeffentliche Kontosiegel des eigenen Kontos, falls dieses Geraet es
+/// kennt -- woran Geraete desselben Kontos sich beim Koppeln erkennen.
+pub(crate) fn eigenes_siegel(zustand: &Zustand) -> Option<String> {
+    vertrautes_siegel(zustand, konto(zustand).as_ref())
 }
 
 /// Der Konto-Schluessel, falls dieses Geraet ihn hat.
@@ -158,6 +164,13 @@ pub struct Lage {
 pub struct GeraetAnzeige {
     geraet: i64,
     name: String,
+    /// Seit wann dabei (vom Server; beim eingespielten Geraet der erste
+    /// Eintrag mit denselben Schluesseln).
+    seit: Option<String>,
+    /// Der Fingerabdruck im Nahbereich, wenn das Geraet ihn gueltig gebunden
+    /// hat -- damit „Meine Geraete" es mit dem gepaarten Geraet vor Ort
+    /// zusammenfuehrt (docs/plan-koppeln.md, K1).
+    fingerabdruck: Option<String>,
     dieses: bool,
     aktiv: bool,
     freigegeben: bool,
@@ -177,6 +190,21 @@ pub(crate) async fn bereit(
     let b = openany_konto::bereit(zustand.as_ref(), client).await?;
     let lage = lage_aus(zustand, &b.ich, &b.verzeichnis, b.hier.as_ref());
     Ok((b.ich, lage))
+}
+
+/// Die Lage fuer die Kachel „Meine Geraete": dazu je Geraet sein
+/// Fingerabdruck vor Ort. Fehlen die Bindungen (Server nicht erreichbar),
+/// bleibt die Liste ohne -- dann steht ein Geraet eben zweimal da.
+async fn anzeige(zustand: &Arc<Zustand>, client: &OpenanyClient) -> Result<Lage, String> {
+    let mut lage = bereit(zustand, client).await.map_err(|e| e.to_string())?.1;
+    if let Ok(fp) =
+        openany_konto::personenbindung::eigene_fingerabdruecke(zustand.as_ref(), client).await
+    {
+        for g in &mut lage.geraete {
+            g.fingerabdruck = fp.get(&g.geraet).cloned();
+        }
+    }
+    Ok(lage)
 }
 
 /// Fuer das Adressbuch (adressbuch.rs): Schluessel, Konto-Schluessel und die
@@ -226,6 +254,11 @@ pub(crate) async fn kontakte_vormerken(zustand: &Zustand) -> Result<usize, Strin
     Ok(n)
 }
 
+/// So nannten sich Geräte bei openany.de bis zu K1 (docs/plan-koppeln.md).
+/// Auf einem anderen Gerät liest sich das wie das eigene -- also wie kein
+/// Name: Dann gilt der Name aus der Nähe (meineGeraete.js).
+const ALTER_NAME: &str = "Dieses Gerät";
+
 fn lage_aus(
     zustand: &Zustand,
     ich: &Gemeldet,
@@ -249,9 +282,16 @@ fn lage_aus(
         geraete: v
             .geraete
             .iter()
+            .filter(|g| !abgeloest(&v.geraete, g))
             .map(|g| GeraetAnzeige {
                 geraet: g.geraet,
-                name: g.name.clone().unwrap_or_default(),
+                name: g
+                    .name
+                    .clone()
+                    .filter(|n| n != ALTER_NAME)
+                    .unwrap_or_default(),
+                seit: g.seit.clone(),
+                fingerabdruck: None,
                 dieses: g.geraet == ich.geraet,
                 aktiv: g.aktiv,
                 freigegeben: g.freigegeben,
@@ -260,6 +300,18 @@ fn lage_aus(
             })
             .collect(),
     }
+}
+
+/// Ein zurueckgezogener Eintrag, den ein aktiver mit denselben Schluesseln
+/// abgeloest hat: dasselbe Geraet nach dem Einspielen seiner Sicherung
+/// (docs/plan-koppeln.md, K2). Der Server liefert ihn weiter -- mit ihm
+/// pruefen andere Geraete alte Unterschriften --, in der Liste stuende er
+/// nur doppelt.
+fn abgeloest(alle: &[Eintrag], g: &Eintrag) -> bool {
+    !g.aktiv
+        && alle
+            .iter()
+            .any(|o| o.aktiv && o.geraet != g.geraet && o.ed25519 == g.ed25519)
 }
 
 /// Ein Anhang, wie er aus der Ansicht kommt -- noch unverschluesselt.
@@ -475,10 +527,7 @@ pub async fn nachrichtenschluessel_lage(
     zustand: tauri::State<'_, Arc<Zustand>>,
 ) -> Result<Lage, String> {
     let client = verbunden(&zustand).await?;
-    Ok(bereit(&zustand, &client)
-        .await
-        .map_err(|e| e.to_string())?
-        .1)
+    anzeige(&zustand, &client).await
 }
 
 #[tauri::command]
@@ -491,10 +540,7 @@ pub async fn nachrichtenschluessel_ablehnen(
         .nachrichten_geraet(geraet, "ablehnen")
         .await
         .map_err(|e| e.to_string())?;
-    Ok(bereit(&zustand, &client)
-        .await
-        .map_err(|e| e.to_string())?
-        .1)
+    anzeige(&zustand, &client).await
 }
 
 /// Eine Supportanfrage (docs/plan-support.md): als verschluesselte
@@ -611,7 +657,7 @@ async fn wechseln(zustand: &Arc<Zustand>, client: &OpenanyClient) -> Result<Lage
         .map_err(|e| e.to_string())?;
     konto_merken(zustand, &k)?;
     kontakte_vormerken(zustand).await?;
-    Ok(bereit(zustand, client).await.map_err(|e| e.to_string())?.1)
+    anzeige(zustand, client).await
 }
 
 // --- Sicherheitsnummer (docs/plan-adressbuch-e2e.md, 2c) --------------------
@@ -869,4 +915,38 @@ pub async fn sicherheitsnummern_geaendert(
     }
     aus.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(aus)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn eintrag(geraet: i64, ed25519: &str, aktiv: bool) -> Eintrag {
+        serde_json::from_value(serde_json::json!({
+            "geraet": geraet, "ed25519": ed25519, "aktiv": aktiv
+        }))
+        .unwrap()
+    }
+
+    /// Nach dem Einspielen steht dasselbe Geraet einmal in der Liste, nicht
+    /// je Einspielen einmal mehr.
+    #[test]
+    fn eingespielte_vorgaenger_stehen_nicht_doppelt() {
+        let alle = vec![
+            eintrag(1, "tablet", false),
+            eintrag(2, "tablet", false),
+            eintrag(3, "tablet", true),
+            eintrag(4, "telefon", false),
+        ];
+        let sichtbar: Vec<i64> = alle
+            .iter()
+            .filter(|g| !abgeloest(&alle, g))
+            .map(|g| g.geraet)
+            .collect();
+        assert_eq!(
+            sichtbar,
+            vec![3, 4],
+            "ein zurueckgezogenes anderes Geraet bleibt"
+        );
+    }
 }

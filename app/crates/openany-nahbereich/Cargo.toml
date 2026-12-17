@@ -39,6 +39,13 @@ openany-client = { path = "../openany-client" }
 openany-store = { path = "../openany-store" }
 openany-sync = { path = "../openany-sync" }
 async-trait = "0.1"
+# Koppeln in der Naehe (docs/plan-koppeln.md, K4): derselbe SPAKE2 wie beim
+# Freischalten ueber openany.de (openany-direktpost) -- die 6 Ziffern sind
+# das Passwort, wer dazwischensitzt, hat einen Rateversuch.
+spake2 = "0.4"
+hkdf = "0.12"
+hmac = "0.12"
+getrandom = "0.3"
 
 [dev-dependencies]
 tempfile = "3"

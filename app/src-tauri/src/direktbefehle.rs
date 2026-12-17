@@ -133,6 +133,88 @@ impl DirektStand {
         }
     }
 
+    /// Blockierte eines gekoppelten Geräts dazunehmen (geheimnisse.rs).
+    /// Sagt, ob jemand dazukam.
+    pub(crate) fn blockiert_ergaenzen(&self, weitere: &BTreeSet<String>) -> bool {
+        let Ok(mut b) = self.blockiert.lock() else {
+            return false;
+        };
+        let vorher = b.len();
+        b.extend(weitere.iter().cloned());
+        if b.len() == vorher {
+            return false;
+        }
+        schreiben(&self.ordner.join("blockiert.json"), &*b);
+        true
+    }
+
+    /// Diese Personen weder als bestätigt noch als blockiert führen -- die
+    /// eigene Person ist kein Kontakt (nahbefehle.rs).
+    pub(crate) fn nicht_als_kontakt(&self, ids: &BTreeSet<String>) {
+        if let Ok(mut a) = self.angenommen.lock() {
+            let vorher = a.len();
+            a.retain(|id, _| !ids.contains(id));
+            if a.len() != vorher {
+                schreiben(&self.ordner.join("angenommen.json"), &*a);
+            }
+        }
+        if let Ok(mut b) = self.blockiert.lock() {
+            let vorher = b.len();
+            b.retain(|id| !ids.contains(id));
+            if b.len() != vorher {
+                schreiben(&self.ordner.join("blockiert.json"), &*b);
+            }
+        }
+    }
+
+    /// Eine Person nicht mehr als bestätigt führen -- auf einem gekoppelten
+    /// Gerät aufgehoben (K6). Sagt, ob sie es war.
+    pub(crate) fn kontakt_aufheben(&self, personen_id: &str) -> bool {
+        let Ok(mut a) = self.angenommen.lock() else {
+            return false;
+        };
+        if a.remove(personen_id).is_none() {
+            return false;
+        }
+        schreiben(&self.ordner.join("angenommen.json"), &*a);
+        true
+    }
+
+    /// Einen Block aufheben -- auf einem gekoppelten Gerät aufgehoben (K6).
+    /// Sagt, ob blockiert war.
+    pub(crate) fn block_aufheben(&self, personen_id: &str) -> bool {
+        let Ok(mut b) = self.blockiert.lock() else {
+            return false;
+        };
+        if !b.remove(personen_id) {
+            return false;
+        }
+        schreiben(&self.ordner.join("blockiert.json"), &*b);
+        true
+    }
+
+    /// Die Einstellungen eines gekoppelten Geräts übernehmen, die dort später
+    /// geändert wurden (K6). Sagt, ob sich etwas änderte.
+    pub(crate) fn einstellungen_ersetzen(&self, e: &DirektEinstellungen) -> bool {
+        if self.anfragen_erlaubt() == e.anfragen_erlauben {
+            return false;
+        }
+        self.anfragen_erlauben(e.anfragen_erlauben);
+        true
+    }
+
+    /// Die Einstellungen eines gekoppelten Geräts übernehmen -- nur, wenn
+    /// hier noch nie etwas eingestellt wurde (geheimnisse.rs: ergänzen, nie
+    /// ersetzen).
+    /// Sagt, ob sie übernommen wurden.
+    pub(crate) fn einstellungen_ergaenzen(&self, e: &DirektEinstellungen) -> bool {
+        if self.ordner.join("einstellungen.json").exists() {
+            return false;
+        }
+        self.anfragen_erlauben(e.anfragen_erlauben);
+        true
+    }
+
     /// Die Geraete, an die eine angenommene Person gebunden ist.
     pub fn angenommen_von(&self, personen_id: &str) -> Option<BTreeSet<String>> {
         self.angenommen

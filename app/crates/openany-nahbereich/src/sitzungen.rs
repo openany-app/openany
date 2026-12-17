@@ -1191,9 +1191,6 @@ mod leitung_tests {
         fn mein_name(&self) -> String {
             self.name.clone()
         }
-        fn qr_geheimnis(&self) -> Option<String> {
-            None
-        }
         fn gepaart(&self, fp: &str, _name: &str) {
             self.gepaart.lock().unwrap().push(fp.into());
         }

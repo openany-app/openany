@@ -173,6 +173,11 @@ pub struct Eintrag {
     /// Das Geraetesiegel, vom Server nur festgehalten -- geprueft wird hier.
     #[serde(default)]
     pub siegel: Option<String>,
+    /// Seit wann dieses Geraet zum eigenen Konto gehoert (ISO 8601; beim
+    /// fremden Konto leer). Nach dem Einspielen einer Sicherung der erste
+    /// Eintrag mit denselben Schluesseln.
+    #[serde(default)]
+    pub seit: Option<String>,
 }
 
 impl Eintrag {
@@ -666,6 +671,7 @@ mod tests {
             freigegeben: true,
             abgelehnt: false,
             siegel,
+            seit: None,
         }
     }
 

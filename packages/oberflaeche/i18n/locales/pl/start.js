@@ -26,7 +26,7 @@ export default {
     },
     sparsam: {
       titel: 'Bez hasła, bez adresu e-mail',
-      text: 'Konto zakładasz w aplikacji i jest ono związane z twoimi urządzeniami: nowe urządzenie odblokowujesz 6 cyframi na tym, które już masz. Nie są przechowywane ani adresy e-mail, ani adresy IP. Konta pocztowe i Matrix konfigurujesz na urządzeniu; ono samo łączy się z ich serwerami.',
+      text: 'Konto zakładasz w aplikacji i jest ono związane z twoimi urządzeniami: nowe urządzenie wiążesz 6 cyframi z tym, które już masz. Nie są przechowywane ani adresy e-mail, ani adresy IP. Konta pocztowe i Matrix konfigurujesz na urządzeniu; ono samo łączy się z ich serwerami.',
     },
     beweglich: {
       titel: 'Twoje dane możesz zabrać',

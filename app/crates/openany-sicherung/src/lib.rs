@@ -202,7 +202,39 @@ fn beilage<W: Write>(tar: &mut tar::Builder<W>, name: &str, daten: &[u8]) -> io:
 /// `ziel` -- eine Datei, die jemand untergeschoben hat, schreibt keine
 /// Verknuepfung und nicht nach `../`.
 pub fn lesen<R: Read>(quelle: R, passphrase: &str, ziel: &Path) -> Ergebnis<Kopf> {
-    let entschluesselt = entschluesseln(quelle, passphrase)?;
+    durchgehen(quelle, passphrase, |eintrag, name| {
+        if !eintrag.unpack_in(ziel).map_err(kaputt)? {
+            return Err(SicherungFehler::Beschaedigt(format!(
+                "path outside: {name}"
+            )));
+        }
+        Ok(())
+    })
+}
+
+/// Eine Sicherung ganz lesen, ohne etwas auszupacken: Passphrase, Kopf und
+/// jeder Eintrag bis zum Ende -- age prueft dabei jedes Stueck, eine
+/// beschaedigte oder abgeschnittene Datei faellt also auf. Zurueck kommen
+/// der Kopf und die Namen der Eintraege. Fuer das Leeren: erst pruefen,
+/// dann loeschen.
+pub fn pruefen<R: Read>(quelle: R, passphrase: &str) -> Ergebnis<(Kopf, Vec<String>)> {
+    let mut namen = Vec::new();
+    let kopf = durchgehen(quelle, passphrase, |eintrag, name| {
+        io::copy(eintrag, &mut io::sink()).map_err(kaputt)?;
+        namen.push(name.to_string());
+        Ok(())
+    })?;
+    Ok((kopf, namen))
+}
+
+/// Entschluesseln, den Kopf pruefen und jeden weiteren Eintrag an `je`
+/// geben -- nur gewoehnliche Dateien und Ordner.
+fn durchgehen<R: Read>(
+    quelle: R,
+    passphrase: &str,
+    mut je: impl FnMut(&mut tar::Entry<'_, Box<dyn Read + '_>>, &str) -> Ergebnis<()>,
+) -> Ergebnis<Kopf> {
+    let entschluesselt: Box<dyn Read + '_> = Box::new(entschluesseln(quelle, passphrase)?);
     let mut tar = tar::Archive::new(entschluesselt);
     let mut kopf: Option<Kopf> = None;
 
@@ -237,11 +269,7 @@ pub fn lesen<R: Read>(quelle: R, passphrase: &str, ziel: &Path) -> Ergebnis<Kopf
                 )))
             }
         }
-        if !eintrag.unpack_in(ziel).map_err(kaputt)? {
-            return Err(SicherungFehler::Beschaedigt(format!(
-                "path outside: {name}"
-            )));
-        }
+        je(&mut eintrag, &name)?;
     }
 
     kopf.ok_or(SicherungFehler::KeineSicherung)
@@ -349,6 +377,33 @@ mod tests {
         let halb = &datei[..datei.len() / 2];
         assert!(matches!(
             lesen(halb, P, ziel.path()),
+            Err(SicherungFehler::Beschaedigt(_))
+        ));
+    }
+
+    /// Pruefen liest alles und packt nichts aus; es nennt die Eintraege und
+    /// faellt bei falscher Passphrase und abgeschnittener Datei so wie Lesen.
+    #[test]
+    fn pruefen_ohne_auspacken() {
+        let quelle = tempfile::tempdir().unwrap();
+        let gross = quelle.path().join("gross");
+        std::fs::write(&gross, vec![1u8; 300_000]).unwrap();
+        let datei = sichern(
+            P,
+            &[("vollstaendig".into(), Vec::new())],
+            &[("openany.sqlite".into(), gross)],
+        );
+
+        let (kopf, namen) = pruefen(&datei[..], P).unwrap();
+        assert_eq!(kopf.geraet, "Tablet");
+        assert_eq!(namen, vec!["vollstaendig", "openany.sqlite"]);
+
+        assert!(matches!(
+            pruefen(&datei[..], "abacus abdomen abdominal abider"),
+            Err(SicherungFehler::FalschePassphrase)
+        ));
+        assert!(matches!(
+            pruefen(&datei[..datei.len() / 2], P),
             Err(SicherungFehler::Beschaedigt(_))
         ));
     }

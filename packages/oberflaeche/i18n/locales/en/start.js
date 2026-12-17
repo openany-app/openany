@@ -26,7 +26,7 @@ export default {
     },
     sparsam: {
       titel: 'No password, no email address',
-      text: 'You create your account in the app, and it is tied to your devices: you unlock a new device with 6 digits on one you already have. Neither email nor IP addresses are stored. You set up mail and Matrix accounts on the device; it talks to their servers itself.',
+      text: 'You create your account in the app, and it is tied to your devices: you link a new device to one you already have with 6 digits. Neither email nor IP addresses are stored. You set up mail and Matrix accounts on the device; it talks to their servers itself.',
     },
     beweglich: {
       titel: 'Your data stays portable',

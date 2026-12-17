@@ -37,7 +37,6 @@ const arbeitet = ref(false);
 const fehler = ref('');
 // M2: der neue Wiederherstellungsschlüssel -- nur, bis „Fertig“ getippt ist.
 const neuerSchluessel = ref('');
-const aufgeschrieben = ref(false);
 
 async function lesen() {
   if (!props.laeuft) return;
@@ -69,7 +68,6 @@ async function anlegen() {
   fehler.value = '';
   try {
     neuerSchluessel.value = await invoke('matrix_sicherung_anlegen', { mxid: props.mxid });
-    aufgeschrieben.value = false;
   } catch (e) {
     fehler.value = String(e);
   } finally {
@@ -101,10 +99,7 @@ watch(() => props.laeuft, lesen);
     <p class="text-sm text-fliess">{{ t('app.matrix.neuerSchluesselText') }}</p>
     <p class="font-mono text-sm text-schrift bg-vertieft rounded-lg p-3 break-words select-all">{{ neuerSchluessel }}</p>
     <BaseButton variant="secondary" @click="kopieren"><Copy class="w-4 h-4" /> {{ t('app.matrix.kopieren') }}</BaseButton>
-    <label class="flex items-start gap-2 text-sm text-fliess">
-      <input v-model="aufgeschrieben" type="checkbox" class="mt-0.5" /> {{ t('app.matrix.aufgeschrieben') }}
-    </label>
-    <BaseButton :disabled="!aufgeschrieben" @click="fertig">{{ t('app.matrix.fertig') }}</BaseButton>
+    <BaseButton @click="fertig">{{ t('app.matrix.fertig') }}</BaseButton>
   </div>
 
   <template v-else-if="stand">

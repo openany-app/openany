@@ -26,7 +26,7 @@ export default {
     },
     sparsam: {
       titel: 'Sem palavra-passe nem e-mail',
-      text: 'Crias a tua conta na app, e ela fica ligada aos teus dispositivos: um dispositivo novo ativas com 6 algarismos num que já tens. Não são guardados endereços de e-mail nem endereços IP. As contas de correio e de Matrix configuras no dispositivo; é ele que fala com os servidores delas.',
+      text: 'Crias a tua conta na app, e ela fica ligada aos teus dispositivos: um dispositivo novo vinculas com 6 algarismos a um que já tens. Não são guardados endereços de e-mail nem endereços IP. As contas de correio e de Matrix configuras no dispositivo; é ele que fala com os servidores delas.',
     },
     beweglich: {
       titel: 'Os teus dados continuam livres',

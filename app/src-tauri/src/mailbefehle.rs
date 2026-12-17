@@ -71,6 +71,87 @@ fn speichern(zustand: &Zustand, liste: &[Postfach]) -> Result<(), String> {
         .map_err(fehler)
 }
 
+/// Die Postfächer für den Geheimnis-Stand (geheimnisse.rs): Adresse → alles,
+/// samt Passwort und eigenem PGP-Schlüssel. Liest den Tresor streng: Eine
+/// leere Liste hieße für die anderen Geräte „alle getrennt“.
+pub(crate) fn fuer_stand(zustand: &Zustand) -> Result<Vec<(String, serde_json::Value)>, String> {
+    let liste: Vec<Postfach> = match ablage(zustand).lesen().map_err(fehler)? {
+        Some(roh) => serde_json::from_str(&roh).map_err(fehler)?,
+        None => Vec::new(),
+    };
+    Ok(liste
+        .into_iter()
+        .filter_map(|p| Some((p.adresse().to_string(), serde_json::to_value(&p).ok()?)))
+        .collect())
+}
+
+/// Postfächer eines gekoppelten Geräts ergänzen: nur, deren Adresse hier
+/// fehlt. Ein vorhandenes bleibt, wie es ist. Gibt zurück, wie viele dazukamen.
+///
+/// Liest den Tresor STRENG: Ließe er sich nicht lesen, hielte
+/// [`postfaecher`] die Liste für leer, und das Schreiben überschriebe die
+/// vorhandenen.
+pub(crate) fn ergaenzen(zustand: &Zustand, werte: &[serde_json::Value]) -> Result<u32, String> {
+    ergaenzen_in(&*ablage(zustand), werte)
+}
+
+fn ergaenzen_in(ablage: &dyn Tokenspeicher, werte: &[serde_json::Value]) -> Result<u32, String> {
+    let mut liste: Vec<Postfach> = match ablage.lesen().map_err(fehler)? {
+        Some(roh) => serde_json::from_str(&roh).map_err(fehler)?,
+        None => Vec::new(),
+    };
+    let mut neu = 0;
+    for wert in werte {
+        let Ok(p) = serde_json::from_value::<Postfach>(wert.clone()) else {
+            continue;
+        };
+        let da = liste
+            .iter()
+            .any(|q| q.adresse().eq_ignore_ascii_case(p.adresse()));
+        if p.adresse().is_empty() || da {
+            continue;
+        }
+        liste.push(p);
+        neu += 1;
+    }
+    if neu > 0 {
+        ablage
+            .schreiben(&serde_json::to_string(&liste).map_err(fehler)?)
+            .map_err(fehler)?;
+    }
+    Ok(neu)
+}
+
+/// Postfächer eines gekoppelten Geräts ersetzen (K6): gleiche Adresse, der
+/// Zugang von drüben. Liest den Tresor streng wie [`ergaenzen`]. Gibt zurück,
+/// wie viele ersetzt wurden.
+pub(crate) fn ersetzen(zustand: &Zustand, werte: &[serde_json::Value]) -> Result<u32, String> {
+    ersetzen_in(&*ablage(zustand), werte)
+}
+
+fn ersetzen_in(ablage: &dyn Tokenspeicher, werte: &[serde_json::Value]) -> Result<u32, String> {
+    let Some(roh) = ablage.lesen().map_err(fehler)? else {
+        return Ok(0);
+    };
+    let mut liste: Vec<Postfach> = serde_json::from_str(&roh).map_err(fehler)?;
+    let mut n = 0;
+    for wert in werte {
+        let Ok(p) = serde_json::from_value::<Postfach>(wert.clone()) else {
+            continue;
+        };
+        if let Some(q) = liste.iter_mut().find(|q| q.adresse() == p.adresse()) {
+            *q = p;
+            n += 1;
+        }
+    }
+    if n > 0 {
+        ablage
+            .schreiben(&serde_json::to_string(&liste).map_err(fehler)?)
+            .map_err(fehler)?;
+    }
+    Ok(n)
+}
+
 /// Der laufende Abholer und was zuletzt schiefging, je Postfach.
 #[derive(Default)]
 pub struct PostLage {
@@ -177,13 +258,23 @@ pub async fn mail_trennen(
     zustand: tauri::State<'_, Arc<Zustand>>,
     adresse: String,
 ) -> Result<(), String> {
-    let mut liste = postfaecher(&zustand);
+    trennen(&zustand, &adresse).await
+}
+
+/// Ein Postfach trennen -- von hier aus oder weil es auf einem gekoppelten
+/// Gerät getrennt wurde (K6). Liest den Tresor streng: Ließe er sich nicht
+/// lesen, schriebe das Trennen eine leere Liste.
+pub(crate) async fn trennen(zustand: &Zustand, adresse: &str) -> Result<(), String> {
+    let mut liste: Vec<Postfach> = match ablage(zustand).lesen().map_err(fehler)? {
+        Some(roh) => serde_json::from_str(&roh).map_err(fehler)?,
+        None => Vec::new(),
+    };
     liste.retain(|p| p.adresse() != adresse);
-    speichern(&zustand, &liste)?;
+    speichern(zustand, &liste)?;
     {
         let mut lage = zustand.post.lock().await;
-        lage.fehler.remove(&adresse);
-        lage.spam.remove(&adresse);
+        lage.fehler.remove(adresse);
+        lage.spam.remove(adresse);
         if liste.is_empty() {
             if let Some(a) = lage.aufgabe.take() {
                 a.abort();
@@ -194,7 +285,7 @@ pub async fn mail_trennen(
         .speicher
         .lock()
         .await
-        .mails_vergessen(&adresse)
+        .mails_vergessen(adresse)
         .map_err(fehler)?;
     Ok(())
 }
@@ -1123,4 +1214,100 @@ pub async fn mail_pgp_oeffentlich(
         .and_then(|p| p.pgp)
         .map(|k| k.oeffentlich)
         .ok_or_else(|| "This mailbox has no key of its own.".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn postfach(adresse: &str, passwort: &str) -> serde_json::Value {
+        let server = post::Server {
+            host: "mail.beispiel.test".into(),
+            port: 993,
+            sicherheit: post::Sicherheit::Ssl,
+        };
+        serde_json::to_value(Postfach {
+            konto: post::Konto {
+                adresse: adresse.into(),
+                anzeigename: String::new(),
+                imap: server.clone(),
+                smtp: server,
+                benutzer: adresse.into(),
+                passwort: passwort.into(),
+            },
+            ordner: post::Ordner {
+                eingang: "INBOX".into(),
+                ..Default::default()
+            },
+            pgp: None,
+        })
+        .unwrap()
+    }
+
+    fn passwoerter(ablage: &dyn Tokenspeicher) -> Vec<(String, String)> {
+        let roh = ablage.lesen().unwrap().unwrap();
+        serde_json::from_str::<Vec<Postfach>>(&roh)
+            .unwrap()
+            .into_iter()
+            .map(|p| (p.konto.adresse, p.konto.passwort))
+            .collect()
+    }
+
+    #[test]
+    fn ergaenzt_nur_fehlende_postfaecher() {
+        let o = tempfile::tempdir().unwrap();
+        let ablage = anyid_client::Dateispeicher::neu(o.path().join("postfach"));
+        assert_eq!(
+            ergaenzen_in(&ablage, &[postfach("a@beispiel.test", "eins")]).unwrap(),
+            1
+        );
+        // Dieselbe Adresse (auch anders geschrieben) ersetzt nichts; eine
+        // neue kommt dazu.
+        let drueben = [
+            postfach("A@Beispiel.test", "anders"),
+            postfach("b@beispiel.test", "zwei"),
+        ];
+        assert_eq!(ergaenzen_in(&ablage, &drueben).unwrap(), 1);
+        assert_eq!(
+            passwoerter(&ablage),
+            [
+                ("a@beispiel.test".to_string(), "eins".to_string()),
+                ("b@beispiel.test".to_string(), "zwei".to_string()),
+            ]
+        );
+        // Ein zweites Mal: nichts mehr.
+        assert_eq!(ergaenzen_in(&ablage, &drueben).unwrap(), 0);
+    }
+
+    #[test]
+    fn ersetzt_nur_vorhandene_postfaecher_in_ihrer_reihenfolge() {
+        let o = tempfile::tempdir().unwrap();
+        let ablage = anyid_client::Dateispeicher::neu(o.path().join("postfach"));
+        // Ohne Postfächer gibt es nichts zu ersetzen -- und nichts wird angelegt.
+        assert_eq!(
+            ersetzen_in(&ablage, &[postfach("a@beispiel.test", "neu")]).unwrap(),
+            0
+        );
+        assert!(ablage.lesen().unwrap().is_none());
+        ergaenzen_in(
+            &ablage,
+            &[
+                postfach("a@beispiel.test", "eins"),
+                postfach("b@beispiel.test", "zwei"),
+            ],
+        )
+        .unwrap();
+        let drueben = [
+            postfach("b@beispiel.test", "neu"),
+            postfach("c@beispiel.test", "drei"),
+        ];
+        assert_eq!(ersetzen_in(&ablage, &drueben).unwrap(), 1);
+        assert_eq!(
+            passwoerter(&ablage),
+            [
+                ("a@beispiel.test".to_string(), "eins".to_string()),
+                ("b@beispiel.test".to_string(), "neu".to_string()),
+            ]
+        );
+    }
 }

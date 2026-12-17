@@ -18,13 +18,13 @@ Here you will find descriptions and instructions for every module and feature of
 
 The app is a complete program that also works without any account or server: notes, calendar, storage, address book and messages then live only on this device. Whatever is not set up here or does not work, the app hides instead of showing it empty – the Openany channel for messages, for instance, only appears once the device is connected to openany.de.
 
-If you want to sync your data with openany.de, create an account in the settings under "Sync" or connect to an existing one; you pair with your other devices under "Nearby devices". After that, the header and the menu show a "Sync" button that spins while syncing.
+If you want to sync your data with openany.de, create an account in the settings under "Sync" or connect to an existing one; you link your other devices under "Nearby devices". After that, the header and the menu show a "Sync" button that spins while syncing.
 
 ### Creating an account
 
 You create an account on openany.de right in the app: in the settings under "Sync", tap "Create new account" and choose a name. Your device then solves a small computing puzzle that protects against accounts being created in bulk; it usually takes less than a minute. You need neither an email address nor a password.
 
-Then you accept the terms of use – only then is storage on openany.de available to you, 100 MB to start with. You connect further devices through a device that is already connected, using 6 digits (see “My devices”).
+Then you accept the terms of use – only then is storage on openany.de available to you, 100 MB to start with. You link further devices through a device that is already connected, using 6 digits (see “Linked devices”).
 
 Because your account has no password, a backup file is the only way back if you lose your only device. The app offers it to you right after creating the account; create it and keep it safe together with its passphrase (see “Backup in one file”).
 
@@ -288,7 +288,7 @@ Clicking a link takes you straight to its target: into the note, into the folder
 
 ### On openany.de or nearby only
 
-"+ Hub" creates a hub on this device. If the device is connected to openany.de, it goes there right away too – the list then shows a small cloud next to it. Whoever founded a hub switches this on and off under Settings → Sync → "Hubs on openany.de". Switched off, it syncs nearby only; on openany.de the hub, chat, planning and shares are deleted. With the cloud, you invite members by their openany name (owners only, and only people who have synced the app with openany.de at least once). Without it, you invite under "Invite a member nearby": Openany must be open on the other device, on the same Wi-Fi or hotspot, and both devices show the same six digits, which you compare and confirm. The hub is managed by the owner's devices; if there is only one, the app warns you – pair a second device of your own beforehand. When you delete a hub, this is first signed into its member list; only from that do the other members’ devices know it is gone. If openany.de reports a hub as deleted without this record, it stays on your device and keeps syncing nearby.
+"+ Hub" creates a hub on this device. If the device is connected to openany.de, it goes there right away too – the list then shows a small cloud next to it. Whoever founded a hub switches this on and off under Settings → Sync → "Hubs on openany.de". Switched off, it syncs nearby only; on openany.de the hub, chat, planning and shares are deleted. With the cloud, you invite members by their openany name (owners only, and only people who have synced the app with openany.de at least once). Without it, you invite under "Invite a member nearby": Openany must be open on the other device, on the same Wi-Fi or hotspot, and both devices show the same six digits, which you compare and confirm. The hub is managed by the owner's devices; if there is only one, the app warns you – link a second device of your own beforehand. When you delete a hub, this is first signed into its member list; only from that do the other members’ devices know it is gone. If openany.de reports a hub as deleted without this record, it stays on your device and keeps syncing nearby.
 
 Members share their own notes folders, folders and albums into the hub under "Share something", read-only at first. Notes folders can also be shared for editing: then only one person edits a note at a time, and it is saved on the device of the person who owns the folder – if that device is not nearby, the note stays read-only. The chat reaches everyone nearby at once, the others at the next sync. The board travels along the same way. The same applies to boards in such a folder; there everyone nearby draws at the same time.
 
@@ -302,7 +302,7 @@ You open your messages from the menu. With "Message" at the top right you write 
 
 Under every received message, "Reply" opens the editor with the sender already filled in, on the same channel the message came through. Long messages are collapsed; "Read more" shows them in full. The unread counter on the menu button shows whether something new is waiting.
 
-Direct messages are end-to-end encrypted: openany.de only stores unreadable data, and only your devices can read them. All your devices share one key for this. A new device shows 6 digits; you type them in on one that is already set up, and it is signed in and has the key. The key is also in your backup file. If you lose a device, revoke it in the settings under "My devices"; the key changes when you do. You can write to anyone who has opened the app at least once.
+Direct messages are end-to-end encrypted: openany.de only stores unreadable data, and only your devices can read them. All your devices share one key for this. A new device shows 6 digits; you type them in on one that is already set up, and it is signed in and has the key. The key is also in your backup file. If you lose a device, revoke it in the settings under "Linked devices"; the key changes when you do. You can write to anyone who has opened the app at least once.
 
 ### Searching and filtering
 
@@ -316,7 +316,7 @@ Over Matrix you can send files too: the paper clip in the compose field attaches
 
 ### Messages via Matrix
 
-In the app your device itself is the Matrix device. You sign in with an existing account in the settings under "Matrix accounts", and your messages are end-to-end encrypted between this device and the other person – openany.de does not read along. So that other Matrix apps such as Element trust this device, verify it there at the account: with the recovery key from Element, or – if your account has no backup yet – openany sets one up and shows you the new key once.
+In the app your device itself is the Matrix device. You sign in with an existing account in the settings under "Matrix accounts", and your messages are end-to-end encrypted between this device and the other person – openany.de does not read along. So that other Matrix apps such as Element trust this device, verify it there at the account: with the recovery key from Element, or – if your account has no backup yet – openany sets one up and shows you the new key once. Password and recovery key stay locked on this device and go into the backup.
 
 You can connect several Matrix accounts. Their messages share one timeline; new ones go from the default account, replies from the account the message arrived at, and "Make default" makes another account the default. If you delete a Matrix message, it disappears only on this device; it stays in the room.
 
@@ -386,23 +386,23 @@ Under "Appearance" you choose between two designs: "Clear" with squarer corners 
 
 ### Syncing with Openany
 
-Under "Sync" you connect the app to openany.de. If you have no account yet, create one with "Create new account" (see “Creating an account”). If you already have a connected device, you approve the new one on it with 6 digits (see “My devices”). An older account with a password is connected with "Connect to openany.de": the app shows a code that you enter and confirm on the anyid page in the browser. Connecting is optional: without a connection everything stays on this device, and "Disconnect" undoes it at any time without losing any data here.
+Under "Sync" you connect the app to openany.de. If you have no account yet, create one with "Create new account" (see “Creating an account”). If you already have a connected device, you link the new one with it using 6 digits (see “Linked devices”). An older account with a password is connected with "Connect to openany.de": the app shows a code that you enter and confirm on the anyid page in the browser. Connecting is optional: without a connection everything stays on this device, and "Disconnect" undoes it at any time without losing any data here.
 
 After that, "Sync" syncs in both directions and reports afterwards what was fetched, pushed or skipped. "Fetch everything again" downloads the whole stock again instead of just what is new; nothing is deleted in the process. It also syncs when you open it if the last sync was more than a quarter of an hour ago.
 
-With "Refresh in the background" the app syncs by itself roughly every hour – only with a connection and not on a low battery. On mobile data only the list comes, files and pictures only on Wi-Fi. On Wi-Fi it also tries paired nearby devices if Openany is running on them. On a computer Openany syncs every hour while it is running; with "Keep running in the background" it starts when you log in and stays as an icon in the menu bar when you close the window.
+With "Refresh in the background" the app syncs by itself roughly every hour – only with a connection and not on a low battery. On mobile data only the list comes, files and pictures only on Wi-Fi. On Wi-Fi it also tries linked nearby devices if Openany is running on them. On a computer Openany syncs every hour while it is running; with "Keep running in the background" it starts when you log in and stays as an icon in the menu bar when you close the window.
 
 ### Nearby devices
 
-Your own devices also sync with each other directly, without any server – as long as both are on the same Wi-Fi or hotspot and Openany is running on both. Under "Nearby devices" you find them with "Search" and connect them with "Pair": both devices show the same code, and on both you confirm that it matches. From then on they sync by themselves while Openany is running on both, and on every "Sync"; "Forget" undoes the pairing.
+Your own devices also sync with each other directly, without any server – as long as both are on the same Wi-Fi or hotspot and Openany is running on both. Under "Nearby devices" you find them with "Search" and link them with "Link": the device you tap on shows 6 digits, and you enter them on the other one. From then on they sync by themselves while Openany is running on both, and on every "Sync"; "Revoke" under "Linked devices" undoes the link. When linking, the other device also gets your mailboxes, Matrix accounts and settings. If any of that changes later, linked devices sync it nearby; access data never goes through openany.de.
 
-Under "Your name" you set how you appear to others nearby. That is the name under which people invite you into hubs – you as a person, not a single device; it applies to all your paired devices.
+Under "Your name" you set how you appear to others nearby. That is the name under which people invite you into hubs – you as a person, not a single device; it applies to all your linked devices.
 
-### My devices
+### Linked devices
 
-What you encrypt end-to-end can only be read by your devices; they share a key for this. A new device shows 6 digits, and you enter them here on a device that is already set up. If a device gets lost, you revoke it here; the key changes in the process. The key is also in your backup file.
+What you encrypt end-to-end can only be read by your devices; they share a key for this. A new device shows 6 digits, and you enter them here on a device that is already set up. If a device gets lost, you revoke it here; the key changes in the process. The key is also in your backup file. A revoked device keeps what it already has – change the passwords of your mailboxes and of Matrix then. openany also signs out its Matrix session if it is known.
 
-At the very bottom of “My devices” you delete your account on openany.de yourself – immediately and with everything stored there. To be safe, you type in your username. Hubs that still have other members you hand over to someone first.
+At the very bottom of “Linked devices” you delete your account on openany.de yourself – immediately and with everything stored there. To be safe, you type in your username. Hubs that still have other members you hand over to someone first.
 
 ### Confirming your account and staying active
 
@@ -420,9 +420,11 @@ Under "Storage on this device" you also see how much is on the server, split int
 
 ### Backup in one file
 
-Under "Backup", "Create backup" makes an encrypted file with everything Openany has on this device: notes, calendar, contacts, files, media, hubs, messages and your mailboxes including password and your own OpenPGP key. The app suggests a passphrase of six words; write it down and keep it apart from the file. Without it the file cannot be opened – not even by us.
+Under "Backup", "Create backup" makes an encrypted file with everything openany has on this device: notes, calendars, contacts, files, media, hubs, messages, your mailboxes with password and your own OpenPGP key, your Matrix accounts with password and recovery key, access to your account at openany.de and your settings down to the appearance. The app suggests a passphrase of six words; write it down and keep it apart from the file. Without it the file cannot be opened – not even by openany.
 
-"Restore backup" opens such a file on another device. It replaces everything that was there; afterwards the connection to openany.de is removed, and you pair nearby devices again. What identifies a device is not included.
+"Restore backup" opens such a file, on the same or another device. It replaces everything that was there, and afterwards the device is connected to your account again. It gets new access in the process: the file does not sign in a second time, and the device it came from can be connected again with the 6 digits. Create a new backup afterwards.
+
+With "Then empty this device", openany deletes everything on this device after saving – first the app reads the whole file once with your passphrase and only deletes if it opens. Files you put in "Download" yourself and photos in the gallery are not deleted. What is stored at openany.de stays there. With the file and the passphrase you restore everything.
 
 ### Notify immediately
 
@@ -436,7 +438,7 @@ If openany is closed or in the background and "Notify immediately" is on, a syst
 
 ### Credentials and keys in the vault
 
-What this device uses to identify itself to Openany and other devices is kept locked on the device; the key to it stays in the system keychain – the Keystore on Android, and on the computer the macOS Keychain, Windows Credential Manager or the Secret Service on Linux. Your mailbox passwords and your secret OpenPGP keys are kept there too. "Disconnect" only removes the credentials here – a device is revoked for good under “My devices”.
+What this device uses to identify itself to Openany and other devices is kept locked on the device; the key to it stays in the system keychain – the Keystore on Android, and on the computer the macOS Keychain, Windows Credential Manager or the Secret Service on Linux. Your mailbox passwords and your secret OpenPGP keys are kept there too. "Disconnect" only removes the credentials here – a device is revoked for good under “Linked devices”.
 
 ### New version
 

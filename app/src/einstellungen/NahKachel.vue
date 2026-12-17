@@ -1,14 +1,15 @@
 <script setup>
 /*
- * Die Kachel „Geräte in der Nähe" — finden, paaren und abgleichen im selben
- * WLAN oder Hotspot, ganz ohne Server. Dazu der Name dieses Geräts und der
- * eigene Name, unter dem man vor Ort eingeladen wird.
+ * Die Kachel „Geräte in der Nähe" — finden und paaren im selben WLAN oder
+ * Hotspot, ganz ohne Server. Dazu der Name dieses Geräts und der eigene Name,
+ * unter dem man vor Ort eingeladen wird. Die gepaarten Geräte stehen in
+ * „Meine Geräte" (docs/plan-koppeln.md, K1).
  */
-import { ref, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import { Radar } from 'lucide-vue-next';
-import { useNahAbgleich } from '../nahAbgleich';
+import { useNahAbgleich, nahFehlerText, koppelnAbfrage } from '../nahAbgleich';
 import HilfeLink from '@oberflaeche/base/HilfeLink.vue';
 
 const props = defineProps({ lage: { type: Object, default: null } });
@@ -25,9 +26,20 @@ const fehler = ref('');
  * auf jeder Seite erscheint.
  */
 const {
-    nah, fehler: nahFehler, laeuft: nahLaeuft, berichte: nahBerichte,
-    lesen: nahLesen, suchen: nahSuchen, paaren, vergessen, abgleichen: mitGeraetAbgleichen, offenMit,
+    nah, fehler: nahFehler, lesen: nahLesen, suchen: nahSuchen, koppeln, koppelnFehler, offenMit,
 } = useNahAbgleich();
+
+/** Scheitert schon die Anfrage, sagt das die Kennung aus `koppeln::grund`. */
+const KOPPELN_FEHLER = {
+    koppeln_gesperrt: 'app.dialog.koppelnDruebenGesperrt',
+    koppeln_aelter: 'app.dialog.koppelnAelter',
+    'grund:nicht_bestaetigt': 'app.bestaetigen.koppelnAbgebrochen',
+};
+const koppelnFehlerText = computed(() => {
+    const f = koppelnFehler.value;
+    if (!f) return '';
+    return KOPPELN_FEHLER[f.grund] ? t(KOPPELN_FEHLER[f.grund], { name: f.name }) : f.grund;
+});
 
 /*
  * DU ALS PERSON (lokale Mitgliedschaften). Hinter
@@ -46,6 +58,11 @@ const anfragenErlaubt = ref(false);
 async function anfragenLesen() {
     try { anfragenErlaubt.value = Boolean((await invoke('nah_anfragen')).erlaubt); } catch { /* bleibt aus */ }
 }
+// Ein gekoppeltes Gerät kann die Einstellung mitgebracht haben
+// (geheimnisse.rs); dann wächst der Zähler `direkt`.
+watch(() => nah.value?.direkt, (jetzt, vorher) => {
+    if (vorher !== undefined && jetzt !== vorher) anfragenLesen();
+});
 async function anfragenSetzen(e) {
     const an = Boolean(e.target.checked);
     try {
@@ -71,20 +88,6 @@ async function personennameSpeichern() {
     } catch (e) {
         nahFehler.value = String(e);
     }
-}
-
-async function nahAbgleichen(fingerabdruck) {
-    nahFehler.value = '';
-    try {
-        await mitGeraetAbgleichen(fingerabdruck);
-    } catch (e) {
-        nahFehler.value = String(e);
-    }
-}
-function zeitpunkt(iso) {
-    if (!iso) return '';
-    const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
 }
 
 /** Den Namen dieses Geräts speichern (Abschnitt „Geräte in der Nähe"). */
@@ -151,7 +154,7 @@ onMounted(() => {
         · {{ t('app.nah.personenId') }} <span class="font-mono">{{ nah.person.personen_id }}</span>
       </p>
     </template>
-    <p v-if="nah?.fehler" class="text-sm text-rose-600 dark:text-rose-400">{{ nah.fehler }}</p>
+    <p v-if="nah?.fehler" class="text-sm text-rose-600 dark:text-rose-400">{{ nah.fehler === 'grund:port_belegt' ? nahFehlerText(nah.fehler, t) : t('app.nah.ausMit', { fehler: nah.fehler }) }}</p>
     <p v-else-if="nah && !nah.laeuft" class="text-sm text-leise">{{ t('app.nah.startet') }}</p>
     <p v-if="nahFehler" class="text-sm text-rose-600 dark:text-rose-400">{{ nahFehler }}</p>
 
@@ -165,43 +168,15 @@ onMounted(() => {
           </span>
         </span>
         <span v-if="g.gepaart" class="text-xs font-bold text-marke shrink-0">{{ t('app.nah.gepaart') }}</span>
-        <button v-else-if="g.openany && !offenMit(g.fingerabdruck)" class="knopf shrink-0" @click="paaren(g.fingerabdruck)">{{ t('app.nah.paaren') }}</button>
+        <button v-else-if="g.openany && !offenMit(g.fingerabdruck)" class="knopf shrink-0" @click="koppeln(g.fingerabdruck, g.name, koppelnAbfrage(g.name, t))">{{ t('app.nah.koppeln') }}</button>
       </li>
     </ul>
     <p v-else-if="nah?.laeuft" class="text-sm text-leise">{{ t('app.nah.niemand') }}</p>
+    <p v-if="koppelnFehlerText" class="text-sm text-rose-600 dark:text-rose-400">{{ koppelnFehlerText }}</p>
     <div class="flex items-center gap-2">
       <button class="knopf" :disabled="!nah?.laeuft" @click="nahSuchen">{{ t('app.nah.suchen') }}</button>
     </div>
 
-    <template v-if="nah?.gepaarte?.length">
-      <h3 class="mt-4 text-sm font-extrabold text-schrift">{{ t('app.nah.gepaarteTitel') }}</h3>
-      <ul class="karte divide-y divide-linie md:max-w-[460px]">
-        <li v-for="g in nah.gepaarte" :key="'gepaart-' + g.fingerabdruck" class="px-4 py-3">
-          <div class="flex items-center gap-3">
-            <span class="w-2 h-2 rounded-full shrink-0" :class="g.da ? 'bg-emerald-500' : 'bg-slate-400'"></span>
-            <span class="min-w-0 flex-1">
-              <span class="block font-bold text-schrift truncate">{{ g.name }}</span>
-              <span class="block text-xs text-leise truncate">{{ g.da ? t('app.nah.inDerNaehe') : t('app.nah.nichtInDerNaehe') }} · <span class="font-mono">{{ g.fingerabdruck.slice(0, 12) }}</span></span>
-              <span v-if="g.letzter_lauf" class="block text-xs text-leise truncate">{{ t('app.nah.zuletzt', { zeit: zeitpunkt(g.letzter_lauf) }) }}</span>
-            </span>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 mt-2 pl-5">
-            <button class="knopf-wichtig" :disabled="!!nahLaeuft" @click="nahAbgleichen(g.fingerabdruck)">
-              {{ nahLaeuft === g.fingerabdruck ? t('app.allgemein.laeuft') : t('app.allgemein.jetztAbgleichen') }}
-            </button>
-            <button class="knopf" :disabled="!!nahLaeuft" @click="vergessen(g.fingerabdruck)">{{ t('app.nah.vergessen') }}</button>
-          </div>
-          <div v-if="nahBerichte[g.fingerabdruck]" class="mt-2 ml-5 text-sm text-fliess">
-            {{ t('app.nah.bericht', { geholt: nahBerichte[g.fingerabdruck].gezogen, geschickt: nahBerichte[g.fingerabdruck].geschoben }) }}<template v-if="nahBerichte[g.fingerabdruck].konflikte"> · {{ t('app.nah.berichtKonflikte', { count: nahBerichte[g.fingerabdruck].konflikte, name: g.name }, nahBerichte[g.fingerabdruck].konflikte) }}</template>
-            <p v-for="(anzahl, grund) in nahBerichte[g.fingerabdruck].uebersprungen_weil ?? {}" :key="grund" class="mt-1 text-leise">
-              {{ t('app.nah.uebersprungen', { grund, anzahl }) }}
-            </p>
-            <p v-for="f in nahBerichte[g.fingerabdruck].fehler" :key="f" class="mt-1 text-rose-600 dark:text-rose-400">{{ f }}</p>
-          </div>
-          <p v-else-if="g.letzter_fehler" class="mt-2 ml-5 text-sm text-rose-600 dark:text-rose-400">{{ g.letzter_fehler }}</p>
-        </li>
-      </ul>
-    </template>
     <p v-if="fehler" class="text-sm text-rose-600 dark:text-rose-400">{{ fehler }}</p>
   </div>
 </template>

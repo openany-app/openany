@@ -10,7 +10,11 @@
 //! Projekt gemeint war.
 //!
 //! **Der Ablauf** (A laedt ein, B wird eingeladen):
-//! 1. A fragt B an (`/openany/v1/einladung`): Projekt, Name, Zufall.
+//! 1. A fragt B an (`/openany/v1/einladung`): Projekt, Name und eine
+//!    ZUSAGE auf seine Zufallszahl -- deren Hash, nicht die Zahl selbst. B
+//!    antwortet mit seiner Zufallszahl.
+//!    Danach deckt A seine auf (`/einladung/aufdecken`); B prueft sie gegen
+//!    die Zusage.
 //! 2. Beide zeigen den Code; beide bestaetigen am Geraet.
 //! 3. A fragt nach (`/einladung/stand`); hat B bestaetigt, kommt B's Person
 //!    mit.
@@ -18,6 +22,13 @@
 //!    der eigenen Person (`/einladung/aufnahme`).
 //! 5. B prueft die Liste SELBST -- gilt sie, steht B darin, kam sie von dem
 //!    Geraet, das B bestaetigt hat? -- und legt das Projekt an.
+//!
+//! **Warum die Zusage (docs/plan-koppeln.md, K4b).** Ohne sie sah B die
+//! Zufallszahl von A, bevor B die eigene waehlte. Wer im WLAN dazwischensass,
+//! stand A gegenueber an B's Stelle: Er kannte A's Zahl und den Code, den B
+//! zeigte, und konnte seine Antwort an A so lange neu waehlen, bis A
+//! dieselben Ziffern zeigte -- eine Million Versuche, Sekunden. Mit der Zusage
+//! muss er antworten, bevor er A's Zahl kennt, und trifft mit 1 zu 1 000 000.
 
 use crate::mitglieder::{Mitglied, MitgliedFehler, Mitgliederliste, MITGLIED};
 use crate::paaren::Rolle;
@@ -90,6 +101,20 @@ pub struct OffeneEinladung {
     pub person: Option<Person>,
     #[serde(skip)]
     seit: Instant,
+    /// B: bis A seine Zufallszahl aufdeckt -- die Zusage und die eigene
+    /// Zahl. Solange gibt es keinen Code, und die Einladung bleibt
+    /// unsichtbar.
+    #[serde(skip)]
+    zusage: Option<(String, String)>,
+}
+
+/// Die Zusage auf eine Zufallszahl: ihr Hash, hexadezimal.
+pub fn zusage(zufall: &str) -> String {
+    let mut h = Sha256::new();
+    h.update(b"openany-einladung-zusage-v1");
+    h.update([0x1f]);
+    h.update(zufall.as_bytes());
+    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
 #[derive(Debug, Default)]
@@ -123,37 +148,50 @@ impl Einladungen {
             dort_bestaetigt: false,
             person: None,
             seit: Instant::now(),
+            zusage: None,
         };
         self.offen.insert(fp_anderer.to_string(), e.clone());
         e
     }
 
-    /// B: Eine Einladung kam herein.
-    #[allow(clippy::too_many_arguments)]
+    /// B: Eine Einladung kam herein -- noch ohne Code, bis A aufdeckt.
     pub fn eingang(
         &mut self,
         fp_anderer: &str,
         name: &str,
-        fp_ich: &str,
-        anfrage: &Anfrage,
+        anfrage: &Leitung,
         zufall_antwort: &str,
-    ) -> OffeneEinladung {
-        let code = einladungscode(
-            fp_anderer,
-            fp_ich,
-            &anfrage.zufall,
-            zufall_antwort,
-            &anfrage.projekt,
-        );
+    ) {
         self.neu(
             fp_anderer,
             name,
             &anfrage.projekt,
             &anfrage.projekt_name,
             &anfrage.von,
-            code,
+            String::new(),
             Rolle::Gefragt,
-        )
+        );
+        if let Some(e) = self.offen.get_mut(fp_anderer) {
+            e.zusage = Some((anfrage.zusage.clone(), zufall_antwort.to_string()));
+        }
+    }
+
+    /// B: A deckt seine Zufallszahl auf. Passt sie zur Zusage, steht der
+    /// Code fest; sonst ist die Einladung verworfen.
+    pub fn aufdecken(&mut self, fp_anderer: &str, fp_ich: &str, zufall: &str) -> bool {
+        self.aufraeumen();
+        let Some(e) = self.offen.get_mut(fp_anderer) else {
+            return false;
+        };
+        let Some((versprochen, zufall_antwort)) = e.zusage.take() else {
+            return false;
+        };
+        if zusage(zufall) != versprochen {
+            self.offen.remove(fp_anderer);
+            return false;
+        }
+        e.code = einladungscode(fp_anderer, fp_ich, zufall, &zufall_antwort, &e.projekt);
+        true
     }
 
     /// A: B hat geantwortet.
@@ -186,7 +224,7 @@ impl Einladungen {
 
     pub fn hier_bestaetigen(&mut self, fp: &str) -> Option<&OffeneEinladung> {
         self.aufraeumen();
-        let e = self.offen.get_mut(fp)?;
+        let e = self.offen.get_mut(fp).filter(|e| e.zusage.is_none())?;
         e.hier_bestaetigt = true;
         Some(e)
     }
@@ -202,12 +240,16 @@ impl Einladungen {
 
     pub fn get(&mut self, fp: &str) -> Option<&OffeneEinladung> {
         self.aufraeumen();
-        self.offen.get(fp)
+        self.offen.get(fp).filter(|e| e.zusage.is_none())
     }
 
     pub fn alle(&mut self) -> Vec<OffeneEinladung> {
         self.aufraeumen();
-        self.offen.values().cloned().collect()
+        self.offen
+            .values()
+            .filter(|e| e.zusage.is_none())
+            .cloned()
+            .collect()
     }
 
     pub fn entfernen(&mut self, fp: &str) -> Option<OffeneEinladung> {
@@ -229,12 +271,43 @@ pub struct Anfrage {
     pub von: String,
     /// Der Name des einladenden Geraets.
     pub geraet: String,
+    /// Bleibt hier: Hinueber geht erst die Zusage darauf ([`Leitung`]),
+    /// die Zahl selbst erst nach B's Antwort.
     pub zufall: String,
+}
+
+/// Was von [`Anfrage`] ueber die Leitung geht: statt der Zufallszahl die
+/// Zusage darauf.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Leitung {
+    pub projekt: String,
+    pub projekt_name: String,
+    pub von: String,
+    pub geraet: String,
+    pub zusage: String,
+}
+
+impl From<&Anfrage> for Leitung {
+    fn from(a: &Anfrage) -> Self {
+        Self {
+            projekt: a.projekt.clone(),
+            projekt_name: a.projekt_name.clone(),
+            von: a.von.clone(),
+            geraet: a.geraet.clone(),
+            zusage: zusage(&a.zufall),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Antwort {
     pub geraet: String,
+    pub zufall: String,
+}
+
+/// A deckt seine Zufallszahl auf.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Aufdecken {
     pub zufall: String,
 }
 
@@ -307,6 +380,31 @@ mod tests {
     }
 
     #[test]
+    fn eine_falsche_aufdeckung_verwirft_die_einladung() {
+        let anfrage = Anfrage {
+            projekt: "p1".into(),
+            projekt_name: "Garten".into(),
+            von: "Anna".into(),
+            geraet: "Telefon".into(),
+            zufall: "za".into(),
+        };
+        let mut bei_ben = Einladungen::default();
+        bei_ben.eingang("AAAA", "Telefon", &Leitung::from(&anfrage), "zb");
+        // Wer dazwischensitzt und seine Zahl erst jetzt waehlt, faellt auf.
+        assert!(!bei_ben.aufdecken("AAAA", "BBBB", "andere"));
+        assert!(!bei_ben.aufdecken("AAAA", "BBBB", "za"), "verworfen");
+        assert!(bei_ben.alle().is_empty());
+
+        // Richtig aufgedeckt: derselbe Code wie bei A.
+        bei_ben.eingang("AAAA", "Telefon", &Leitung::from(&anfrage), "zb");
+        assert!(bei_ben.aufdecken("AAAA", "BBBB", "za"));
+        let mut bei_anna = Einladungen::default();
+        let a = bei_anna.ausgang("BBBB", "Telefon", "AAAA", &anfrage, "zb");
+        assert_eq!(bei_ben.alle()[0].code, a.code);
+        assert!(!bei_ben.aufdecken("AAAA", "BBBB", "za"), "nur einmal");
+    }
+
+    #[test]
     fn b_nimmt_nur_den_eigenen_beitritt_von_der_einladenden_an() {
         let anna_tel = Identitaet::erzeugen().unwrap();
         let ben_tel = Identitaet::erzeugen().unwrap();
@@ -325,10 +423,13 @@ mod tests {
         bei_ben.eingang(
             &anna_tel.fingerabdruck,
             "Telefon",
-            &ben_tel.fingerabdruck,
-            &anfrage,
+            &Leitung::from(&anfrage),
             "zb",
         );
+        // Vor dem Aufdecken: unsichtbar, nicht zu bestaetigen.
+        assert!(bei_ben.alle().is_empty());
+        assert!(bei_ben.hier_bestaetigen(&anna_tel.fingerabdruck).is_none());
+        assert!(bei_ben.aufdecken(&anna_tel.fingerabdruck, &ben_tel.fingerabdruck, "za"));
 
         let mut liste = Mitgliederliste::gruenden(&anna_tel, &anna, "p1").unwrap();
         liste

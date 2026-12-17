@@ -8,6 +8,7 @@ import { raenderBeobachten } from './raender';
 import { projektUmgebungSetzen } from '@oberflaeche/projekte/umgebung';
 import { projektApi } from './quellen/projektApi';
 import { downloadsAufsGeraet } from './aufsGeraet';
+import { webspeicherBegleiten } from './webspeicher';
 
 // Die Projekt-Ansichten der Webapp (packages/oberflaeche/projekte) laufen
 // auch hier -- ihr `api` beantwortet die App selbst aus dem lokalen Speicher
@@ -30,6 +31,8 @@ raenderBeobachten();
 // Downloads der Oberfläche (PDF, Markdown) aufs Gerät statt ins Leere,
 // Bilder aus dem Board in die Medien.
 downloadsAufsGeraet();
+// Aussehen, Sprache & Co. reisen zu gekoppelten Geräten mit (webspeicher.js).
+webspeicherBegleiten();
 
 const app = createApp(App);
 app.use(i18n);

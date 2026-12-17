@@ -86,8 +86,8 @@ onMounted(async () => {
         <h2 class="mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.abgleich') }}</h2>
         <div class="randlos-stapel grid grid-cols-1 lg:grid-cols-2 gap-6">
           <AbgleichKachel :lage="lage" @lage-geaendert="emit('lage-geaendert')" />
-          <NahKachel :lage="lage" @lage-geaendert="emit('lage-geaendert')" />
           <NachrichtenschluesselKachel class="lg:col-span-2" @lage-geaendert="emit('lage-geaendert')" />
+          <NahKachel :lage="lage" @lage-geaendert="emit('lage-geaendert')" />
           <SicherheitsnummernKachel class="lg:col-span-2" />
           <MeldungenKachel />
         </div>

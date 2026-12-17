@@ -174,12 +174,14 @@ impl Einstellungen {
 
     /// Ein Geraetename, der nie leer ist: Er steht drueben in zwei Listen, und
     /// ein namenloser Eintrag ist einer, den niemand widerrufen mag, weil
-    /// niemand weiss, was er ist.
+    /// niemand weiss, was er ist. Ohne eigenen Namen der des Systems -- nicht
+    /// „Dieses Geraet": Auf einem anderen Geraet laese sich das wie das
+    /// eigene (docs/plan-koppeln.md, K1).
     pub fn name(&self) -> String {
         let name = self.geraetename.trim();
 
         if name.is_empty() {
-            "Dieses Gerät".to_string()
+            systemname().to_string()
         } else {
             name.to_string()
         }
@@ -271,6 +273,51 @@ impl Einstellungen {
 
         std::fs::write(pfad, serde_json::to_string_pretty(self)?)
     }
+}
+
+/// Der Name nach System, solange niemand einen eigenen vergeben hat.
+pub(crate) fn systemname() -> &'static str {
+    if cfg!(target_os = "android") {
+        "Android-Gerät"
+    } else if cfg!(target_os = "ios") {
+        if ios_ist_ipad() {
+            "iPad"
+        } else {
+            "iPhone"
+        }
+    } else if cfg!(target_os = "macos") {
+        "Mac"
+    } else if cfg!(target_os = "windows") {
+        "Windows-PC"
+    } else {
+        "Linux-PC"
+    }
+}
+
+/// `hw.machine` heisst auf dem iPad „iPad13,1“, auf dem iPhone „iPhone15,2“;
+/// im Simulator steht das Modell in `SIMULATOR_MODEL_IDENTIFIER`.
+#[cfg(target_os = "ios")]
+fn ios_ist_ipad() -> bool {
+    if let Ok(m) = std::env::var("SIMULATOR_MODEL_IDENTIFIER") {
+        return m.starts_with("iPad");
+    }
+    let mut puffer = [0u8; 64];
+    let mut laenge = puffer.len();
+    let ok = unsafe {
+        libc::sysctlbyname(
+            c"hw.machine".as_ptr(),
+            puffer.as_mut_ptr().cast(),
+            &mut laenge,
+            std::ptr::null_mut(),
+            0,
+        )
+    } == 0;
+    ok && puffer[..laenge].starts_with(b"iPad")
+}
+
+#[cfg(not(target_os = "ios"))]
+fn ios_ist_ipad() -> bool {
+    false
 }
 
 #[cfg(test)]

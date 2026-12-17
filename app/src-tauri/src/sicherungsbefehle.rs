@@ -3,10 +3,16 @@
 //!
 //! ## Was mitkommt und was nicht
 //!
-//! **Mit:** die Datenbank (Notizen, Kalender, Kontakte, Dateien, Galerie,
-//! Projekte, Nachrichten, Mails, PGP-Schluessel der Kontakte), die Inhalte,
-//! die hier liegen, die Listen der Nachrichten vor Ort und das E-Mail-
-//! Postfach samt Passwort und eigenem PGP-Schluessel.
+//! **Mit:** alles, was [`crate::datenordner`] zum Sichern einordnet -- die
+//! Datenbank (Notizen, Kalender, Kontakte, Dateien, Galerie, Projekte,
+//! Nachrichten, Mails, PGP-Schluessel der Kontakte), die Inhalte, die hier
+//! liegen, der Tresor (Postfach samt Passwort und eigenem PGP-Schluessel,
+//! Geraete- und Kontoschluessel, Matrix-Sitzungen, Identitaet fuer Geraete
+//! in der Naehe), die Matrix-Speicher, die Einstellungen und die
+//! Zustandsdateien (docs/plan-sichern-und-leeren.md). Dazu der Webspeicher
+//! der Oberflaeche (Aussehen, Sprache, Brief-Absender, ausgeblendete
+//! Kalender): Ihn reicht die Oberflaeche beim Anlegen herein, und nach dem
+//! Einspielen holt sie ihn einmal ab ([`webspeicher_abholen`]).
 //!
 //! **Der anyid-Ausweis kommt mit** (docs/plan-registrierung-app.md, A2),
 //! samt den Adressen von openany und anyid: Ohne Passwort ist die Datei der
@@ -17,9 +23,12 @@
 //! damit ein Generalschluessel -- die Oberflaeche sagt das.
 //!
 //! **Nicht mit:** der openany-Schluessel (er wird nach dem Tausch neu
-//! geholt), die Matrix-Sitzung, die Identitaet fuer Geraete in der Naehe,
-//! die gepaarten Geraete und die Einstellungen dieses Geraets -- sie „reisen
-//! nicht mit" (einstellungen.rs).
+//! geholt), Zwischenspeicher und verwaiste Dateien.
+//!
+//! **Einspielen stellt dasselbe Geraet wieder her:** Eine vollstaendige
+//! Sicherung (Marke [`VOLLSTAENDIG`]) ersetzt alles, auch Identitaet, Paare,
+//! Matrix und Einstellungen. Eine aeltere ersetzt nur, was damals mitkam
+//! ([`ALTE_DATEIEN`]); das Uebrige behaelt das Geraet von sich.
 //!
 //! ## Einspielen heisst ersetzen
 //!
@@ -30,6 +39,7 @@
 //! Ausweis mit, gehoert das Geraet danach zu dessen Konto; sonst ist es von
 //! openany.de getrennt, denn die Daten koennen von einem anderen stammen.
 
+use crate::datenordner::{MATRIX_SITZUNG, POSTFACH};
 use crate::einstellungen::Einstellungen;
 use crate::fehler;
 use crate::{tresor, Zustand};
@@ -43,15 +53,12 @@ use std::sync::Arc;
 const NEU: &str = ".sicherung-neu";
 /// Steht diese Datei im Ordner, ist er bestaetigt.
 const BEREIT: &str = "BEREIT";
-/// Das Postfach, im Archiv unverschluesselt -- die Datei selbst ist es.
-const POSTFACH: &str = "geheim/postfach.json";
-/// Die Nachrichtenschluessel (direktpost.rs) -- ebenso. Mit ihnen liest ein
-/// eingespieltes Geraet den bisherigen verschluesselten Verlauf.
-const NACHRICHTENSCHLUESSEL: &str = "geheim/nachrichten-schluessel.json";
-/// Der Konto-Schluessel der Nachrichten samt frueheren Fassungen (Konto-Modell).
-const NACHRICHTENKONTO: &str = "geheim/nachrichten-konto.json";
 /// Der anyid-Ausweis und wohin er gehoert ([`Anmeldung`]).
 const ANMELDUNG: &str = "geheim/anmeldung.json";
+/// Der Webspeicher der Oberflaeche, Schluessel und Wert.
+const WEBSPEICHER: &str = "webspeicher.json";
+
+type Webspeicher = std::collections::BTreeMap<String, String>;
 
 /// Was die Datei braucht, um das Konto wieder zu verbinden.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -62,16 +69,21 @@ struct Anmeldung {
     kontoname: String,
 }
 
-/// Was aus `nah/` mitkommt. NICHT `identitaet.json` (das Geraet) und nicht
-/// `gepaart.json` (die Paare dieses Geraets).
-const NAH: &[&str] = &[
-    "absender.json",
-    "blockiert.json",
-    "postausgang.json",
-    "angenommen.json",
-    "anfragen.json",
-    "abgelehnt.json",
-    "einstellungen.json",
+/// Steht in jeder Sicherung, die alles aus [`crate::datenordner`] enthaelt.
+/// Ohne sie ist die Datei aelter, und Einspielen ersetzt nur, was damals
+/// mitkam ([`ALTE_DATEIEN`]).
+const VOLLSTAENDIG: &str = "vollstaendig";
+
+/// Was eine aeltere Sicherung an Dateien mitbrachte.
+const ALTE_DATEIEN: &[&str] = &[
+    "nah/absender.json",
+    "nah/blockiert.json",
+    "nah/postausgang.json",
+    "nah/angenommen.json",
+    "nah/anfragen.json",
+    "nah/abgelehnt.json",
+    "nah/einstellungen.json",
+    "postausgang-openany.json",
 ];
 
 fn ablage(ordner: &Path, name: &str) -> Box<dyn Tokenspeicher + Send + Sync> {
@@ -94,6 +106,9 @@ pub struct Angelegt {
     pfad: String,
     name: String,
     groesse: u64,
+    /// Steckt der Zugang zum Konto darin? Dann sagt die Rueckfrage vor dem
+    /// Leeren, dass bei openany.de alles bleibt.
+    mit_anmeldung: bool,
 }
 
 /// Die Datei im Zwischenspeicher anlegen. Wohin sie dann geht, entscheidet
@@ -104,6 +119,7 @@ pub async fn sicherung_anlegen(
     app: tauri::AppHandle,
     zustand: tauri::State<'_, Arc<Zustand>>,
     passphrase: String,
+    webspeicher: Option<Webspeicher>,
 ) -> Result<Angelegt, String> {
     // Die Nummer dieser Plattform (tauri.android.conf.json usw.), nicht die
     // aus Cargo.toml -- jede Plattform zaehlt fuer sich.
@@ -120,15 +136,6 @@ pub async fn sicherung_anlegen(
         .abbild_schreiben(&abbild)
         .map_err(fehler)?;
 
-    let postfach = ablage(&zustand.ordner, "postfach")
-        .lesen()
-        .map_err(fehler)?;
-    let nachrichtenschluessel = ablage(&zustand.ordner, crate::direktpost::TRESOR)
-        .lesen()
-        .map_err(fehler)?;
-    let nachrichtenkonto = ablage(&zustand.ordner, crate::direktpost::TRESOR_KONTO)
-        .lesen()
-        .map_err(fehler)?;
     let einstellungen = zustand.einstellungen.lock().await.clone();
     let geraet = einstellungen.name();
     let anmeldung = match ablage(&zustand.ordner, "anyid-ausweis")
@@ -146,6 +153,11 @@ pub async fn sicherung_anlegen(
         ),
         _ => None,
     };
+    let mit_anmeldung = anmeldung.is_some();
+    let webspeicher = match webspeicher {
+        Some(w) => Some(serde_json::to_vec(&w).map_err(fehler)?),
+        None => None,
+    };
     let ordner = zustand.ordner.clone();
     let name = format!(
         "openany-backup-{}.age",
@@ -156,30 +168,16 @@ pub async fn sicherung_anlegen(
     let ergebnis = tauri::async_runtime::spawn_blocking({
         let ziel = ziel.clone();
         let abbild = abbild.clone();
+        let arbeit_hier = arbeit.clone();
         move || -> Result<u64, String> {
+            let (mut beilagen, mehr) = sammeln(&ordner, &arbeit_hier)?;
             let mut dateien = vec![("openany.sqlite".to_string(), abbild)];
-            dateien.extend(inhalte(&ordner.join("inhalte")));
-            for n in NAH {
-                let p = ordner.join("nah").join(n);
-                if p.is_file() {
-                    dateien.push((format!("nah/{n}"), p));
-                }
-            }
-            let p = ordner.join("postausgang-openany.json");
-            if p.is_file() {
-                dateien.push(("postausgang-openany.json".into(), p));
-            }
-            let mut beilagen: Vec<(String, Vec<u8>)> = postfach
-                .map(|t| vec![(POSTFACH.to_string(), t.into_bytes())])
-                .unwrap_or_default();
-            if let Some(t) = nachrichtenschluessel {
-                beilagen.push((NACHRICHTENSCHLUESSEL.to_string(), t.into_bytes()));
-            }
-            if let Some(t) = nachrichtenkonto {
-                beilagen.push((NACHRICHTENKONTO.to_string(), t.into_bytes()));
-            }
+            dateien.extend(mehr);
             if let Some(a) = anmeldung {
                 beilagen.push((ANMELDUNG.to_string(), a));
+            }
+            if let Some(w) = webspeicher {
+                beilagen.push((WEBSPEICHER.to_string(), w));
             }
 
             let datei = std::io::BufWriter::new(std::fs::File::create(&ziel).map_err(fehler)?);
@@ -209,7 +207,35 @@ pub async fn sicherung_anlegen(
         pfad: ziel.to_string_lossy().to_string(),
         name,
         groesse,
+        mit_anmeldung,
     })
+}
+
+/// Was neben der Datenbank und der Anmeldung in die Datei kommt: der
+/// Tresor als Beilagen (im Archiv im Klartext, die Datei selbst ist
+/// verschluesselt), die Marke [`VOLLSTAENDIG`], die Inhalte, die Dateien
+/// aus [`crate::datenordner::DATEIEN`] und die Matrix-Speicher als Abbild.
+type Beilagen = Vec<(String, Vec<u8>)>;
+type Dateien = Vec<(String, PathBuf)>;
+
+fn sammeln(ordner: &Path, arbeit: &Path) -> Result<(Beilagen, Dateien), String> {
+    let mut beilagen = Vec::new();
+    for (pfad, archiv) in crate::datenordner::TRESOR {
+        if let Some(t) = tresor::ablage(ordner.join(pfad)).lesen().map_err(fehler)? {
+            beilagen.push((archiv.to_string(), t.into_bytes()));
+        }
+    }
+    beilagen.push((VOLLSTAENDIG.to_string(), Vec::new()));
+
+    let mut dateien = inhalte(&ordner.join("inhalte"));
+    for n in crate::datenordner::DATEIEN {
+        let p = ordner.join(n);
+        if p.is_file() {
+            dateien.push((n.to_string(), p));
+        }
+    }
+    dateien.extend(crate::datenordner::matrix_dateien(ordner, arbeit)?);
+    Ok((beilagen, dateien))
 }
 
 /// Alles unter `inhalte/`, ohne halbe Ladungen (`.laden`).
@@ -333,6 +359,84 @@ pub async fn sicherung_verwerfen(zustand: tauri::State<'_, Arc<Zustand>>) -> Res
     Ok(())
 }
 
+/// Eine Sicherung ganz lesen, bevor das Geraet geleert wird
+/// (docs/plan-sichern-und-leeren.md, S4): Passphrase, jedes Stueck, und dass
+/// sie vollstaendig ist und die Datenbank traegt. Ausgepackt wird nichts.
+/// Die Oberflaeche prueft die eigene Kopie vor dem Weitergeben und am
+/// Schreibtisch dazu die Datei, wo sie gespeichert wurde.
+#[tauri::command]
+pub async fn sicherung_pruefen(pfad: String, passphrase: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let datei = std::io::BufReader::new(std::fs::File::open(&pfad).map_err(fehler)?);
+        let (_, namen) = openany_sicherung::pruefen(datei, &passphrase).map_err(fehler)?;
+        let hat = |n: &str| namen.iter().any(|x| x == n);
+        if !hat("openany.sqlite") || !hat(VOLLSTAENDIG) {
+            return Err(openany_sicherung::SicherungFehler::KeineSicherung.to_string());
+        }
+        Ok(())
+    })
+    .await
+    .map_err(fehler)?
+}
+
+/// Das Geraet leeren -- erst nach der Rueckfrage, und nur, wenn die
+/// Oberflaeche die Sicherung vorher geprueft hat. Vorgemerkt wird hier
+/// ([`crate::datenordner::leeren_vormerken`], das Konto im Telefon geht
+/// sofort), geleert beim Start. Cache und Verlauf der Webansicht gehen
+/// jetzt, ihren localStorage leert die Oberflaeche nach dem Neustart
+/// ([`webspeicher_abholen`]). Auf dem Schreibtisch startet die Schale gleich neu,
+/// auf Android tut das die Oberflaeche (`openanyAblage.neuStarten`).
+#[tauri::command]
+pub async fn geraet_leeren(
+    app: tauri::AppHandle,
+    zustand: tauri::State<'_, Arc<Zustand>>,
+) -> Result<(), String> {
+    use tauri::Manager;
+    crate::datenordner::leeren_vormerken(&zustand.ordner).map_err(fehler)?;
+    for (_, fenster) in app.webview_windows() {
+        let _ = fenster.clear_all_browsing_data();
+    }
+
+    #[cfg(not(target_os = "android"))]
+    app.restart();
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        Ok(())
+    }
+}
+
+/// Was die Oberflaeche nach diesem Start in ihren Webspeicher (localStorage)
+/// schreiben soll -- einmal, danach `None`:
+///
+/// - eingespielt: die Werte aus der Sicherung,
+/// - geleert: nichts (eine leere Liste),
+/// - sonst `None`, und der Webspeicher bleibt, wie er ist.
+///
+/// Die Oberflaeche leert ihn dann selbst und laedt neu. Vor dem Neustart
+/// ginge es nicht: Android schreibt ihn verzoegert auf die Platte, und das
+/// Beenden kaeme dem zuvor.
+#[tauri::command]
+pub async fn webspeicher_abholen(
+    zustand: tauri::State<'_, Arc<Zustand>>,
+) -> Result<Option<Webspeicher>, String> {
+    Ok(webspeicher_nehmen(
+        &zustand.ordner,
+        zustand
+            .geleert
+            .swap(false, std::sync::atomic::Ordering::Relaxed),
+    ))
+}
+
+fn webspeicher_nehmen(ordner: &Path, geleert: bool) -> Option<Webspeicher> {
+    let p = ordner.join(crate::datenordner::WEBSPEICHER);
+    let eingespielt = std::fs::read(&p)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Webspeicher>(&b).ok());
+    let _ = std::fs::remove_file(&p);
+    eingespielt.or(geleert.then(Webspeicher::new))
+}
+
 /// Bestaetigt: beim naechsten Start ersetzt sie das Bisherige. Auf dem
 /// Schreibtisch startet das Programm gleich neu; auf Android tut das die
 /// Oberflaeche (`openanyAblage.neuStarten`).
@@ -367,53 +471,62 @@ pub fn einspielen_falls_bereit(ordner: &Path) -> std::io::Result<()> {
         return std::fs::remove_dir_all(&neu);
     }
 
-    // Das Postfach zuerst in den Tresor -- und die Klartextdatei sofort fort.
-    let postfach = ablage(ordner, "postfach");
-    let klartext = neu.join(POSTFACH);
-    match std::fs::read_to_string(&klartext) {
-        Ok(t) => {
-            postfach.schreiben(&t)?;
-            let _ = std::fs::remove_file(&klartext);
-        }
-        Err(_) => postfach.vergessen()?,
-    }
+    let vollstaendig = neu.join(VOLLSTAENDIG).is_file();
 
-    // Ebenso die Nachrichtenschluessel. Fehlen sie in der Sicherung (aelter
-    // als Schritt 2), bleiben die bisherigen dieses Geraets; was beim Server
-    // gemeldet ist, meldet die naechste Kopplung neu (direktpost.json fort).
-    for (name, datei) in [
-        (crate::direktpost::TRESOR, NACHRICHTENSCHLUESSEL),
-        (crate::direktpost::TRESOR_KONTO, NACHRICHTENKONTO),
-    ] {
-        let klartext = neu.join(datei);
-        if let Ok(t) = std::fs::read_to_string(&klartext) {
-            ablage(ordner, name).schreiben(&t)?;
-            let _ = std::fs::remove_file(&klartext);
-        }
-    }
-    let _ = std::fs::remove_file(ordner.join("direktpost.json"));
-
-    // Was dieses Geraet ausweist, gilt fuer die bisherigen Daten: fort.
-    for name in ["anyid-ausweis", "openany-schluessel", "matrix-sitzung"] {
-        let _ = ablage(ordner, name).vergessen();
-    }
-    if let Ok(liste) = std::fs::read_dir(ordner) {
-        for e in liste.flatten() {
-            if e.file_name().to_string_lossy().starts_with("matrix-") && e.path().is_dir() {
-                let _ = std::fs::remove_dir_all(e.path());
+    // Der Tresor zuerst -- und jede Klartextdatei sofort fort. Fehlt ein
+    // Eintrag in einer vollstaendigen Sicherung, hatte das Geraet ihn nicht:
+    // fort. In einer aelteren fehlt manches nur, weil es damals nicht
+    // mitkam: Dann bleibt das Eigene dieses Geraets -- ausser beim Postfach
+    // und bei Matrix, die schon immer ersetzt bzw. verworfen wurden.
+    for (pfad, archiv) in crate::datenordner::TRESOR {
+        let ziel = tresor::ablage(ordner.join(pfad));
+        let klartext = neu.join(archiv);
+        match std::fs::read_to_string(&klartext) {
+            Ok(t) => {
+                ziel.schreiben(&t)?;
+                let _ = std::fs::remove_file(&klartext);
+            }
+            Err(_) => {
+                if vollstaendig || *archiv == POSTFACH || *archiv == MATRIX_SITZUNG {
+                    let _ = ziel.vergessen();
+                }
             }
         }
     }
 
+    // Der Ausweis kommt unten aus der Anmeldung; der openany-Schluessel wird
+    // nach dem Tausch neu geholt.
+    for name in ["anyid-ausweis", "openany-schluessel"] {
+        let _ = ablage(ordner, name).vergessen();
+    }
+
     // Das Bisherige fort ...
+    let dateien: &[&str] = if vollstaendig {
+        crate::datenordner::DATEIEN
+    } else {
+        ALTE_DATEIEN
+    };
     for n in ["", "-wal", "-shm", "-journal"] {
         let _ = std::fs::remove_file(ordner.join(format!("openany.sqlite{n}")));
     }
     let _ = std::fs::remove_dir_all(ordner.join("inhalte"));
-    for n in NAH {
-        let _ = std::fs::remove_file(ordner.join("nah").join(n));
+    for n in crate::datenordner::matrix_ordner(ordner) {
+        let _ = std::fs::remove_dir_all(ordner.join(n));
     }
-    let _ = std::fs::remove_file(ordner.join("postausgang-openany.json"));
+    for n in dateien {
+        let _ = std::fs::remove_file(ordner.join(n));
+    }
+    if !vollstaendig {
+        // Was beim Server gemeldet ist, meldet die naechste Kopplung neu.
+        let _ = std::fs::remove_file(ordner.join("direktpost.json"));
+    }
+    // Der Webspeicher wartet auf die Oberflaeche. Eine Sicherung ohne ihn
+    // laesst den bisherigen, wie er ist.
+    let webspeicher = ordner.join(crate::datenordner::WEBSPEICHER);
+    let _ = std::fs::remove_file(&webspeicher);
+    if neu.join(WEBSPEICHER).is_file() {
+        std::fs::rename(neu.join(WEBSPEICHER), &webspeicher)?;
+    }
 
     // ... und das Neue an seine Stelle.
     for n in ["", "-wal", "-shm"] {
@@ -425,21 +538,22 @@ pub fn einspielen_falls_bereit(ordner: &Path) -> std::io::Result<()> {
     if neu.join("inhalte").is_dir() {
         std::fs::rename(neu.join("inhalte"), ordner.join("inhalte"))?;
     }
-    std::fs::create_dir_all(ordner.join("nah"))?;
-    for n in NAH {
-        let q = neu.join("nah").join(n);
-        if q.is_file() {
-            std::fs::rename(&q, ordner.join("nah").join(n))?;
+    if vollstaendig {
+        for n in crate::datenordner::matrix_ordner(&neu) {
+            std::fs::rename(neu.join(&n), ordner.join(&n))?;
         }
     }
-    let q = neu.join("postausgang-openany.json");
-    if q.is_file() {
-        std::fs::rename(&q, ordner.join("postausgang-openany.json"))?;
+    std::fs::create_dir_all(ordner.join("nah"))?;
+    for n in dateien {
+        let q = neu.join(n);
+        if q.is_file() {
+            std::fs::rename(&q, ordner.join(n))?;
+        }
     }
 
     // Mit Ausweis: zu dessen Konto verbunden, getauscht wird beim Start.
-    // Ohne: getrennt von openany.de. Name und Speicherregel bleiben die
-    // dieses Geraets.
+    // Ohne: getrennt von openany.de. Die uebrigen Einstellungen sind die aus
+    // der Sicherung (vollstaendig) oder die dieses Geraets (aelter).
     let pfad = ordner.join("einstellungen.json");
     let bisher = Einstellungen::lesen(&pfad);
     let klartext = neu.join(ANMELDUNG);
@@ -502,6 +616,7 @@ mod tests {
         schreib(&o.join("nah/gepaart.json"), "paare");
         schreib(&o.join("ausweise/anyid-ausweis"), "ausweis");
         schreib(&o.join("matrix-abc/x"), "sitzung");
+        schreib(&o.join("matrix/x"), "erstes-konto");
         schreib(
             &o.join("einstellungen.json"),
             r#"{"openany_basis":"https://openany.de","geraetename":"Tablet"}"#,
@@ -537,6 +652,10 @@ mod tests {
         );
         assert!(!o.join("ausweise/anyid-ausweis").exists());
         assert!(!o.join("matrix-abc").exists());
+        assert!(
+            !o.join("matrix").exists(),
+            "auch der Ordner des ersten Kontos"
+        );
         assert_eq!(
             std::fs::read_to_string(o.join("ausweise/postfach")).unwrap(),
             "[]"
@@ -592,6 +711,177 @@ mod tests {
         assert!(!n.exists(), "auch der Ausweis im Klartext ist fort");
     }
 
+    /// Eine vollstaendige Sicherung stellt dasselbe Geraet wieder her:
+    /// Identitaet, Paare, Matrix, Einstellungen und Zustand kommen aus der
+    /// Datei; was dort fehlt, hatte das Geraet nicht und geht.
+    #[test]
+    fn vollstaendig_stellt_das_geraet_wieder_her() {
+        let o = tempfile::tempdir().unwrap();
+        let o = o.path();
+        schreib(&o.join("openany.sqlite"), "alt");
+        schreib(&o.join("nah/identitaet.json"), "identitaet-alt");
+        schreib(&o.join("nah/gepaart.json"), "paare-alt");
+        schreib(&o.join("nah/person.json"), "person-alt");
+        schreib(&o.join("ausweise/matrix-sitzung"), "sitzung-alt");
+        schreib(&o.join("ausweise/nachrichten-schluessel"), "geraet-alt");
+        schreib(&o.join("matrix/alt.sqlite3"), "alt");
+        schreib(&o.join("kontosiegel.json"), "siegel-alt");
+        schreib(
+            &o.join("einstellungen.json"),
+            r#"{"geraetename":"Leer gemacht"}"#,
+        );
+
+        let n = o.join(NEU);
+        schreib(&n.join("openany.sqlite"), "neu");
+        schreib(&n.join(VOLLSTAENDIG), "");
+        schreib(
+            &n.join(crate::datenordner::NAH_IDENTITAET),
+            "identitaet-neu",
+        );
+        schreib(&n.join(MATRIX_SITZUNG), "sitzung-neu");
+        schreib(&n.join("nah/gepaart.json"), "paare-neu");
+        schreib(&n.join("matrix/neu.sqlite3"), "neu");
+        schreib(&n.join("matrix-ab12/x"), "zweites-konto");
+        schreib(&n.join("direktpost.json"), "gemeldet");
+        schreib(
+            &n.join("einstellungen.json"),
+            r#"{"geraetename":"Tablet","openany_basis":"https://openany.de"}"#,
+        );
+        schreib(&n.join(BEREIT), "");
+
+        einspielen_falls_bereit(o).unwrap();
+
+        let lies = |p: &str| std::fs::read_to_string(o.join(p)).unwrap();
+        assert_eq!(lies("nah/identitaet.json"), "identitaet-neu");
+        assert_eq!(lies("nah/gepaart.json"), "paare-neu");
+        assert!(
+            !o.join("nah/person.json").exists(),
+            "fehlte in der Sicherung"
+        );
+        assert_eq!(lies("ausweise/matrix-sitzung"), "sitzung-neu");
+        assert!(
+            !o.join("ausweise/nachrichten-schluessel").exists(),
+            "fehlte in der vollstaendigen Sicherung"
+        );
+        assert!(!o.join("matrix/alt.sqlite3").exists());
+        assert_eq!(lies("matrix/neu.sqlite3"), "neu");
+        assert_eq!(lies("matrix-ab12/x"), "zweites-konto");
+        assert!(!o.join("kontosiegel.json").exists());
+        assert_eq!(lies("direktpost.json"), "gemeldet");
+
+        let e = Einstellungen::lesen(&o.join("einstellungen.json"));
+        assert_eq!(e.geraetename, "Tablet");
+        assert_eq!(e.openany_basis, "", "ohne Ausweis getrennt von openany.de");
+        assert!(!n.exists(), "kein Klartext bleibt liegen");
+    }
+
+    /// Der ganze Weg ohne Oberflaeche: sammeln, verschluesselt schreiben,
+    /// das Geraet leeren, oeffnen, einspielen -- und alles ist wie vorher,
+    /// die Matrix-Datenbank samt dem, was noch im WAL stand.
+    #[test]
+    fn sichern_leeren_einspielen_ergibt_dasselbe_geraet() {
+        let o = tempfile::tempdir().unwrap();
+        let o = o.path();
+        let arbeit = tempfile::tempdir().unwrap();
+        let vorher: &[(&str, &str)] = &[
+            ("openany.sqlite", "datenbank"),
+            ("inhalte/ab/cdef", "foto"),
+            ("ausweise/postfach", "[postfach]"),
+            ("ausweise/nachrichten-schluessel", "geraet"),
+            ("ausweise/nachrichten-konto", "konto"),
+            ("ausweise/matrix-sitzung", "[sitzung]"),
+            ("nah/identitaet.json", "identitaet"),
+            ("nah/gepaart.json", "paare"),
+            ("nah/person.json", "person"),
+            ("nah/angenommen.json", "angenommen"),
+            ("einstellungen.json", r#"{"geraetename":"Tablet"}"#),
+            ("kontosiegel.json", "siegel"),
+            ("buergen.json", "buergen"),
+            ("direktpost.json", "gemeldet"),
+            ("matrix/notiz.txt", "x"),
+        ];
+        for (p, inhalt) in vorher {
+            schreib(&o.join(p), inhalt);
+        }
+        let matrix = rusqlite::Connection::open(o.join("matrix/state.sqlite3")).unwrap();
+        matrix
+            .execute_batch(
+                "PRAGMA journal_mode = WAL;
+                 CREATE TABLE t (x TEXT);
+                 INSERT INTO t VALUES ('raum');",
+            )
+            .unwrap();
+
+        let (beilagen, mehr) = sammeln(o, arbeit.path()).unwrap();
+        let mut dateien = vec![("openany.sqlite".to_string(), o.join("openany.sqlite"))];
+        dateien.extend(mehr);
+        let datei = arbeit.path().join("probe.age");
+        let passphrase = "probe probe probe";
+        openany_sicherung::schreiben(
+            std::fs::File::create(&datei).unwrap(),
+            passphrase,
+            &Kopf::jetzt("probe", "Tablet"),
+            &beilagen,
+            &dateien,
+        )
+        .unwrap();
+        drop(matrix);
+
+        // Leeren.
+        for e in std::fs::read_dir(o).unwrap().flatten() {
+            if e.path().is_dir() {
+                std::fs::remove_dir_all(e.path()).unwrap();
+            } else {
+                std::fs::remove_file(e.path()).unwrap();
+            }
+        }
+
+        let n = o.join(NEU);
+        std::fs::create_dir_all(&n).unwrap();
+        openany_sicherung::lesen(std::fs::File::open(&datei).unwrap(), passphrase, &n).unwrap();
+        schreib(&n.join(BEREIT), "");
+        einspielen_falls_bereit(o).unwrap();
+
+        for (p, inhalt) in vorher {
+            if *p == "einstellungen.json" {
+                continue;
+            }
+            assert_eq!(std::fs::read_to_string(o.join(p)).unwrap(), *inhalt, "{p}");
+        }
+        assert_eq!(
+            Einstellungen::lesen(&o.join("einstellungen.json")).geraetename,
+            "Tablet"
+        );
+        let x: String = rusqlite::Connection::open(o.join("matrix/state.sqlite3"))
+            .unwrap()
+            .query_row("SELECT x FROM t", [], |z| z.get(0))
+            .unwrap();
+        assert_eq!(x, "raum");
+        assert!(!n.exists(), "kein Klartext bleibt liegen");
+    }
+
+    /// Eine aeltere Sicherung ohne Identitaet laesst dem Geraet seine eigene.
+    #[test]
+    fn aelter_laesst_dem_geraet_seine_identitaet() {
+        let o = tempfile::tempdir().unwrap();
+        let o = o.path();
+        schreib(&o.join("openany.sqlite"), "alt");
+        schreib(&o.join("nah/identitaet.json"), "identitaet-alt");
+        schreib(&o.join("ausweise/nachrichten-schluessel"), "geraet-alt");
+        schreib(&o.join("kontosiegel.json"), "siegel-alt");
+
+        let n = o.join(NEU);
+        schreib(&n.join("openany.sqlite"), "neu");
+        schreib(&n.join(BEREIT), "");
+
+        einspielen_falls_bereit(o).unwrap();
+
+        let lies = |p: &str| std::fs::read_to_string(o.join(p)).unwrap();
+        assert_eq!(lies("nah/identitaet.json"), "identitaet-alt");
+        assert_eq!(lies("ausweise/nachrichten-schluessel"), "geraet-alt");
+        assert_eq!(lies("kontosiegel.json"), "siegel-alt");
+    }
+
     #[test]
     fn inhalte_ohne_halbe_ladungen() {
         let o = tempfile::tempdir().unwrap();
@@ -601,5 +891,35 @@ mod tests {
 
         let liste: Vec<String> = inhalte(&w).into_iter().map(|(n, _)| n).collect();
         assert_eq!(liste, vec!["inhalte/ab/cdef".to_string()]);
+    }
+
+    /// Der Webspeicher aus der Sicherung wartet, bis die Oberflaeche ihn
+    /// einmal abholt; eine Sicherung ohne ihn laesst nichts Altes liegen.
+    #[test]
+    fn webspeicher_kommt_einmal_zur_oberflaeche() {
+        let o = tempfile::tempdir().unwrap();
+        let o = o.path();
+        schreib(&o.join("openany.sqlite"), "alt");
+        let n = o.join(NEU);
+        schreib(&n.join("openany.sqlite"), "neu");
+        schreib(&n.join(VOLLSTAENDIG), "");
+        schreib(&n.join(WEBSPEICHER), r#"{"openany_theme":"dark"}"#);
+        schreib(&n.join(BEREIT), "");
+
+        einspielen_falls_bereit(o).unwrap();
+
+        let w = webspeicher_nehmen(o, false).expect("eingespielt");
+        assert_eq!(w.get("openany_theme").map(String::as_str), Some("dark"));
+        assert_eq!(webspeicher_nehmen(o, false), None, "nur einmal");
+
+        // Geleert: eine leere Liste, damit die Oberflaeche ihren leert.
+        assert_eq!(webspeicher_nehmen(o, true), Some(Webspeicher::new()));
+
+        // Eine Sicherung ohne Webspeicher nimmt einen liegengebliebenen mit.
+        schreib(&o.join(crate::datenordner::WEBSPEICHER), "{}");
+        schreib(&n.join("openany.sqlite"), "neu");
+        schreib(&n.join(BEREIT), "");
+        einspielen_falls_bereit(o).unwrap();
+        assert_eq!(webspeicher_nehmen(o, false), None);
     }
 }

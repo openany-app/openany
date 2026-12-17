@@ -51,6 +51,7 @@ mod dateihinueber;
 mod dateiordnerbefehle;
 mod dateischloss;
 mod dateiteilen;
+mod datenordner;
 mod direktbefehle;
 mod direktpost;
 mod einstellungen;
@@ -58,8 +59,12 @@ mod fotowaechter;
 mod freigabenspiegel;
 mod freischalten;
 mod galeriebefehle;
+mod geheimnisse;
+mod geheimnisstand;
+mod geraetebestaetigung;
 mod kalenderschloss;
 mod kontoanlage;
+mod kontonah;
 mod mappenteilen;
 mod medien;
 mod medienserver;
@@ -104,6 +109,7 @@ mod tresor;
 mod uebernahme;
 mod verlinkungen;
 mod wachdienst;
+mod webspeicher;
 
 use anyid_client::{AnyidClient, Tokenspeicher};
 use einstellungen::Einstellungen;
@@ -168,7 +174,7 @@ pub struct Zustand {
     /// Die Identitaet dieses Geraets, einmal aus dem Tresor gelesen
     /// (`geraet_identitaet`).
     identitaet: std::sync::OnceLock<openany_nahbereich::Identitaet>,
-    paarungen: openany_nahbereich::GemeinsamePaarungen,
+    kopplungen: openany_nahbereich::GemeinsameKopplungen,
     gastgeber: Arc<NahGastgeber>,
     /// Die Bytes der Dateien, nach Abdruck (`inhalte/` im App-Ordner).
     /// Geteilt, weil der Dienst sie an gepaarte Geraete ausliefert.
@@ -192,6 +198,9 @@ pub struct Zustand {
     /// der Knopf und der Auffrischer gleichzeitig laufen und dieselben
     /// Originale doppelt hochladen.
     abgleich: Mutex<()>,
+    /// Hat dieser Start das Geraet geleert? Die Oberflaeche holt es einmal ab
+    /// (`webspeicher_abholen`) und leert dann ihren Webspeicher.
+    geleert: std::sync::atomic::AtomicBool,
 }
 
 /// Der EINE Zustand dieses Prozesses.
@@ -240,13 +249,18 @@ impl Zustand {
 
     fn oeffnen(ordner: PathBuf, zwischenspeicher: PathBuf) -> Result<Arc<Zustand>, String> {
         std::fs::create_dir_all(&ordner).map_err(|e| e.to_string())?;
+
+        // Ein vorgemerktes Leeren zuerst, dann eine bestaetigte Sicherung an
+        // die Stelle des Bisherigen -- beides, bevor irgendetwas aus dem
+        // Datenordner liest. Scheitert es, startet das Programm mit dem, was
+        // da ist.
+        let geleert =
+            datenordner::leeren_falls_vorgemerkt(&ordner, &zwischenspeicher).unwrap_or(false);
+        let _ = sicherungsbefehle::einspielen_falls_bereit(&ordner);
+        datenordner::verwaistes_wegraeumen(&ordner);
+
         // Der Buerge fuer weitere Geraete der Mitglieder (docs/plan-buergen.md).
         buergen::laden(&ordner);
-
-        // Eine bestaetigte Sicherung tritt an die Stelle des Bisherigen --
-        // jetzt, bevor irgendetwas die Datenbank oeffnet. Scheitert es,
-        // startet das Programm mit dem, was da ist.
-        let _ = sicherungsbefehle::einspielen_falls_bereit(&ordner);
 
         // EIN Krypto-Anbieter fuer den ganzen Prozess. Im Baum sind ring und
         // aws-lc-rs beide aktiv, und `ClientConfig::builder()` ohne Anbieter
@@ -288,7 +302,7 @@ impl Zustand {
             nah_fehler: Mutex::new(None),
             nah_dienst: Mutex::new(None),
             identitaet: Default::default(),
-            paarungen: Default::default(),
+            kopplungen: Default::default(),
             gastgeber: Arc::new(NahGastgeber::laden(
                 &gepaart_pfad,
                 einstellungen_name,
@@ -304,6 +318,7 @@ impl Zustand {
             matrix_fehler: Mutex::new(Default::default()),
             post: Mutex::new(Default::default()),
             abgleich: Mutex::new(()),
+            geleert: geleert.into(),
         }))
     }
 
@@ -867,10 +882,22 @@ pub(crate) async fn server_abgleich(
         let _ = std::fs::write(&wartet, b"");
     }
 
+    // Was schiefging, steht in der Anzeige -- und hier, damit es auch ohne
+    // Oberflaeche zu sehen ist.
+    for f in &bericht.fehler {
+        eprintln!("Abgleich: {f}");
+    }
+
     // Projektnamen eigener Projekte verschluesseln, die noch im Klartext
-    // liegen (docs/plan-projektchat-e2e.md, 3c).
+    // liegen (docs/plan-projektchat-e2e.md, 3c) -- nur nach einem Lauf ohne
+    // Fehler.
     if mit_schluessel && bericht.durchgelaufen() {
         projektchat::namen_umstellen(zustand, gegenstelle.client()).await;
+    }
+    // Das Folgende braucht nur den Konto-Schluessel, keinen fehlerfreien
+    // Lauf: Ein einzelner Fehler irgendwo hielte sonst Personenbindung und
+    // geteilte Kalender ganz auf.
+    if mit_schluessel {
         // Welche Person dieses Geraet im Nahbereich ist -- fuer das Einladen
         // aus der Ferne (docs/plan-projekte-eine-art.md, E1).
         personenbindung::melden(zustand, gegenstelle.client()).await;
@@ -1063,6 +1090,9 @@ pub fn starten() {
         hintergrunddienste::schreibtisch::fenster_zeigen(app);
     }));
     let bau = bau.plugin(tauri_plugin_opener::init());
+    // Fingerabdruck, Gesicht oder Gerätecode (geraetebestaetigung.rs).
+    #[cfg(any(target_os = "android", target_os = "ios", target_os = "macos"))]
+    let bau = bau.plugin(tauri_plugin_biometric::init());
     // Die Dialoge des Systems -- nur auf dem Schreibtisch (ablagebefehle.rs).
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let bau = bau
@@ -1097,6 +1127,10 @@ pub fn starten() {
         // Eine eben eingespielte Sicherung mit Ausweis: tauschen
         // (docs/plan-registrierung-app.md, A2).
         tauri::async_runtime::spawn(kontoanlage::tauschen_falls_faellig(zustand.clone()));
+        // Zugaenge reisen nur noch in der Naehe (docs/plan-geheimnisse-laufend.md,
+        // K6-5): der Schluessel des Geheimnis-Platzes auf openany.de geht;
+        // seine Merkliste raeumt datenordner::verwaistes_wegraeumen weg.
+        let _ = tresor::ablage(zustand.ordner.join("ausweise").join("geheimnisplatz")).vergessen();
         tauri::async_runtime::block_on(dateibefehle::regel_festlegen(&zustand));
         nahtakt::starten(zustand.clone());
 
@@ -1197,6 +1231,9 @@ pub fn starten() {
         sicherungsbefehle::sicherung_oeffnen,
         sicherungsbefehle::sicherung_verwerfen,
         sicherungsbefehle::sicherung_einspielen,
+        sicherungsbefehle::sicherung_pruefen,
+        sicherungsbefehle::geraet_leeren,
+        sicherungsbefehle::webspeicher_abholen,
         kopplung_laeuft,
         kopplung_abholen,
         abmelden,
@@ -1289,9 +1326,9 @@ pub fn starten() {
         startuebersicht::start_uebersicht,
         nahbefehle::nah_lage,
         nahbefehle::nah_suchen,
-        nahbefehle::nah_paaren,
-        nahbefehle::nah_bestaetigen,
-        nahbefehle::nah_abbrechen,
+        nahbefehle::nah_koppeln,
+        nahbefehle::nah_koppeln_eintippen,
+        nahbefehle::nah_koppeln_schliessen,
         nahbefehle::nah_vergessen,
         nahbefehle::nah_person_name,
         nahbefehle::nah_einladen,
@@ -1345,7 +1382,13 @@ pub fn starten() {
         anhangbefehle::notizbuch_anhang_oeffnen,
         nachrichtenbefehle::nachrichten_lage,
         nachrichtenbefehle::nachrichten_anmelden,
+        nachrichtenbefehle::nachrichten_wartend_anmelden,
+        nachrichtenbefehle::nachrichten_wartend_verwerfen,
+        webspeicher::webspeicher_stand_melden,
+        webspeicher::webspeicher_mitgebracht,
         nachrichtenbefehle::nachrichten_abmelden,
+        nachrichtenbefehle::matrix_sitzungen_von,
+        nachrichtenbefehle::matrix_sitzungen_abmelden,
         nachrichtenbefehle::matrix_bestaetigung,
         nachrichtenbefehle::matrix_bestaetigen,
         nachrichtenbefehle::matrix_sicherung_anlegen,

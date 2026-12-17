@@ -22,6 +22,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { KeyRound, Check, X, Loader2 } from 'lucide-vue-next';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
+import { koppelnAbfrage, nichtBestaetigt } from '../nahAbgleich';
 
 defineProps({ eingebettet: { type: Boolean, default: false } });
 const emit = defineEmits(['freigeschaltet']);
@@ -47,12 +48,20 @@ async function freischalten(a) {
     fehler.value = { ...fehler.value, [a.anfrage]: '' };
     arbeitet.value = a.anfrage;
     try {
-        await invoke('anfrage_freischalten', { anfrage: a.anfrage, ziffern: ziffern.value[a.anfrage] ?? '' });
+        // Fragt vorher nach Fingerabdruck, Gesicht oder Gerätecode (K3).
+        const abfrage = koppelnAbfrage(a.geraet, t);
+        const ergebnis = await invoke('anfrage_freischalten', {
+            anfrage: a.anfrage, ziffern: ziffern.value[a.anfrage] ?? '', abfrage,
+        });
         toast.success(t('app.freischalten.erledigt', { name: a.geraet }));
+        if (ergebnis === 'ohne_sperre') toast.info(t('app.bestaetigen.ohneSperre'));
         emit('freigeschaltet');
         nachlaufen();
     } catch (e) {
-        fehler.value = { ...fehler.value, [a.anfrage]: String(e) };
+        fehler.value = {
+            ...fehler.value,
+            [a.anfrage]: nichtBestaetigt(e) ? t('app.bestaetigen.koppelnAbgebrochen') : String(e),
+        };
     } finally {
         arbeitet.value = null;
         await laden();
@@ -154,6 +163,7 @@ onUnmounted(() => {
         {{ a.art === 'schluessel' ? t('app.freischalten.anfrageSchluessel', { name: a.geraet }) : t('app.freischalten.anfrageAnmelden', { name: a.geraet }) }}
       </p>
       <p class="text-sm text-fliess">{{ t('app.freischalten.eintippen', { name: a.geraet }) }}</p>
+      <p class="text-sm text-fliess">{{ t('app.bestaetigen.zugangZuAllem', { name: a.geraet }) }}</p>
       <div class="flex flex-wrap items-center gap-2">
         <input v-model="ziffern[a.anfrage]" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7"
                placeholder="000 000" class="feld w-32 font-mono text-lg tracking-widest text-center">

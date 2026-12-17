@@ -53,14 +53,57 @@ async function aufruf(tun) {
     }
     await lesen();
 }
-const paaren = (fingerabdruck) => aufruf(() => invoke('nah_paaren', { fingerabdruck }));
-const passt = (fingerabdruck) => aufruf(() => invoke('nah_bestaetigen', { fingerabdruck }));
-const abbrechen = (fingerabdruck) => aufruf(() => invoke('nah_abbrechen', { fingerabdruck }));
+/*
+ * KOPPELN (docs/plan-koppeln.md, K4): Wer hier „Koppeln" tippt, zeigt die
+ * Ziffern, das andere Gerät tippt sie ein. Scheitert schon die Anfrage
+ * (drüben gesperrt, ältere Fassung, nicht erreichbar), steht das in
+ * `koppelnFehler` samt Gerätename -- die Kachel übersetzt die Kennung.
+ */
+const koppelnFehler = ref(null);
+/*
+ * GERÄT BESTÄTIGEN (K3): Beide Befehle fragen vorher nach Fingerabdruck,
+ * Gesicht oder Gerätecode (geraetebestaetigung.rs); von hier kommen nur
+ * die Worte. Hat das Gerät keine Sperre, geht es trotzdem weiter --
+ * `ohneSperre` lässt den Dialog das sagen.
+ */
+/*
+ * IM SITZUNGSSPEICHER, NICHT NUR IM ARBEITSSPEICHER: Bringt das Gerätepaket
+ * den Webspeicher mit, lädt die Oberfläche neu (webspeicher.js) -- der
+ * Hinweis soll das überstehen.
+ */
+const OHNE_SPERRE = 'openany_ohne_sperre';
+const ohneSperre = ref(sitzungLesen());
+function sitzungLesen() {
+    try { return sessionStorage.getItem(OHNE_SPERRE) === '1'; } catch { return false; }
+}
+function ohneSperreSetzen(ja) {
+    ohneSperre.value = ja;
+    try {
+        if (ja) sessionStorage.setItem(OHNE_SPERRE, '1');
+        else sessionStorage.removeItem(OHNE_SPERRE);
+    } catch { /* gesperrt: dann eben nur bis zum Neuladen */ }
+}
+async function koppeln(fingerabdruck, name, abfrage) {
+    koppelnFehler.value = null;
+    try {
+        ohneSperreSetzen(await invoke('nah_koppeln', { fingerabdruck, abfrage }) === 'ohne_sperre');
+    } catch (e) {
+        koppelnFehler.value = { grund: String(e), name };
+    }
+    await lesen();
+}
+const eintippen = (fingerabdruck, ziffern, abfrage) => invoke('nah_koppeln_eintippen', { fingerabdruck, ziffern, abfrage })
+    .then((ergebnis) => ohneSperreSetzen(ergebnis === 'ohne_sperre'))
+    .finally(lesen);
+const koppelnSchliessen = (fingerabdruck) => {
+    ohneSperreSetzen(false);
+    return aufruf(() => invoke('nah_koppeln_schliessen', { fingerabdruck }));
+};
 const vergessen = (fingerabdruck) => aufruf(() => invoke('nah_vergessen', { fingerabdruck }));
 
 /*
- * EINLADUNG VOR ORT in ein lokales Projekt. Läuft wie das
- * Paaren — Code auf beiden Geräten, beide bestätigen —, sieht aber nie so aus
+ * EINLADUNG VOR ORT in ein lokales Projekt. Code auf beiden Geräten, beide
+ * bestätigen — und sieht nie so aus wie das Koppeln
  * (EinladungsDialog.vue). Den Abschluss übernimmt `nah_lage`, sobald das
  * andere Gerät bestätigt hat.
  */
@@ -112,13 +155,38 @@ async function abgleichenAlle() {
     return ergebnisse;
 }
 
+/**
+ * Ein Fehler aus der Nähe als Satz: Kennungen aus dem Rust-Teil
+ * (nahbefehle.rs) übersetzt, alles andere, wie es kam.
+ */
+/** Die Worte für die Abfrage vor dem Koppeln -- in der Nähe und über openany.de. */
+export function koppelnAbfrage(name, t) {
+    return { titel: t('app.bestaetigen.koppelnTitel'), text: t('app.bestaetigen.koppelnText', { name }) };
+}
+
+/** Abgebrochen oder gescheitert: Dann wurde nicht gekoppelt (`NICHT_BESTAETIGT`). */
+export const nichtBestaetigt = (fehler) => String(fehler ?? '').includes('grund:nicht_bestaetigt');
+
+export function nahFehlerText(fehler, t) {
+    const s = String(fehler ?? '');
+    if (s.includes('grund:nah_aus')) return t('app.nah.ausHier');
+    if (s.includes('grund:port_belegt')) return t('app.nah.portBelegt');
+    return s;
+}
+
 export function useNahAbgleich() {
     return {
         nah, fehler, laeuft, berichte, stand, erreichbar,
-        starten, lesen, suchen, paaren, passt, abbrechen, vergessen, abgleichen, abgleichenAlle,
-        // Immer nur EINE Anfrage auf einmal im Dialog.
-        offeneAnfrage: computed(() => nah.value?.offen?.[0] ?? null),
-        offenMit: (fp) => nah.value?.offen?.find((o) => o.fingerabdruck === fp),
+        starten, lesen, suchen, vergessen, abgleichen, abgleichenAlle,
+        koppeln, eintippen, koppelnSchliessen, koppelnFehler, ohneSperre,
+        // Immer nur EINE Kopplung auf einmal im Dialog.
+        offeneKopplung: computed(() => nah.value?.kopplungen?.[0] ?? null),
+        koppelnGesperrt: computed(() => Boolean(nah.value?.koppeln_gesperrt)),
+        offenMit: (fp) => nah.value?.kopplungen?.find((o) => o.fingerabdruck === fp),
+        // Was nach der Kopplung vom anderen Gerät dazukam (docs/plan-geraetepaket.md).
+        uebernommenVon: (fp) => nah.value?.uebernommen?.[fp] ?? null,
+        // Das Konto über die Nähe (K5-6): laeuft | angemeldet | fehler.
+        kontoVon: (fp) => nah.value?.konto?.[fp] ?? null,
         einladen, einladungPasst, einladungAbbrechen,
         offeneEinladung: computed(() => nah.value?.einladungen?.[0] ?? null),
     };

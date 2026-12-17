@@ -6,7 +6,8 @@
 //! (v2.2) ueber das `localsend`-Crate: Multicast, und wo ein Netz das nicht
 //! durchlaesst, eine Suche im Subnetz.
 //!
-//! **Und mit gepaarten Geraeten:** paaren ([`anruf`], [`dienst`]) und
+//! **Und mit gekoppelten Geraeten:** koppeln ([`koppeln`], [`anruf`],
+//! [`dienst`]) und
 //! abgleichen ([`abgleich`]) -- die Schritte 4 und 5 von APK 0.1
 //! (docs/plan-app-neuaufsatz.md).
 //!
@@ -22,6 +23,7 @@ pub mod direkt;
 pub mod einladen;
 pub mod freigaben;
 mod identitaet;
+pub mod koppeln;
 pub mod mitglieder;
 mod nahbereich;
 pub mod paaren;
@@ -33,7 +35,7 @@ pub mod sperren;
 mod tls;
 
 pub use abgleich::{basis_fuer, GemeinsamerSpeicher, NahGegenstelle};
-pub use dienst::{Dienst, Gastgeber, GemeinsamePaarungen, DIENST_PORT};
+pub use dienst::{Dienst, Gastgeber, GemeinsameKopplungen, DIENST_PORT};
 pub use identitaet::{Identitaet, IdentitaetFehler};
 pub use mitglieder::{Mitglied, MitgliedFehler, Mitgliederliste};
 pub use nahbereich::{GeraetInDerNaehe, Nahbereich, NahbereichFehler, KENNUNG_MODELL};

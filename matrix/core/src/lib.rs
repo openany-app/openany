@@ -31,9 +31,10 @@ pub use matrix_sdk::Client;
 
 /// Was nach einer Anmeldung aufbewahrt werden muss, um sie wieder aufzunehmen.
 ///
-/// **Kein Passwort.** Es wird einmal benutzt und ist danach vergessen. Was
-/// bleibt, gilt für dieses eine Gerät: Wer es entwendet, kann lesen und
-/// schreiben, aber das Konto nicht übernehmen.
+/// **Kein Passwort.** Diese Crate braucht es nur zum Anmelden. Was hier
+/// steht, gilt für dieses eine Gerät: Wer es entwendet, kann lesen und
+/// schreiben, aber das Konto nicht übernehmen. Die App bewahrt das Passwort
+/// eigens im Tresor auf, damit es mit der Sicherung nicht verloren geht.
 #[derive(Debug, Clone)]
 pub struct Sitzung {
     /// Die Kennung, wie der Homeserver sie nennt – nicht die, die jemand
@@ -49,6 +50,8 @@ pub struct Anmeldung<'a> {
     pub homeserver: &'a str,
     pub benutzer: &'a str,
     pub passwort: &'a str,
+    /// Der Name des openany-Geräts, etwa „Tablet“ ([`anzeigename`]).
+    pub geraetename: &'a str,
 }
 
 /// Eine wieder aufzunehmende Sitzung – das Gegenstück zu [`Sitzung`].
@@ -66,6 +69,18 @@ pub struct Wiederaufnahme<'a> {
 /// Mindeste; ein Zufallsname wäre eine Zumutung.
 const GERAETENAME: &str = "openany";
 
+/// „openany · Tablet“: Daran ist in Element zu erkennen, welche Sitzung zu
+/// welchem Gerät gehört -- und beim Zurückziehen auch für openany selbst
+/// (docs/plan-koppeln.md, K7).
+pub fn anzeigename(geraetename: &str) -> String {
+    let name = geraetename.trim();
+    if name.is_empty() {
+        GERAETENAME.to_owned()
+    } else {
+        format!("{GERAETENAME} · {name}")
+    }
+}
+
 /// Meldet ein Konto an und legt dabei ein neues Gerät an.
 ///
 /// **Warum der Speicher hier schon entsteht.** Das SDK legt die
@@ -79,7 +94,7 @@ pub async fn anmelden(daten: Anmeldung<'_>, speicher: &Path, passphrase: &str) -
     client
         .matrix_auth()
         .login_username(daten.benutzer, daten.passwort)
-        .initial_device_display_name(GERAETENAME)
+        .initial_device_display_name(&anzeigename(daten.geraetename))
         .await
         .context("Sign-in at the homeserver failed")?;
 
@@ -362,6 +377,33 @@ pub async fn abmelden(client: &Client) -> Result<()> {
         .logout()
         .await
         .context("Sign-out at the homeserver failed")?;
+
+    Ok(())
+}
+
+/// Meldet ein ANDERES Gerät desselben Kontos beim Homeserver ab -- beim
+/// Zurückziehen eines openany-Geräts (docs/plan-koppeln.md, K7). Der
+/// Homeserver verlangt dafür das Passwort (interaktive Anmeldung).
+pub async fn geraet_abmelden(client: &Client, device_id: &str, passwort: &str) -> Result<()> {
+    use matrix_sdk::ruma::api::client::uiaa;
+
+    let geraete: Vec<OwnedDeviceId> = vec![device_id.into()];
+    let Err(e) = client.delete_devices(&geraete, None).await else {
+        return Ok(());
+    };
+    let Some(info) = e.as_uiaa_response() else {
+        return Err(e).context("Sign-out of the other device failed");
+    };
+    let benutzer = client.user_id().context("not signed in")?.to_string();
+    let mut auth = uiaa::Password::new(
+        uiaa::UserIdentifier::Matrix(uiaa::MatrixUserIdentifier::new(benutzer)),
+        passwort.to_owned(),
+    );
+    auth.session = info.session.clone();
+    client
+        .delete_devices(&geraete, Some(uiaa::AuthData::Password(auth)))
+        .await
+        .context("Sign-out of the other device failed")?;
 
     Ok(())
 }
@@ -736,6 +778,12 @@ fn sitzung_lesen(client: &Client) -> Result<Sitzung> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn anzeigename_nennt_das_geraet() {
+        assert_eq!(anzeigename("Tablet"), "openany · Tablet");
+        assert_eq!(anzeigename("  "), "openany");
+    }
+
     fn art(json: serde_json::Value) -> MessageType {
         serde_json::from_value::<RoomMessageEventContent>(json)
             .unwrap()
@@ -845,6 +893,7 @@ mod tests {
                 homeserver: &server.uri(),
                 benutzer: "tiffy",
                 passwort: "hunter2",
+                geraetename: "Probe",
             },
             ordner.path(),
             "passphrase",
@@ -898,6 +947,7 @@ mod tests {
                 homeserver: &server.uri(),
                 benutzer: "tiffy",
                 passwort: "hunter2",
+                geraetename: "Probe",
             },
             ordner.path(),
             "passphrase",
@@ -1088,6 +1138,7 @@ mod tests {
                 homeserver: &server.uri(),
                 benutzer: "tiffy",
                 passwort: "falsch",
+                geraetename: "Probe",
             },
             ordner.path(),
             "passphrase",
