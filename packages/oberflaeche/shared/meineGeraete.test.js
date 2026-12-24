@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { geraeteZusammenfuehren } from './meineGeraete.js';
+import { geraeteZusammenfuehren, zurueckgezogeneTrennen } from './meineGeraete.js';
 
 describe('geraeteZusammenfuehren', () => {
   const konto = [
@@ -33,5 +33,29 @@ describe('geraeteZusammenfuehren', () => {
 
   it('kommt ohne Konto aus', () => {
     expect(geraeteZusammenfuehren([], gepaarte).map((z) => z.name)).toEqual(['Mac', 'Probe-Laptop']);
+  });
+});
+
+describe('zurueckgezogeneTrennen', () => {
+  const zeile = (schluessel, konto, nah = null, dieses = false) => ({ schluessel, konto, nah, dieses });
+
+  it('legt nur zurückgezogene Konto-Einträge ohne Kopplung in der Nähe nach unten', () => {
+    const zeilen = [
+      zeile('dieses', { aktiv: true }, null, true),
+      zeile('weg-1', { aktiv: false }),
+      zeile('aktiv', { aktiv: true }),
+      zeile('weg-nah', { aktiv: false }, { fingerabdruck: 'aa' }),
+      zeile('nur-nah', null, { fingerabdruck: 'bb' }),
+      zeile('weg-2', { aktiv: false }),
+    ];
+    const { oben, zurueckgezogen } = zurueckgezogeneTrennen(zeilen);
+    expect(oben.map((z) => z.schluessel)).toEqual(['dieses', 'aktiv', 'weg-nah', 'nur-nah']);
+    expect(zurueckgezogen.map((z) => z.schluessel)).toEqual(['weg-1', 'weg-2']);
+  });
+
+  it('lässt ohne Zurückgezogene alles oben', () => {
+    const { oben, zurueckgezogen } = zurueckgezogeneTrennen([zeile('a', { aktiv: true })]);
+    expect(oben).toHaveLength(1);
+    expect(zurueckgezogen).toEqual([]);
   });
 });

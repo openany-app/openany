@@ -40,3 +40,18 @@ export function geraeteZusammenfuehren(konto, gepaarte) {
   }
   return [...zeilen.filter((z) => z.dieses), ...zeilen.filter((z) => !z.dieses)];
 }
+
+/*
+ * ZURÜCKGEZOGENE NACH UNTEN, ZUGEKLAPPT: Ein Konto-Eintrag bleibt nach dem
+ * Zurückziehen beim Server stehen -- mit seinem Schlüssel prüfen die übrigen
+ * Geräte ältere Unterschriften. Zu tun gibt es an ihm nichts mehr; wer ein
+ * Gerät öfter neu koppelt, sammelt sonst Zeilen an. Ist das Gerät noch in
+ * der Nähe gekoppelt, bleibt es oben: Abgleichen und Zurückziehen gehen dort
+ * weiter.
+ *
+ * @returns { oben, zurueckgezogen } -- beide in der Reihenfolge von `zeilen`
+ */
+export function zurueckgezogeneTrennen(zeilen) {
+  const weg = (z) => Boolean(z.konto) && !z.konto.aktiv && !z.nah && !z.dieses;
+  return { oben: zeilen.filter((z) => !weg(z)), zurueckgezogen: zeilen.filter(weg) };
+}

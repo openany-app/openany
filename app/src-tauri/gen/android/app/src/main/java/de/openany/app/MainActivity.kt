@@ -219,6 +219,8 @@ class MainActivity : TauriActivity() {
     Systemkalender.kontext = applicationContext
     Systemkontakte.bereit()
     Systemkontakte.kontext = applicationContext
+    Systemname.bereit()
+    Systemname.kontext = applicationContext
     Uebernahmedienst.kontext = applicationContext
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)

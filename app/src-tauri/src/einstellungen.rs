@@ -177,11 +177,17 @@ impl Einstellungen {
     /// niemand weiss, was er ist. Ohne eigenen Namen der des Systems -- nicht
     /// „Dieses Geraet": Auf einem anderen Geraet laese sich das wie das
     /// eigene (docs/plan-koppeln.md, K1).
+    /// Wie das Geraet ohne eigenen Namen in openany heisst: der Name des
+    /// Systems (systemname.rs), sonst der Ersatzname nach Plattform.
+    pub fn vorgabe_name() -> String {
+        crate::systemname::vom_system().unwrap_or_else(|| systemname().to_string())
+    }
+
     pub fn name(&self) -> String {
         let name = self.geraetename.trim();
 
         if name.is_empty() {
-            systemname().to_string()
+            Self::vorgabe_name()
         } else {
             name.to_string()
         }

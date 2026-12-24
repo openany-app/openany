@@ -59,6 +59,13 @@ pub struct Person {
     #[serde(default)]
     pub frueher: Vec<String>,
     pub eintraege: Vec<Geraeteeintrag>,
+    /// Das oeffentliche Kontosiegel des SENDENDEN Geraets -- nur im Austausch
+    /// zwischen eigenen Geraeten (`/openany/v1/person`), nie gespeichert.
+    /// Eine Person, ein Konto: Gehoeren die beiden zu verschiedenen, legt
+    /// [`aufnehmen`] nichts zusammen. Aeltere Apps schicken es nicht -- dann
+    /// gilt, was beim Koppeln geprueft wurde (koppeln.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub konto: Option<String>,
 }
 
 /// Ein Geraet, wie die Oberflaeche es zeigt.
@@ -72,6 +79,9 @@ pub struct Geraet {
 pub enum PersonFehler {
     #[error("The device key cannot be used for signing: {0}")]
     Schluessel(String),
+    /// Das andere Geraet gehoert zu einem anderen Konto.
+    #[error("{}", crate::koppeln::grund::FREMDES_KONTO)]
+    FremdesKonto,
 }
 
 fn nachricht(fingerabdruck: &str, name: &str, buerge: &str, at: &str) -> Vec<u8> {
@@ -169,6 +179,7 @@ impl Person {
             personen_id: uuid::Uuid::new_v4().to_string(),
             name: String::new(),
             frueher: Vec::new(),
+            konto: None,
             eintraege: vec![Geraeteeintrag::buergen(
                 ident,
                 &ident.zertifikat_pem,
@@ -323,7 +334,11 @@ pub fn aufnehmen(
     eigene: &mut Person,
     fremde: &Person,
     fp_anderer: &str,
+    konto_hier: Option<&str>,
 ) -> Result<(), PersonFehler> {
+    if matches!((konto_hier, fremde.konto.as_deref()), (Some(a), Some(b)) if a != b) {
+        return Err(PersonFehler::FremdesKonto);
+    }
     let gut = fremde.nur_gueltige(&[fp_anderer]);
     let gueltig = gut.gueltige(&[fp_anderer]);
     let Some(zertifikat) = gueltig.get(fp_anderer) else {
@@ -465,9 +480,9 @@ mod tests {
 
         // Tablet fragt Telefon: Telefon nimmt auf, antwortet; Tablet nimmt
         // die Antwort auf und schickt noch einmal.
-        aufnehmen(&telefon, &mut a, &b.clone(), &tablet.fingerabdruck).unwrap();
-        aufnehmen(&tablet, &mut b, &a.clone(), &telefon.fingerabdruck).unwrap();
-        aufnehmen(&telefon, &mut a, &b.clone(), &tablet.fingerabdruck).unwrap();
+        aufnehmen(&telefon, &mut a, &b.clone(), &tablet.fingerabdruck, None).unwrap();
+        aufnehmen(&tablet, &mut b, &a.clone(), &telefon.fingerabdruck, None).unwrap();
+        aufnehmen(&telefon, &mut a, &b.clone(), &tablet.fingerabdruck, None).unwrap();
 
         assert_eq!(a.personen_id, b.personen_id);
         // Wer nur das Telefon kennt, kennt beide -- und umgekehrt.
@@ -481,7 +496,51 @@ mod tests {
             eintraege: vec![],
             ..b.clone()
         };
-        assert!(aufnehmen(&telefon, &mut a, &leer, &mallory.fingerabdruck).is_err());
+        assert!(aufnehmen(&telefon, &mut a, &leer, &mallory.fingerabdruck, None).is_err());
+    }
+
+    #[test]
+    fn personen_verschiedener_konten_werden_nicht_eine() {
+        let telefon = geraet();
+        let tablet = geraet();
+        let mut a = Person::neu(&telefon, "Telefon").unwrap();
+        let b = Person::neu(&tablet, "Tablet").unwrap();
+        let vorher = a.clone();
+        let mit = |konto: &str| Person {
+            konto: Some(konto.into()),
+            ..b.clone()
+        };
+
+        let fehler = aufnehmen(
+            &telefon,
+            &mut a,
+            &mit("siegel-b"),
+            &tablet.fingerabdruck,
+            Some("siegel-a"),
+        );
+        assert!(matches!(fehler, Err(PersonFehler::FremdesKonto)));
+        assert_eq!(a, vorher);
+
+        // Dasselbe Konto, oder eine aeltere App ohne Angabe: wie bisher.
+        aufnehmen(
+            &telefon,
+            &mut a,
+            &mit("siegel-a"),
+            &tablet.fingerabdruck,
+            Some("siegel-a"),
+        )
+        .unwrap();
+        let mut c = vorher.clone();
+        aufnehmen(
+            &telefon,
+            &mut c,
+            &b,
+            &tablet.fingerabdruck,
+            Some("siegel-a"),
+        )
+        .unwrap();
+        assert_eq!(a.personen_id, c.personen_id);
+        assert_eq!(a.konto, None);
     }
 
     #[test]

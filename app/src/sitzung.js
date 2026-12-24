@@ -20,6 +20,7 @@
 import { ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { SitzungsProvider } from '@oberflaeche/editor/sitzungsProvider';
+import { doppelname, FAEHNCHEN } from '@oberflaeche/editor/doppelname';
 
 // `ausgangstext(doc, inhalt)`: wie eine leere Sitzung ihren Anfang bekommt.
 // Ohne: Markdown für den Editor (`editor.ausgangstext`). Ein Whiteboard
@@ -59,7 +60,8 @@ export async function sitzungOeffnen({ projekt = null, id, freigabe = null, ausg
     editor: {
       doc: provider.doc,
       awareness: provider.awareness,
-      ich: { name: ich?.name ?? '', color: start.farbe },
+      // Das Fähnchen am Cursor und am Zeiger: „Name · Gerät“, gekürzt.
+      ich: { name: doppelname(ich, FAEHNCHEN), color: start.farbe },
       ausgangstext,
     },
     anwesende,

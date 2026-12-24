@@ -20,6 +20,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { i18n } from '@oberflaeche/i18n';
 import * as whiteboardFreigaben from './whiteboardFreigaben';
+import { hubStandMerken, hubStandLesen, ohneVerbindung } from '@oberflaeche/shared/hubStand';
 
 
 const antwort = (data) => ({ data });
@@ -104,13 +105,21 @@ export const projektApi = {
     const kalender = (await invoke('projekt_kalender', { projekt }).catch(() => ({ kalender: [] }))).kalender?.length ?? 0;
     // Ein Server-Projekt: Kopf und Mitglieder vom Server (die Zähler aus dem
     // Speicher, wie bisher).
+    // Ohne Netz der zuletzt geladene Stand (hubStand.js), mit seiner Zeit.
     if (!p.lokal) {
-      const d = await amServer('projekt', projekt).catch(() => null);
+      let offline = null;
+      const d = await amServer('projekt', projekt)
+        .then((frisch) => { hubStandMerken(localStorage, projekt, 'projekt', frisch); return frisch; })
+        .catch((e) => {
+          const g = ohneVerbindung(e) ? hubStandLesen(localStorage, projekt, 'projekt') : null;
+          offline = g ? { zeit: g.zeit } : null;
+          return g?.wert ?? null;
+        });
       if (d) {
         // Ungelesen im Chat: was hier liegt (E4, ein Chat für alle).
         const unread = await invoke('projekt_chat_ungelesen', { projekt }).catch(() => 0);
         // Den Namen kennt der Server nicht mehr (3c) -- er steht entschlüsselt im Speicher.
-        return antwort({ ...serverProjekt(projekt, d), name: p.name, counts: { unread_messages: unread, contents: (d.counts?.contents ?? 0) + kalender } });
+        return antwort({ ...serverProjekt(projekt, d), name: p.name, offline, counts: { unread_messages: unread, contents: (d.counts?.contents ?? 0) + kalender } });
       }
     }
     let members = [];

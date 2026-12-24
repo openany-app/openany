@@ -9,6 +9,7 @@
  * Zurück: ob sich etwas geändert hat.
  */
 import { projekteQuelle as quelle } from './quellen/projekte';
+import { hubNahFehlerText } from '@oberflaeche/shared/hubFehler';
 
 export async function hubsAbgleichen({ t, toast, gekoppelt }) {
     let geaendert = false;
@@ -33,7 +34,7 @@ export async function hubsAbgleichen({ t, toast, gekoppelt }) {
     if (projekte.some((p) => p.lokal)) {
         for (const l of await quelle.nahAbgleichen().catch(() => [])) {
             if (l.fehler) {
-                toast.error(t('app.projekte.laufNahFehler', { name: l.name, mit: l.mit, fehler: l.fehler }));
+                toast.error(hubNahFehlerText(l, t));
             } else if (l.entfernt) {
                 geaendert = true;
                 toast.info(t('app.projekte.laufEntfernt', { name: l.name }));

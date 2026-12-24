@@ -106,11 +106,26 @@ pub async fn person_tauschen(
             fp_anderer,
             reqwest::Method::POST,
             "/openany/v1/person",
-            Some(&eigene),
+            Some(&crate::Person {
+                konto: gastgeber.konto(),
+                ..eigene.clone()
+            }),
         )
         .await?;
-        crate::person::aufnehmen(ident, &mut eigene, &antwort, fp_anderer)
-            .map_err(|e| e.to_string())?;
+        match crate::person::aufnehmen(
+            ident,
+            &mut eigene,
+            &antwort,
+            fp_anderer,
+            gastgeber.konto().as_deref(),
+        ) {
+            Ok(()) => {}
+            Err(crate::PersonFehler::FremdesKonto) => {
+                gastgeber.fremdes_geraet(fp_anderer);
+                return Err(grund::FREMDES_KONTO.into());
+            }
+            Err(e) => return Err(e.to_string()),
+        }
         gastgeber.person_merken(eigene.clone());
     }
     Ok(eigene)

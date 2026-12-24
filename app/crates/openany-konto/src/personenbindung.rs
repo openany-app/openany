@@ -18,6 +18,12 @@
 //! kleinste, die ein freigegebenes eigenes Geraet gemeldet hat -- dieselbe
 //! Regel wie beim Paaren (`Person::zusammenlegen`); die alte steht danach
 //! unter `frueher`.
+//!
+//! **Eine Person, ein Konto.** Traegt ein Geraet die Personen-Id eines
+//! ANDEREN Kontos -- etwa nach einem Koppeln ueber Kontogrenzen --, weist der
+//! Server die Meldung ab (409). Dann nimmt das Geraet die Id seines Kontos
+//! ([`ersatz_id`]), und die fremde kommt NICHT unter `frueher`: sonst hielte
+//! es sich weiter fuer den anderen Menschen.
 
 use std::collections::BTreeMap;
 
@@ -158,6 +164,66 @@ pub async fn eigene_fingerabdruecke(
         .collect())
 }
 
+/// Die neue Personen-Id dieses Geraets, wie [`melden`] sie bestimmt hat.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NeueId {
+    pub id: String,
+    /// Die bisherige gehoert einem anderen Konto: Sie faellt weg, statt
+    /// unter `frueher` zu bleiben.
+    pub bisherige_fremd: bool,
+}
+
+impl NeueId {
+    /// Auf die eigene Person anwenden (Id und fruehere Ids).
+    pub fn anwenden(&self, id: &mut String, frueher: &mut Vec<String>) {
+        let alt = std::mem::replace(id, self.id.clone());
+        if self.bisherige_fremd {
+            frueher.retain(|f| *f != alt);
+        } else if !frueher.contains(&alt) {
+            frueher.push(alt);
+        }
+        frueher.retain(|f| *f != self.id);
+    }
+}
+
+/// Die Id, auf die ein Geraet ausweicht, dessen Personen-Id `abgewiesen`
+/// einem anderen Konto gehoert: die kleinste der anderen eigenen Geraete --
+/// sonst eine neue.
+pub fn ersatz_id(eigene: &[&Bindung], geraet: i64, abgewiesen: &str) -> String {
+    eigene
+        .iter()
+        .filter(|b| b.geraet != geraet && b.personen_id != abgewiesen)
+        .map(|b| b.personen_id.clone())
+        .min()
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string())
+}
+
+/// Hat der Server die Meldung abgewiesen, weil die Id einem anderen Konto
+/// gehoert?
+fn fremd_abgewiesen(e: &openany_client::OpenanyError) -> bool {
+    matches!(e, openany_client::OpenanyError::Abgelehnt { status, .. } if status.as_u16() == 409)
+}
+
+/// Eine Bindung unterschreiben und beim Server ablegen.
+async fn setzen(
+    client: &OpenanyClient,
+    schluessel: &openany_direktpost::Schluessel,
+    name: &str,
+    geraet: i64,
+    jetzt: &Gemeldet,
+) -> Result<Value, openany_client::OpenanyError> {
+    let signatur = openany_direktpost::personenbindung_unterschreiben(
+        schluessel,
+        name,
+        geraet,
+        &jetzt.personen_id,
+        &jetzt.fingerabdruck,
+    );
+    client
+        .personen_bindung_setzen(&jetzt.personen_id, &jetzt.fingerabdruck, &signatur)
+        .await
+}
+
 /// Was zuletzt gemeldet wurde -- gemeldet wird nur, was sich geaendert hat.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Gemeldet {
@@ -174,6 +240,9 @@ struct Gemeldet {
 /// Geraet merkt sie sich als seine Person (die alte unter `frueher`);
 /// gemeldet ist dann schon die neue.
 ///
+/// Gehoert die Id einem anderen Konto (409), weicht das Geraet aus
+/// ([`ersatz_id`]); dann kommt sie mit `bisherige_fremd` zurueck.
+///
 /// Ohne Eintrag im Verzeichnis (Konto noch nicht bereit) gibt es nichts zu
 /// binden: `Ok(None)`.
 pub async fn melden(
@@ -181,7 +250,7 @@ pub async fn melden(
     client: &OpenanyClient,
     personen_id: &str,
     fingerabdruck: &str,
-) -> Result<Option<String>, String> {
+) -> Result<Option<NeueId>, String> {
     let (Some(geraet), Some(name)) = (crate::mein_geraet(g), crate::mein_name(g)) else {
         return Ok(None);
     };
@@ -219,29 +288,94 @@ pub async fn melden(
             && b.personen_id == jetzt.personen_id
             && b.fingerabdruck == jetzt.fingerabdruck
     });
+    let angeglichen = angeglichen.map(|id| NeueId {
+        id,
+        bisherige_fremd: false,
+    });
     if schon.as_ref() == Some(&jetzt) && beim_server {
         return Ok(angeglichen);
     }
 
     let schluessel = crate::schluessel(g)?;
-    let signatur = openany_direktpost::personenbindung_unterschreiben(
-        &schluessel,
-        &name,
-        geraet,
-        &jetzt.personen_id,
-        &jetzt.fingerabdruck,
-    );
-    client
-        .personen_bindung_setzen(&jetzt.personen_id, &jetzt.fingerabdruck, &signatur)
-        .await
-        .map_err(|e| e.to_string())?;
+    let neu = match setzen(client, &schluessel, &name, geraet, &jetzt).await {
+        Ok(_) => angeglichen,
+        Err(e) if fremd_abgewiesen(&e) => {
+            let ersatz = Gemeldet {
+                personen_id: ersatz_id(&eigene, geraet, &jetzt.personen_id),
+                ..jetzt
+            };
+            setzen(client, &schluessel, &name, geraet, &ersatz)
+                .await
+                .map_err(|e| e.to_string())?;
+            let neu = Some(NeueId {
+                id: ersatz.personen_id.clone(),
+                bisherige_fremd: true,
+            });
+            let _ = std::fs::write(marke(g), serde_json::to_vec(&ersatz).unwrap_or_default());
+            return Ok(neu);
+        }
+        Err(e) => return Err(e.to_string()),
+    };
     let _ = std::fs::write(marke(g), serde_json::to_vec(&jetzt).unwrap_or_default());
-    Ok(angeglichen)
+    Ok(neu)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn b(geraet: i64, id: &str) -> Bindung {
+        Bindung {
+            geraet,
+            personen_id: id.into(),
+            fingerabdruck: String::new(),
+            signatur: String::new(),
+        }
+    }
+
+    #[test]
+    fn ausweichen_auf_die_id_des_eigenen_kontos() {
+        // Das Tablet (Geraet 131) trug die Id eines anderen Kontos; ein
+        // anderes eigenes Geraet traegt die eigene.
+        let eigene = [b(1, "2898abe0"), b(131, "08927df6"), b(7, "08927df6")];
+        let refs: Vec<&Bindung> = eigene.iter().collect();
+        assert_eq!(ersatz_id(&refs, 131, "08927df6"), "2898abe0");
+    }
+
+    #[test]
+    fn ohne_andere_eigene_geraete_eine_neue_id() {
+        let eigene = [b(131, "08927df6")];
+        let refs: Vec<&Bindung> = eigene.iter().collect();
+        let neu = ersatz_id(&refs, 131, "08927df6");
+        assert_ne!(neu, "08927df6");
+        assert!(uuid::Uuid::parse_str(&neu).is_ok());
+    }
+
+    #[test]
+    fn eine_fremde_id_kommt_nicht_unter_frueher() {
+        let mut id = "08927df6".to_string();
+        let mut frueher = vec!["2898abe0".to_string(), "5f60d120".to_string()];
+        NeueId {
+            id: "2898abe0".into(),
+            bisherige_fremd: true,
+        }
+        .anwenden(&mut id, &mut frueher);
+        assert_eq!(id, "2898abe0");
+        assert_eq!(frueher, ["5f60d120"]);
+    }
+
+    #[test]
+    fn eine_eigene_id_bleibt_unter_frueher() {
+        let mut id = "9239a9da".to_string();
+        let mut frueher = vec![];
+        NeueId {
+            id: "08927df6".into(),
+            bisherige_fremd: false,
+        }
+        .anwenden(&mut id, &mut frueher);
+        assert_eq!(id, "08927df6");
+        assert_eq!(frueher, ["9239a9da"]);
+    }
     use openany_direktpost::{personenbindung_unterschreiben, Schluessel};
 
     fn eintrag(geraet: i64, ed: &str, aktiv: bool, freigegeben: bool) -> Eintrag {

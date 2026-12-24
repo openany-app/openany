@@ -6,9 +6,10 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Users } from 'lucide-vue-next';
+import { doppelname } from './doppelname';
 
 const props = defineProps({
-  // Teilnehmer der Sitzung: [{ kennung, name, farbe }]
+  // Teilnehmer der Sitzung: [{ kennung, name, geraetename, farbe }]
   teilnehmer: { type: Array, default: () => [] },
   // Die eigene Kennung -- wird als „du“ gezeigt.
   ich: { type: String, default: '' },
@@ -28,7 +29,7 @@ const andere = computed(() => props.teilnehmer.filter((p) => p.kennung !== props
     <span class="flex items-center gap-1.5 text-leise"><Users class="w-4 h-4" /> {{ t('editor.gemeinsam.mit') }}</span>
     <span v-for="p in andere" :key="p.kennung" class="flex items-center gap-1.5 font-semibold text-schrift">
       <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: p.farbe }"></span>
-      {{ p.name || t('editor.gemeinsam.jemand') }}
+      {{ doppelname(p) || t('editor.gemeinsam.jemand') }}
     </span>
   </div>
 </template>

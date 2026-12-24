@@ -89,11 +89,50 @@ const api = props.dataSource;
  */
 const sitzung = shallowRef(null);
 const sitzungSchliessen = () => {
+  nachholenStoppen();
   const s = sitzung.value;
   sitzung.value = null;
   s?.schliessen().catch(() => {});
 };
 onBeforeUnmount(sitzungSchliessen);
+
+/*
+ * NACHHOLEN: Ging die Notiz ohne Sitzung auf -- etwa weil das Gerät, das die
+ * Mappe teilt, sie noch nicht hatte oder nicht in der Nähe war --, wird alle
+ * 20 Sekunden erneut versucht. Eingestiegen wird nur, wenn hier nichts
+ * Ungespeichertes liegt und der Stand drüben derselbe ist (oder die Sitzung
+ * mit dem Stand von hier beginnt): Sonst ersetzte die Sitzung, was hier
+ * neuer ist.
+ */
+const NACHHOLEN_MS = 20_000;
+let nachholen = null;
+function nachholenStoppen() {
+  clearInterval(nachholen);
+  nachholen = null;
+}
+function sitzungNachholen(id) {
+  nachholenStoppen();
+  nachholen = setInterval(async () => {
+    const offen = openNote.value;
+    if (!offen || offen.id !== id || sitzung.value) return nachholenStoppen();
+    if (saveStatus.value === 'saving' || saveStatus.value === 'error') return;
+    let s;
+    try {
+      s = await api.sitzungOeffnen(offen);
+    } catch {
+      return;
+    }
+    const jetzt = openNote.value;
+    const gleich = s.start?.anlegen || (s.start?.inhalt ?? '').trim() === (jetzt?.content ?? '').trim();
+    if (jetzt?.id !== id || sitzung.value || !gleich || saveStatus.value === 'saving') {
+      s.schliessen().catch(() => {});
+      return;
+    }
+    s.notizId = id;
+    sitzung.value = s;
+    nachholenStoppen();
+  }, NACHHOLEN_MS);
+}
 const speicherApi = {
   ...api,
   updateNote: async (id, daten) => {
@@ -445,6 +484,7 @@ const openNoteEditor = async (note) => {
       // Ohne Sitzung wie bisher (etwa: ein Mitglied mit älterer App hält die
       // Sperre -- dann sagt es das Speichern ohnehin).
       if (String(e).includes('older app')) toast.error(String(e));
+      else sitzungNachholen(full.id);
     }
   }
   openNote.value = { ...full };

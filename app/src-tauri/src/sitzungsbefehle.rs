@@ -85,16 +85,15 @@ async fn hier_beitreten_mit(
 ) -> Result<SitzungStart, String> {
     let ich = ich(zustand).await?;
     let g = &zustand.gastgeber;
-    let name = if ich.name.is_empty() {
-        g.mein_name()
-    } else {
-        ich.name.clone()
-    };
-    let b = g
-        .sitzungen
-        .lock()
-        .map_err(fehler)?
-        .beitreten(schluessel, &ich.personen_id, &name, "");
+    // Angezeigt wird „Name · Geraet“ (doppelname.js).
+    let name = openany_nahbereich::sitzungen::http::personenname(g.as_ref(), &ich);
+    let b = g.sitzungen.lock().map_err(fehler)?.beitreten(
+        schluessel,
+        &ich.personen_id,
+        &name,
+        &g.mein_name(),
+        "",
+    );
     Ok(SitzungStart {
         freigabe: String::new(),
         geraet: String::new(),
@@ -169,13 +168,18 @@ async fn anrufen<T: serde::de::DeserializeOwned>(
 ) -> Result<T, String> {
     let adresse = crate::nahbefehle::adresse_von_geraet(zustand, geraet).await?;
     let ident = crate::nahbefehle::geraet_identitaet(zustand)?;
+    // Beim Beitreten nennt dieses Geraet seinen Namen (Doppelname).
+    let mut post = post.clone();
+    if was == "beitreten" {
+        post.geraetename = zustand.gastgeber.mein_name();
+    }
     openany_nahbereich::anruf::sitzung(
         &ident,
         &adresse,
         openany_nahbereich::DIENST_PORT,
         geraet,
         was,
-        post,
+        &post,
     )
     .await
 }

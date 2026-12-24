@@ -82,6 +82,11 @@
     public static native <methods>;
     private static native void anmelden();
 }
+# Der Geraetename des Systems (systemname.rs): Rust ruft name().
+-keep class de.openany.app.Systemname {
+    public static java.lang.String name();
+    private static native void anmelden();
+}
 # Der Fotowaechter (D5): Rust sucht laufen() unter genau diesem Namen.
 -keep class de.openany.app.Fotowaechter {
     public static native <methods>;

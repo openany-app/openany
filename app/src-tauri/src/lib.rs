@@ -104,6 +104,7 @@ mod standbild;
 mod startuebersicht;
 mod systemkalender;
 mod systemkontakte;
+mod systemname;
 mod teilen;
 mod tresor;
 mod uebernahme;
@@ -387,6 +388,8 @@ pub struct Lage {
     /// nichts abgleichen, mit dem anderen nichts erneuern.
     gekoppelt: bool,
     geraetename: String,
+    /// Wie das Geraet heisst, solange `geraetename` leer ist -- grau im Feld.
+    geraetename_vorgabe: String,
     /// Der Name des verbundenen Kontos; leer, solange er nicht bekannt ist.
     kontoname: String,
     ordner: String,
@@ -491,6 +494,7 @@ async fn lage(zustand: tauri::State<'_, Arc<Zustand>>) -> Result<Lage, String> {
         verbunden: e.verbunden(),
         gekoppelt,
         geraetename: e.geraetename.clone(),
+        geraetename_vorgabe: einstellungen::Einstellungen::vorgabe_name(),
         kontoname: e.kontoname.clone(),
         ordner: zustand.ordner.display().to_string(),
         tresor: cfg!(target_os = "android"),

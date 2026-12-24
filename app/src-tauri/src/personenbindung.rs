@@ -47,12 +47,11 @@ async fn melden_oder_fehler(zustand: &Arc<Zustand>, client: &OpenanyClient) -> R
         &ident.fingerabdruck,
     )
     .await?;
-    if let Some(kleinste) = angeglichen {
-        let alt = std::mem::replace(&mut person.personen_id, kleinste.clone());
-        if !person.frueher.contains(&alt) {
-            person.frueher.push(alt);
-        }
-        person.frueher.retain(|f| *f != kleinste);
+    // Eine kleinere Id der eigenen Geraete -- oder, gehoerte die bisherige
+    // einem anderen Konto, die des eigenen (openany-konto, „Eine Person, ein
+    // Konto“).
+    if let Some(neu) = angeglichen {
+        neu.anwenden(&mut person.personen_id, &mut person.frueher);
         zustand.gastgeber.person_merken(person);
     }
     Ok(())

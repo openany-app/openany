@@ -4,10 +4,10 @@
  * ausgeblendete Kalender und was die Oberfläche sonst je Gerät behält.
  *
  * Nicht mit kommt, was nur zwischengespeichert ist und von selbst wieder
- * entsteht (die Rechtstexte).
+ * entsteht (die Rechtstexte, der letzte Stand der Hubs).
  */
 
-const ZWISCHENGESPEICHERT = ['openany_rechtstext_'];
+const ZWISCHENGESPEICHERT = ['openany_rechtstext_', 'openany_hub_stand_'];
 
 /** Alles, was in die Sicherung gehört, als Schlüssel → Wert. */
 export function einsammeln(speicher) {

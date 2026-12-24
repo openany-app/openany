@@ -43,7 +43,12 @@ pub struct Teilnehmer {
     /// Teilnehmer sein.
     pub kennung: String,
     pub personen_id: String,
+    /// Der Name der Person (Konto- oder Personenname); leer, wenn keiner da
+    /// ist. Angezeigt wird „Name · Geraet“ (openany: doppelname.js).
     pub name: String,
+    /// Wie das Geraet heisst -- es nennt sich selbst.
+    #[serde(default)]
+    pub geraetename: String,
     /// Fingerabdruck des Geraets; leer, wenn es auf dem fuehrenden Geraet
     /// selbst geschieht.
     pub geraet: String,
@@ -203,6 +208,7 @@ impl Sitzungen {
         notiz: &str,
         personen_id: &str,
         name: &str,
+        geraetename: &str,
         geraet: &str,
     ) -> Beitritt {
         let s = self.offen.entry(notiz.to_string()).or_default();
@@ -214,6 +220,7 @@ impl Sitzungen {
             kennung: kennung.clone(),
             personen_id: personen_id.to_string(),
             name: name.to_string(),
+            geraetename: geraetename.to_string(),
             geraet: geraet.to_string(),
             farbe: farbe.clone(),
         };
@@ -520,7 +527,7 @@ pub mod http {
     use hyper::body::Incoming;
     use hyper::{Request, Response, StatusCode};
 
-    #[derive(Debug, Default, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, Serialize, Deserialize)]
     pub struct SitzungPost {
         /// Leer: eine eigene Notiz zwischen eigenen gepaarten Geraeten.
         #[serde(default)]
@@ -549,6 +556,9 @@ pub mod http {
         /// Server-Projekt: wer ruft (nur beim Beitreten).
         #[serde(default)]
         pub ausweis: Option<super::Ausweis>,
+        /// Wie das beitretende Geraet heisst.
+        #[serde(default)]
+        pub geraetename: String,
     }
 
     /// `Beitritt` fuer die Leitung: Bytes als Base64, dazu die Notiz.
@@ -647,12 +657,19 @@ pub mod http {
             .map_err(|e| e.to_string())?
             .filter(|n| !n.im_papierkorb())
             .ok_or("This note no longer exists here.")?;
-        let name = if ich.name.is_empty() {
-            g.mein_name()
-        } else {
-            ich.name
-        };
+        // Ein eigenes Geraet: dieselbe Person wie hier -- ihr Name, nicht
+        // der dieses Geraets (den bringt das andere selbst mit).
+        let name = personenname(g, &ich);
         Ok((ich.personen_id, name, notiz))
+    }
+
+    /// Der Name der eigenen Person: ihr selbst gewaehlter, sonst der des
+    /// Kontos; leer, wenn es keinen gibt.
+    pub fn personenname(g: &dyn Gastgeber, ich: &crate::Person) -> String {
+        if !ich.name.trim().is_empty() {
+            return ich.name.clone();
+        }
+        g.kontoname().unwrap_or_default()
     }
 
     /// Server-Projekt (W3a/W3b): eine Notiz aus einer geteilten Mappe oder
@@ -764,7 +781,7 @@ pub mod http {
                     "Sessions cannot be read.",
                 );
             };
-            let b = s.beitreten(&post.notiz, &personen_id, &name, anrufer);
+            let b = s.beitreten(&post.notiz, &personen_id, &name, &post.geraetename, anrufer);
             return json(StatusCode::OK, &leitung_beitritt(b, titel, inhalt));
         }
 
@@ -804,7 +821,13 @@ pub mod http {
                     "Sessions cannot be read.",
                 );
             };
-            let b = s.beitreten(&notiz.zk_id, &personen_id, &name, anrufer);
+            let b = s.beitreten(
+                &notiz.zk_id,
+                &personen_id,
+                &name,
+                &post.geraetename,
+                anrufer,
+            );
             return json(
                 StatusCode::OK,
                 &leitung_beitritt(b, notiz.titel, notiz.inhalt),
@@ -969,8 +992,8 @@ mod tests {
     #[test]
     fn nur_der_erste_legt_an() {
         let mut s = Sitzungen::default();
-        let a = s.beitreten(N, "p-a", "Anna", "fp-a");
-        let b = s.beitreten(N, "p-b", "Ben", "fp-b");
+        let a = s.beitreten(N, "p-a", "Anna", "", "fp-a");
+        let b = s.beitreten(N, "p-b", "Ben", "", "fp-b");
         assert!(a.anlegen);
         assert!(
             !b.anlegen,
@@ -979,7 +1002,7 @@ mod tests {
 
         s.senden(N, &a.kennung, "fp-a", vec![vec![1, 2, 3]], None)
             .unwrap();
-        let c = s.beitreten(N, "p-c", "Cleo", "fp-c");
+        let c = s.beitreten(N, "p-c", "Cleo", "", "fp-c");
         assert!(!c.anlegen);
         assert_eq!(c.aenderungen, vec![vec![1, 2, 3]]);
     }
@@ -987,8 +1010,8 @@ mod tests {
     #[test]
     fn geht_der_anleger_ohne_anzulegen_uebernimmt_der_naechste() {
         let mut s = Sitzungen::default();
-        let a = s.beitreten(N, "p-a", "Anna", "fp-a");
-        let b = s.beitreten(N, "p-b", "Ben", "fp-b");
+        let a = s.beitreten(N, "p-a", "Anna", "", "fp-a");
+        let b = s.beitreten(N, "p-b", "Ben", "", "fp-b");
         s.verlassen(N, &a.kennung, "fp-a");
 
         let neu = s.seit(N, &b.kennung, "fp-b", b.nr).unwrap();
@@ -999,8 +1022,8 @@ mod tests {
     #[test]
     fn aenderungen_kommen_bei_den_anderen_an_die_eigene_awareness_nicht() {
         let mut s = Sitzungen::default();
-        let a = s.beitreten(N, "p-a", "Anna", "fp-a");
-        let b = s.beitreten(N, "p-b", "Ben", "fp-b");
+        let a = s.beitreten(N, "p-a", "Anna", "", "fp-a");
+        let b = s.beitreten(N, "p-b", "Ben", "", "fp-b");
         s.senden(N, &a.kennung, "fp-a", vec![vec![7]], Some(vec![9]))
             .unwrap();
 
@@ -1015,7 +1038,7 @@ mod tests {
     #[test]
     fn fremde_geraete_kommen_nicht_hinein() {
         let mut s = Sitzungen::default();
-        let a = s.beitreten(N, "p-a", "Anna", "fp-a");
+        let a = s.beitreten(N, "p-a", "Anna", "", "fp-a");
         assert_eq!(
             s.senden(N, &a.kennung, "fp-fremd", vec![vec![1]], None),
             Err(SitzungsFehler::NichtDabei)
@@ -1026,12 +1049,12 @@ mod tests {
     #[test]
     fn das_fuehrende_geraet_speichert_sonst_der_dienstaelteste() {
         let mut s = Sitzungen::default();
-        let a = s.beitreten(N, "p-a", "Anna", "fp-a");
-        let b = s.beitreten(N, "p-b", "Ben", "fp-b");
+        let a = s.beitreten(N, "p-a", "Anna", "", "fp-a");
+        let b = s.beitreten(N, "p-b", "Ben", "", "fp-b");
         assert!(s.ist_schreiber(N, &a.kennung, "fp-a"));
         assert!(!s.ist_schreiber(N, &b.kennung, "fp-b"));
 
-        let hier = s.beitreten(N, "p-ich", "Ich", "");
+        let hier = s.beitreten(N, "p-ich", "Ich", "", "");
         assert!(s.ist_schreiber(N, &hier.kennung, ""));
         assert!(!s.ist_schreiber(N, &a.kennung, "fp-a"));
     }
@@ -1039,8 +1062,8 @@ mod tests {
     #[test]
     fn zusammenfassen_ersetzt_die_alten_aenderungen() {
         let mut s = Sitzungen::default();
-        let a = s.beitreten(N, "p-a", "Anna", "fp-a");
-        let b = s.beitreten(N, "p-b", "Ben", "fp-b");
+        let a = s.beitreten(N, "p-a", "Anna", "", "fp-a");
+        let b = s.beitreten(N, "p-b", "Ben", "", "fp-b");
         let bis = s
             .senden(N, &a.kennung, "fp-a", vec![vec![1], vec![2]], None)
             .unwrap();
@@ -1049,7 +1072,7 @@ mod tests {
         s.zusammenfassen(N, &a.kennung, "fp-a", vec![12], bis)
             .unwrap();
 
-        let c = s.beitreten(N, "p-c", "Cleo", "fp-c");
+        let c = s.beitreten(N, "p-c", "Cleo", "", "fp-c");
         assert_eq!(c.stand, Some(vec![12]));
         assert_eq!(c.aenderungen, vec![vec![3]]);
 
@@ -1062,13 +1085,13 @@ mod tests {
     #[test]
     fn wer_als_letzter_geht_beendet_die_sitzung() {
         let mut s = Sitzungen::default();
-        let a = s.beitreten(N, "p-a", "Anna", "fp-a");
+        let a = s.beitreten(N, "p-a", "Anna", "", "fp-a");
         s.senden(N, &a.kennung, "fp-a", vec![vec![1]], None)
             .unwrap();
         assert!(s.laeuft(N));
         s.verlassen(N, &a.kennung, "fp-a");
         assert!(!s.laeuft(N));
-        assert!(s.beitreten(N, "p-a", "Anna", "fp-a").anlegen);
+        assert!(s.beitreten(N, "p-a", "Anna", "", "fp-a").anlegen);
     }
 
     #[tokio::test]
@@ -1077,8 +1100,8 @@ mod tests {
         let (a, b) = {
             let mut s = g.lock().unwrap();
             (
-                s.beitreten(N, "p-a", "Anna", "fp-a"),
-                s.beitreten(N, "p-b", "Ben", "fp-b"),
+                s.beitreten(N, "p-a", "Anna", "", "fp-a"),
+                s.beitreten(N, "p-b", "Ben", "", "fp-b"),
             )
         };
         let g2 = g.clone();
@@ -1103,7 +1126,7 @@ mod tests {
     #[tokio::test]
     async fn ohne_neues_kommt_das_warten_leer_zurueck() {
         let g = gemeinsam();
-        let b = g.lock().unwrap().beitreten(N, "p-b", "Ben", "fp-b");
+        let b = g.lock().unwrap().beitreten(N, "p-b", "Ben", "", "fp-b");
         let neu = warten_hoechstens(&g, N, &b.kennung, "fp-b", b.nr, Duration::from_millis(50))
             .await
             .unwrap();
@@ -1114,7 +1137,7 @@ mod tests {
     #[tokio::test]
     async fn ein_fremder_wartet_nicht() {
         let g = gemeinsam();
-        g.lock().unwrap().beitreten(N, "p-a", "Anna", "fp-a");
+        g.lock().unwrap().beitreten(N, "p-a", "Anna", "", "fp-a");
         assert_eq!(
             warten_hoechstens(&g, N, "ausgedacht", "fp-x", 0, Duration::from_millis(50)).await,
             Err(SitzungsFehler::NichtDabei)
@@ -1206,6 +1229,7 @@ mod leitung_tests {
                 name: self.name.clone(),
                 frueher: vec![],
                 eintraege: vec![],
+                konto: None,
             })
         }
         fn sitzungen(&self) -> Option<GemeinsameSitzungen> {
@@ -1286,7 +1310,7 @@ mod leitung_tests {
             .sitzungen
             .lock()
             .unwrap()
-            .beitreten(ZK, "p-ich", "Tablet", "");
+            .beitreten(ZK, "p-ich", "Tablet", "", "");
         assert!(hier.anlegen);
         tablet
             .sitzungen
@@ -1303,12 +1327,23 @@ mod leitung_tests {
             "beitreten",
             SitzungPost {
                 notiz: ZK.into(),
+                geraetename: "Laptop".into(),
                 ..Default::default()
             },
         )
         .await
         .unwrap();
         assert!(!b.anlegen);
+        // Der Laptop ist dieselbe Person wie das Tablet: ihr Name, sein Geraet.
+        let ich = b
+            .teilnehmer
+            .iter()
+            .find(|t| t.kennung == b.kennung)
+            .unwrap();
+        assert_eq!(
+            (ich.name.as_str(), ich.geraetename.as_str()),
+            ("Tablet", "Laptop")
+        );
         assert_eq!(b.aenderungen, vec![B64.encode([1, 2])]);
         assert_eq!(b.inhalt, "Milch");
         assert_eq!(b.schreiber, hier.kennung, "das fuehrende Geraet speichert");

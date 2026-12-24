@@ -379,10 +379,17 @@ async fn beantworten(
             let Some(mut eigene) = gastgeber.person() else {
                 return fehler(StatusCode::SERVICE_UNAVAILABLE, "No person yet.");
             };
-            match crate::person::aufnehmen(ident, &mut eigene, &fremde, anrufer) {
+            let konto = gastgeber.konto();
+            match crate::person::aufnehmen(ident, &mut eigene, &fremde, anrufer, konto.as_deref()) {
                 Ok(()) => {
                     gastgeber.person_merken(eigene.clone());
-                    json(StatusCode::OK, &eigene)
+                    json(StatusCode::OK, &crate::Person { konto, ..eigene })
+                }
+                // Eine Person, ein Konto (person.rs): das andere Geraet gehoert
+                // nicht hierher.
+                Err(crate::PersonFehler::FremdesKonto) => {
+                    gastgeber.fremdes_geraet(anrufer);
+                    fehler(StatusCode::FORBIDDEN, koppeln::grund::FREMDES_KONTO)
                 }
                 Err(e) => fehler(StatusCode::BAD_REQUEST, &e.to_string()),
             }

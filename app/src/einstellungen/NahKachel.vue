@@ -131,7 +131,7 @@ onMounted(() => {
     <label class="block md:max-w-[460px]">
       <span class="block text-xs font-bold text-leise mb-1">{{ t('app.nah.geraetename') }}</span>
       <span class="flex items-center gap-2">
-        <input v-model="form.geraetename" class="feld" :placeholder="t('app.nah.geraetenamePlatzhalter')" autocorrect="off">
+        <input v-model="form.geraetename" class="feld" :placeholder="lage?.geraetename_vorgabe || t('app.nah.geraetenamePlatzhalter')" autocorrect="off">
         <button class="knopf-wichtig shrink-0" @click="speichern">{{ t('common.save') }}</button>
       </span>
     </label>

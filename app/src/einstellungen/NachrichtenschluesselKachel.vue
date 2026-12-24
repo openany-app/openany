@@ -39,7 +39,7 @@
       Eintrag im Konto gebunden hat.
     -->
     <ul v-if="zeilen.length" class="divide-y divide-linie border border-linie rounded-xl overflow-hidden">
-      <li v-for="z in zeilen" :key="z.schluessel" class="px-3 py-2.5 space-y-1.5">
+      <li v-for="z in getrennt.oben" :key="z.schluessel" class="px-3 py-2.5 space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
           <Smartphone class="w-4 h-4 text-leise shrink-0" />
           <span class="text-sm font-semibold text-schrift flex-1 min-w-32 break-words">
@@ -78,6 +78,26 @@
         </div>
         <p v-else-if="z.nah?.letzter_fehler" class="pl-6 text-sm text-rose-600 dark:text-rose-400">{{ z.nah.letzter_fehler }}</p>
       </li>
+      <!-- Zurückgezogene zugeklappt am Ende (meineGeraete.js). -->
+      <li v-if="getrennt.zurueckgezogen.length">
+        <button
+          type="button"
+          class="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-leise hover:text-schrift"
+          :aria-expanded="zurueckgezogenOffen"
+          @click="zurueckgezogenOffen = !zurueckgezogenOffen"
+        >
+          <ChevronRight class="w-4 h-4 shrink-0 transition-transform" :class="{ 'rotate-90': zurueckgezogenOffen }" />
+          {{ t('app.nachrichtenschluessel.zurueckgezogenGruppe', { count: getrennt.zurueckgezogen.length }) }}
+        </button>
+        <div v-if="zurueckgezogenOffen" class="px-3 pb-2.5 pl-9 space-y-2">
+          <p class="text-xs text-leise">{{ t('app.nachrichtenschluessel.zurueckgezogenErklaerung') }}</p>
+          <p v-for="z in getrennt.zurueckgezogen" :key="z.schluessel" class="flex flex-wrap items-center gap-2 text-sm text-leise">
+            <Smartphone class="w-4 h-4 shrink-0" />
+            <span class="flex-1 min-w-32 break-words">{{ z.name || t('app.nachrichtenschluessel.ohneName') }}</span>
+            <span v-if="z.seit" class="text-xs">{{ t('app.nachrichtenschluessel.seit', { datum: datum(z.seit) }) }}</span>
+          </p>
+        </div>
+      </li>
     </ul>
     <p v-if="nahFehler" class="text-sm text-rose-600 dark:text-rose-400">{{ nahFehlerText(nahFehler, t) }}</p>
 
@@ -111,7 +131,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
-import { KeyRound, Loader2, Check, X, RefreshCw, Smartphone, ShieldAlert, Plus } from 'lucide-vue-next';
+import { KeyRound, Loader2, Check, X, RefreshCw, Smartphone, ShieldAlert, Plus, ChevronRight } from 'lucide-vue-next';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { useConfirm } from '@oberflaeche/composables/useConfirm';
@@ -119,7 +139,7 @@ import FreischaltungNeu from './FreischaltungNeu.vue';
 import FreischaltAnfragen from '../ansichten/FreischaltAnfragen.vue';
 import HilfeLink from '@oberflaeche/base/HilfeLink.vue';
 import { useNahAbgleich, nahFehlerText } from '../nahAbgleich';
-import { geraeteZusammenfuehren } from '@oberflaeche/shared/meineGeraete';
+import { geraeteZusammenfuehren, zurueckgezogeneTrennen } from '@oberflaeche/shared/meineGeraete';
 
 const { t } = useI18n();
 defineEmits(['lage-geaendert']);
@@ -137,6 +157,8 @@ const {
 } = useNahAbgleich();
 
 const zeilen = computed(() => geraeteZusammenfuehren(lage.value?.geraete ?? [], nah.value?.gepaarte ?? []));
+const getrennt = computed(() => zurueckgezogeneTrennen(zeilen.value));
+const zurueckgezogenOffen = ref(false);
 
 /*
  * NICHT JEDER FEHLER HEISST „NICHT VERBUNDEN“: Gleich nach dem Koppeln kann

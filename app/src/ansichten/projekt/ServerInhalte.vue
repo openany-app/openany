@@ -16,6 +16,7 @@ import KalenderRahmen from './KalenderRahmen.vue';
 import { invoke } from '@tauri-apps/api/core';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { projekteQuelle as quelle } from '../../quellen/projekte';
+import { hubStandMerken, hubStandLesen, ohneVerbindung } from '@oberflaeche/shared/hubStand';
 import { teilbareKalender, kalenderTeilen, GETEILT, geteilteKalender, kalenderBeenden } from '../../quellen/kalenderTeilen';
 
 const props = defineProps({ project: { type: Object, required: true } });
@@ -54,10 +55,27 @@ const teilt = ref(false);
 
 const kalender = ref([]);
 
+// Ohne Netz: der zuletzt geladene Stand (hubStand.js). `offline` gesetzt
+// heißt „nicht frisch“ -- `zeit` leer, wenn es keinen gemerkten gibt.
+const offline = ref(null);
+
 async function mappenLaden() {
+  const id = props.project.id;
   const [m, k] = await Promise.all([
-    quelle.mappen(props.project.id).then((r) => r.mappen ?? []).catch(() => []),
-    geteilteKalender(props.project.id),
+    quelle.mappen(id)
+      .then((r) => {
+        const frisch = r.mappen ?? [];
+        hubStandMerken(localStorage, id, 'mappen', frisch);
+        offline.value = null;
+        return frisch;
+      })
+      .catch((e) => {
+        if (!ohneVerbindung(e)) return [];
+        const g = hubStandLesen(localStorage, id, 'mappen');
+        offline.value = { zeit: g?.zeit ?? null };
+        return g?.wert ?? [];
+      }),
+    geteilteKalender(id),
   ]);
   mappen.value = m;
   kalender.value = k;
@@ -183,6 +201,10 @@ async function beenden(m) {
   }
 }
 
+function zeitpunkt(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+}
 </script>
 
 <template>
@@ -194,6 +216,9 @@ async function beenden(m) {
       <h3 class="text-sm font-bold text-schrift">{{ t('app.teilen.titel') }}</h3>
       <BaseButton class="ml-auto" groesse="kopf" @click="teilenOeffnen"><Plus class="w-4 h-4" /> {{ t('app.teilen.knopf') }}</BaseButton>
     </div>
+    <p v-if="offline" class="text-xs text-leise mb-2 px-2 sm:px-3">
+      {{ offline.zeit ? t('app.projekte.offlineStand', { zeit: zeitpunkt(offline.zeit) }) : t('app.projekte.offlineOhneStand') }}
+    </p>
     <p v-if="!gruppen.length" class="text-sm text-leise mb-6 px-2 sm:px-3">{{ t('app.teilen.keine') }}</p>
     <section v-for="g in gruppen" :key="g.art" class="mb-5">
       <h4 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-leise mb-1.5 px-2 sm:px-3">
