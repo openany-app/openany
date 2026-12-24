@@ -644,6 +644,7 @@ mod tests {
         personenbindung::FernePerson {
             personen_id: personen_id.into(),
             anker: vec!["fp".into()],
+            ..Default::default()
         }
     }
 
@@ -734,7 +735,8 @@ mod tests {
     /// (docs/plan-hub-aufloesen.md).
     #[test]
     fn der_grabstein_gilt_nur_mit_aufloesung_oder_eigenem_austritt() {
-        let niemand = |_: &str, _: &str, _: &str| false;
+        let niemand =
+            |_: &str, _: &str, _: &str| openany_nahbereich::freigaben::Buergschaft::Unbekannt;
         let jetzt = |l: &Mitgliederliste| l.mitglieder_mit(&|_| None, &niemand).unwrap();
         let tel = Identitaet::erzeugen().unwrap();
         let ben_tel = Identitaet::erzeugen().unwrap();

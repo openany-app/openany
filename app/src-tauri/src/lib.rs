@@ -98,6 +98,7 @@ mod projektbefehle;
 mod projektchat;
 mod quellenbefehle;
 mod servergegenstelle;
+mod sicherschreiben;
 mod sicherungsbefehle;
 mod sitzungsbefehle;
 mod standbild;
@@ -410,6 +411,34 @@ pub struct Lage {
     /// Videos stuende sonst stundenlang als offline da).
     abgleich_laeuft: bool,
     kontingent_voll: bool,
+    /// openany.de hat den Geraeteschluessel abgewiesen, und dieses Geraet hat
+    /// daraufhin seine Ausweise vergessen (`zurueckgezogen_vergessen`). Statt
+    /// „offline" heisst es dann: neu koppeln -- Warten hilft nicht.
+    zurueckgezogen: bool,
+}
+
+/// Was ein Lauf meldet, wenn openany.de den Geraeteschluessel nicht mehr
+/// annimmt (`OpenanyError::SchluesselUngueltig`).
+fn schluessel_abgewiesen(fehler: &str) -> bool {
+    fehler.contains(&openany_client::OpenanyError::SchluesselUngueltig.to_string())
+}
+
+/// Hat openany.de den Schluessel abgewiesen, ist dieses Geraet zurueckgezogen
+/// worden (oder ein neuerer Zugang desselben Geraets hat ihn abgeloest).
+/// Wiederholen macht ihn nicht wieder gueltig. Also beide Ausweise
+/// vergessen -- wie nach dem Abmelden: Dann bietet die Abgleich-Kachel das
+/// Koppeln ueber ein anderes Geraet an, und ein Koppeln in der Naehe holt
+/// das Konto (kontonah.rs), statt an der toten Datei zu scheitern. Die
+/// Inhalte auf dem Geraet bleiben.
+async fn zurueckgezogen_vergessen(zustand: &Zustand, bericht: &openany_sync::Bericht) {
+    if !bericht.fehler.iter().any(|f| schluessel_abgewiesen(f)) {
+        return;
+    }
+    if let Ok(anmeldung) = zustand.anmeldung().await {
+        if let Err(e) = anmeldung.abmelden() {
+            eprintln!("Abgleich: Ausweise nicht vergessen: {e}");
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -498,6 +527,11 @@ async fn lage(zustand: tauri::State<'_, Arc<Zustand>>) -> Result<Lage, String> {
         kontoname: e.kontoname.clone(),
         ordner: zustand.ordner.display().to_string(),
         tresor: cfg!(target_os = "android"),
+        zurueckgezogen: !gekoppelt
+            && marke
+                .as_ref()
+                .and_then(|m| m.letzter_fehler.as_deref())
+                .is_some_and(schluessel_abgewiesen),
         letzter_fehler: marke.as_ref().and_then(|m| m.letzter_fehler.clone()),
         letzter_lauf: marke.and_then(|m| m.letzter_lauf),
         abgleich_laeuft: zustand.abgleich.try_lock().is_err(),
@@ -891,6 +925,7 @@ pub(crate) async fn server_abgleich(
     for f in &bericht.fehler {
         eprintln!("Abgleich: {f}");
     }
+    zurueckgezogen_vergessen(zustand, &bericht).await;
 
     // Projektnamen eigener Projekte verschluesseln, die noch im Klartext
     // liegen (docs/plan-projektchat-e2e.md, 3c) -- nur nach einem Lauf ohne
@@ -1470,4 +1505,23 @@ pub fn starten() {
             hintergrunddienste::schreibtisch::fenster_zeigen(_app);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nur_der_abgewiesene_schluessel_zaehlt_als_zurueckgezogen() {
+        assert!(schluessel_abgewiesen("This device key is no longer valid."));
+        assert!(schluessel_abgewiesen(
+            "delta: This device key is no longer valid."
+        ));
+        assert!(!schluessel_abgewiesen(
+            "Network error: error sending request for url (https://openany.de/api/delta)"
+        ));
+        assert!(!schluessel_abgewiesen(
+            "This device key may not do that (missing permission)."
+        ));
+    }
 }

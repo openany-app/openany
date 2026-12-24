@@ -519,6 +519,15 @@ pub fn einspielen_falls_bereit(ordner: &Path) -> std::io::Result<()> {
     if !vollstaendig {
         // Was beim Server gemeldet ist, meldet die naechste Kopplung neu.
         let _ = std::fs::remove_file(ordner.join("direktpost.json"));
+        // Der Stand der Geheimnisse gehoert zu den bisherigen Daten: Bliebe
+        // er, hielte er alles, was die Sicherung nicht kennt, fuer geloescht.
+        for n in [
+            "geheimnisstand.json",
+            "webspeicher-gemeldet.json",
+            "webspeicher-mitgebracht.json",
+        ] {
+            let _ = std::fs::remove_file(ordner.join(n));
+        }
     }
     // Der Webspeicher wartet auf die Oberflaeche. Eine Sicherung ohne ihn
     // laesst den bisherigen, wie er ist.
@@ -798,6 +807,8 @@ mod tests {
             ("kontosiegel.json", "siegel"),
             ("buergen.json", "buergen"),
             ("direktpost.json", "gemeldet"),
+            ("geheimnisstand.json", "stand"),
+            ("webspeicher-gemeldet.json", "werte"),
             ("matrix/notiz.txt", "x"),
         ];
         for (p, inhalt) in vorher {
@@ -869,6 +880,7 @@ mod tests {
         schreib(&o.join("nah/identitaet.json"), "identitaet-alt");
         schreib(&o.join("ausweise/nachrichten-schluessel"), "geraet-alt");
         schreib(&o.join("kontosiegel.json"), "siegel-alt");
+        schreib(&o.join("geheimnisstand.json"), "stand-alt");
 
         let n = o.join(NEU);
         schreib(&n.join("openany.sqlite"), "neu");
@@ -880,6 +892,8 @@ mod tests {
         assert_eq!(lies("nah/identitaet.json"), "identitaet-alt");
         assert_eq!(lies("ausweise/nachrichten-schluessel"), "geraet-alt");
         assert_eq!(lies("kontosiegel.json"), "siegel-alt");
+        // Er kennt Postfaecher, die in der Sicherung fehlen.
+        assert!(!o.join("geheimnisstand.json").exists());
     }
 
     #[test]

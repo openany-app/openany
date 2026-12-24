@@ -19,6 +19,12 @@ pub(crate) fn konto_von(personen_id: &str) -> Option<String> {
     openany_hub::buergen::konto_von(personen_id)
 }
 
+/// Ist `fp` als Geraet der Person mit diesen Ids gesperrt (zurueckgezogen)?
+/// Fuer Nachrichten vor Ort (docs/plan-zurueckziehen-siegel.md, Schritt 3).
+pub(crate) fn gesperrt_person(ids: &[&str], fp: &str) -> bool {
+    openany_hub::buergen::gesperrt_person(ids, fp)
+}
+
 /// Fuer die Konten einer Liste nachfragen, was ihr Verzeichnis buergt.
 pub(crate) async fn auffrischen(
     zustand: &Zustand,

@@ -9,6 +9,16 @@ use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+mod einladung;
+mod gastgeber;
+mod koppeln;
+mod mitreisen;
+
+pub(crate) use einladung::*;
+pub(crate) use gastgeber::*;
+pub(crate) use koppeln::*;
+use mitreisen::*;
+
 /// Den laufenden Nahbereich beenden und mit dem aktuellen Namen neu starten.
 ///
 /// Der alte gibt seinen Port erst frei, wenn sein Server wirklich steht --
@@ -95,401 +105,6 @@ fn startfehler_einordnen(fehler: &str) -> String {
         PORT_BELEGT.into()
     } else {
         fehler.into()
-    }
-}
-
-/*
- * Wer gepaart ist -- eine kleine Datei im App-Ordner, nicht die SQLite.
- *
- * Paarungen reisen nicht mit dem Abgleich (jedes Geraet kennt seine eigenen),
- * und der Dienst fragt sie mitten im TLS-Gespraech ab, ohne auf die Sperre der
- * Datenbank warten zu duerfen.
- */
-pub struct NahGastgeber {
-    pfad: PathBuf,
-    name: std::sync::Mutex<String>,
-    gepaart: std::sync::Mutex<std::collections::BTreeMap<String, String>>,
-    /// Das oeffentliche Kontosiegel dieses Geraets -- Koppeln geht nur
-    /// zwischen Geraeten desselben Kontos. Frisch gehalten von `nah_lage`.
-    konto: std::sync::Mutex<Option<String>>,
-    /// Der eigene Fingerabdruck -- von ihm aus traegt die Kette der Person.
-    /// Gesetzt von `person_anlegen`.
-    ich: std::sync::Mutex<Option<String>>,
-    speicher: openany_nahbereich::GemeinsamerSpeicher,
-    inhalte: Arc<openany_store::Inhalte>,
-    /// Wie oft ein anderes Geraet hier etwas geaendert hat. Die Oberflaeche
-    /// vergleicht nur, ob die Zahl gewachsen ist.
-    pub(crate) angenommen: std::sync::atomic::AtomicU64,
-    /// Die Person hinter diesem Geraet (`nah/person.json`). Darin steht
-    /// nichts Geheimes -- Zertifikate und Unterschriften sind zum Zeigen da.
-    person: std::sync::Mutex<Option<openany_nahbereich::Person>>,
-    /// Offene Einladungen in lokale Projekte, in beide Richtungen.
-    pub(crate) einladungen: openany_nahbereich::einladen::GemeinsameEinladungen,
-    /// Zaehler: Sind Chat-Nachrichten angekommen? Die Oberflaeche vergleicht
-    /// nur, ob er gewachsen ist (eigener Zaehler: ein Chat soll die offene
-    /// Ansicht nicht neu aufbauen, nur nachlesen).
-    pub(crate) chat: std::sync::atomic::AtomicU64,
-    /// Wer gerade eine Notiz bearbeitet, die dieses Geraet zum Bearbeiten
-    /// freigibt (sperren.rs) -- ein Mitglied vor Ort, oder diese Person
-    /// selbst.
-    pub(crate) sperren: openany_nahbereich::sperren::GemeinsameSperren,
-    /// Gemeinsam schreiben (openany-nahbereich/src/sitzungen.rs): die
-    /// Sitzungen, deren Knoten dieses Geraet ist.
-    pub(crate) sitzungen: openany_nahbereich::sitzungen::GemeinsameSitzungen,
-    /// Die Personen ANDERER Menschen, die mit diesem Geraet ein Projekt
-    /// teilen (`nah/personen.json`, nach Personen-Id).
-    fremde: std::sync::Mutex<std::collections::BTreeMap<String, openany_nahbereich::Person>>,
-    /// Direktnachrichten vor Ort: Absender, Blockierte, Postausgang
-    /// (direktbefehle.rs).
-    pub(crate) direkt: direktbefehle::DirektStand,
-    /// Seit wann ein Geraet gepaart ist (`nah/gepaart-seit.json`, nach
-    /// Fingerabdruck) -- fuer „seit …" in „Meine Geraete". Geraete, die vor
-    /// diesem Vermerk gepaart wurden, stehen nicht darin.
-    seit: std::sync::Mutex<std::collections::BTreeMap<String, String>>,
-    /// Was nach einer Kopplung vom anderen Geraet dazukam (geheimnisse.rs),
-    /// nach Fingerabdruck -- fuer die Zeile „Uebernommen: …“. Steht ein
-    /// Geraet hier, ist sein Stand geholt.
-    pub(crate) uebernommen:
-        std::sync::Mutex<std::collections::BTreeMap<String, crate::geheimnisse::Uebernommen>>,
-}
-
-impl NahGastgeber {
-    pub(crate) fn laden(
-        pfad: &std::path::Path,
-        name: String,
-        speicher: openany_nahbereich::GemeinsamerSpeicher,
-        inhalte: Arc<openany_store::Inhalte>,
-    ) -> Self {
-        let gepaart = std::fs::read_to_string(pfad)
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default();
-        let person = std::fs::read_to_string(pfad.with_file_name("person.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok());
-        let fremde = std::fs::read_to_string(pfad.with_file_name("personen.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default();
-        let seit = std::fs::read_to_string(pfad.with_file_name("gepaart-seit.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default();
-        let g = Self {
-            person: std::sync::Mutex::new(person),
-            einladungen: Default::default(),
-            chat: Default::default(),
-            sperren: Default::default(),
-            sitzungen: Default::default(),
-            fremde: std::sync::Mutex::new(fremde),
-            seit: std::sync::Mutex::new(seit),
-            uebernommen: Default::default(),
-            direkt: direktbefehle::DirektStand::laden(
-                pfad.parent().unwrap_or(std::path::Path::new(".")),
-            ),
-            pfad: pfad.to_path_buf(),
-            name: std::sync::Mutex::new(name),
-            gepaart: std::sync::Mutex::new(gepaart),
-            konto: std::sync::Mutex::new(None),
-            ich: std::sync::Mutex::new(None),
-            speicher,
-            inhalte,
-            angenommen: Default::default(),
-        };
-        g.sich_nicht_selbst_kennen();
-        g
-    }
-
-    /// Die eigene Person -- Id und fruehere Ids.
-    /// Der Fingerabdruck dieses Geräts, sobald es eine Person hat.
-    pub(crate) fn mein_fingerabdruck(&self) -> Option<String> {
-        self.ich.lock().ok().and_then(|i| i.clone())
-    }
-
-    pub(crate) fn eigene_ids(&self) -> std::collections::BTreeSet<String> {
-        use openany_nahbereich::Gastgeber;
-        self.person()
-            .map(|p| std::iter::once(p.personen_id).chain(p.frueher).collect())
-            .unwrap_or_default()
-    }
-
-    /// Die eigene Person ist weder eine fremde noch ein bestaetigter oder
-    /// blockierter Kontakt.
-    /// Teilten sich zwei Geraete versehentlich eine Personen-Id, blieben
-    /// solche Eintraege liegen -- beim Laden fallen sie weg.
-    fn sich_nicht_selbst_kennen(&self) {
-        let eigene = self.eigene_ids();
-        if eigene.is_empty() {
-            return;
-        }
-        if let Ok(mut f) = self.fremde.lock() {
-            let vorher = f.len();
-            f.retain(|id, _| !eigene.contains(id));
-            if f.len() != vorher {
-                let _ = std::fs::write(
-                    self.pfad.with_file_name("personen.json"),
-                    serde_json::to_string_pretty(&*f).unwrap_or_default(),
-                );
-            }
-        }
-        self.direkt.nicht_als_kontakt(&eigene);
-    }
-
-    pub(crate) fn name_setzen(&self, name: String) {
-        if let Ok(mut n) = self.name.lock() {
-            *n = name;
-        }
-    }
-
-    /// Beim ersten Start die Person anlegen; danach den Geraetenamen in ihr
-    /// nachfuehren (ein neuer Eintrag nur, wenn er sich geaendert hat).
-    pub(crate) fn person_anlegen(&self, ident: &openany_nahbereich::Identitaet, geraetename: &str) {
-        use openany_nahbereich::Gastgeber;
-        if let Ok(mut ich) = self.ich.lock() {
-            *ich = Some(ident.fingerabdruck.clone());
-        }
-        let neu = match self.person() {
-            Some(mut p) => {
-                let vorher = p.eintraege.len();
-                if p.umbenennen(ident, geraetename).is_err() || p.eintraege.len() == vorher {
-                    return;
-                }
-                p
-            }
-            None => match openany_nahbereich::Person::neu(ident, geraetename) {
-                Ok(p) => p,
-                Err(e) => {
-                    eprintln!("Keine Person angelegt: {e}");
-                    return;
-                }
-            },
-        };
-        self.person_merken(neu);
-    }
-
-    /// Eine bekannte Person: die eigene oder eine fremde, auch unter einer
-    /// frueheren Id.
-    /// Die Personen anderer Menschen, die dieses Geraet kennt: Id -> Name.
-    pub(crate) fn fremde_personen(&self) -> std::collections::BTreeMap<String, String> {
-        self.fremde
-            .lock()
-            .map(|f| {
-                f.iter()
-                    .map(|(id, p)| (id.clone(), direktbefehle::anzeigename(p)))
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    /// Die Person eines ANDEREN Menschen, so dieses Geraet sie kennt.
-    pub(crate) fn fremde_person(&self, id: &str) -> Option<openany_nahbereich::Person> {
-        self.fremde.lock().ok()?.get(id).cloned()
-    }
-
-    pub(crate) fn bekannte_person(&self, id: &str) -> Option<openany_nahbereich::Person> {
-        use openany_nahbereich::Gastgeber;
-        let passt = |p: &openany_nahbereich::Person| {
-            p.personen_id == id || p.frueher.iter().any(|f| f == id)
-        };
-        if let Some(p) = self.person().filter(passt) {
-            return Some(p);
-        }
-        self.fremde
-            .lock()
-            .ok()?
-            .values()
-            .find(|p| passt(p))
-            .cloned()
-    }
-
-    fn person_name(&self, name: &str) {
-        use openany_nahbereich::Gastgeber;
-        if let Some(mut p) = self.person() {
-            p.name = name.to_string();
-            self.person_merken(p);
-        }
-    }
-
-    fn schreiben(&self, liste: &std::collections::BTreeMap<String, String>) {
-        if let Some(ordner) = self.pfad.parent() {
-            let _ = std::fs::create_dir_all(ordner);
-        }
-        let _ = std::fs::write(
-            &self.pfad,
-            serde_json::to_string_pretty(liste).unwrap_or_default(),
-        );
-    }
-
-    /// Seit wann mit `fp` gepaart ist -- `None` bei Paaren von vor dem Vermerk.
-    pub(crate) fn gepaart_seit(&self, fp: &str) -> Option<String> {
-        self.seit.lock().ok()?.get(fp).cloned()
-    }
-
-    fn seit_setzen(&self, fp: &str, an: bool) {
-        if let Ok(mut s) = self.seit.lock() {
-            if an {
-                s.entry(fp.to_string()).or_insert_with(crate::jetzt);
-            } else {
-                s.remove(fp);
-            }
-            let _ = std::fs::write(
-                self.pfad.with_file_name("gepaart-seit.json"),
-                serde_json::to_string_pretty(&*s).unwrap_or_default(),
-            );
-        }
-    }
-
-    pub(crate) fn gepaarte(&self) -> Vec<(String, String)> {
-        self.gepaart
-            .lock()
-            .map(|l| l.iter().map(|(f, n)| (f.clone(), n.clone())).collect())
-            .unwrap_or_default()
-    }
-
-    fn vergessen(&self, fp: &str) {
-        if let Ok(mut l) = self.gepaart.lock() {
-            l.remove(fp);
-            self.schreiben(&l);
-        }
-        self.seit_setzen(fp, false);
-        self.aus_person_nehmen(fp);
-    }
-
-    /// `fp` gehoert nicht (mehr) zur eigenen Person: zurueckgezogen, oder es
-    /// hat sich beim Koppeln als Geraet eines anderen Kontos gezeigt.
-    fn aus_person_nehmen(&self, fp: &str) {
-        use openany_nahbereich::Gastgeber;
-        let Some(ich) = self.ich.lock().ok().and_then(|i| i.clone()) else {
-            return;
-        };
-        if fp == ich {
-            return;
-        }
-        if let Some(p) = self.person() {
-            if p.eintraege
-                .iter()
-                .any(|e| e.fingerabdruck == fp || e.buerge == fp)
-            {
-                self.person_merken(p.ohne_geraet(fp, &ich));
-            }
-        }
-    }
-}
-
-impl openany_nahbereich::Gastgeber for NahGastgeber {
-    fn mein_name(&self) -> String {
-        self.name.lock().map(|n| n.clone()).unwrap_or_default()
-    }
-    fn gepaart(&self, fingerabdruck: &str, name: &str) {
-        if let Ok(mut l) = self.gepaart.lock() {
-            l.insert(fingerabdruck.to_string(), name.to_string());
-            self.schreiben(&l);
-        }
-        self.seit_setzen(fingerabdruck, true);
-    }
-    fn ist_gepaart(&self, fingerabdruck: &str) -> bool {
-        self.gepaart
-            .lock()
-            .map(|l| l.contains_key(fingerabdruck))
-            .unwrap_or(false)
-    }
-    fn konto(&self) -> Option<String> {
-        self.konto.lock().ok().and_then(|k| k.clone())
-    }
-    fn fremdes_geraet(&self, fingerabdruck: &str) {
-        self.aus_person_nehmen(fingerabdruck);
-    }
-    fn geheimnisse(&self) -> Option<serde_json::Value> {
-        let zustand = GETEILT.get()?;
-        serde_json::to_value(crate::geheimnisse::bilden(zustand)).ok()
-    }
-    fn kontoname(&self) -> Option<String> {
-        crate::kontonah::kontoname(GETEILT.get()?)
-    }
-    fn freischalten(
-        &self,
-        anrufer: &str,
-        wunsch: openany_nahbereich::dienst::Freischaltwunsch,
-    ) -> bool {
-        match GETEILT.get() {
-            Some(z) => crate::kontonah::freischalten(z.clone(), anrufer, wunsch),
-            None => false,
-        }
-    }
-    fn speicher(&self) -> Option<openany_nahbereich::GemeinsamerSpeicher> {
-        Some(self.speicher.clone())
-    }
-    fn inhalte(&self) -> Option<Arc<openany_store::Inhalte>> {
-        Some(self.inhalte.clone())
-    }
-    fn person(&self) -> Option<openany_nahbereich::Person> {
-        self.person.lock().ok().and_then(|p| p.clone())
-    }
-    fn person_merken(&self, person: openany_nahbereich::Person) {
-        let _ = std::fs::write(
-            self.pfad.with_file_name("person.json"),
-            serde_json::to_string_pretty(&person).unwrap_or_default(),
-        );
-        if let Ok(mut p) = self.person.lock() {
-            *p = Some(person);
-        }
-    }
-    fn einladungen(&self) -> Option<openany_nahbereich::einladen::GemeinsameEinladungen> {
-        Some(self.einladungen.clone())
-    }
-    fn person_fremd_merken(&self, person: openany_nahbereich::Person) {
-        if let Ok(mut f) = self.fremde.lock() {
-            match f.get_mut(&person.personen_id) {
-                Some(da) => da.zusammenlegen(&person),
-                None => {
-                    f.insert(person.personen_id.clone(), person);
-                }
-            }
-            let _ = std::fs::write(
-                self.pfad.with_file_name("personen.json"),
-                serde_json::to_string_pretty(&*f).unwrap_or_default(),
-            );
-        }
-    }
-    fn projekt_aufgenommen(&self) {
-        self.angenommen();
-    }
-    fn sperren(&self) -> Option<openany_nahbereich::sperren::GemeinsameSperren> {
-        Some(self.sperren.clone())
-    }
-    fn sitzungen(&self) -> Option<openany_nahbereich::sitzungen::GemeinsameSitzungen> {
-        Some(self.sitzungen.clone())
-    }
-    fn chat_angekommen(&self) {
-        self.chat.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    }
-    fn direkt_annehmen(
-        &self,
-        n: &openany_nahbereich::direkt::DirektNachricht,
-        anrufer: &str,
-    ) -> Result<(), String> {
-        direktbefehle::annehmen(self, n, anrufer)
-    }
-    fn kontakt_bestaetigt(&self, person: openany_nahbereich::Person, geraet: &str) {
-        direktbefehle::kontakt_merken(self, &person, geraet);
-    }
-    fn direkt_angekommen(&self) {
-        self.direkt
-            .zaehler
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    }
-    fn person_von(&self, id: &str) -> Option<openany_nahbereich::Person> {
-        self.bekannte_person(id)
-    }
-    fn besorger(&self) -> Option<Arc<dyn openany_nahbereich::dienst::Besorger>> {
-        Some(Arc::new(Besorgen))
-    }
-    fn server_pruefer(&self) -> Option<Arc<dyn openany_nahbereich::sitzungen::ServerPruefer>> {
-        Some(Arc::new(serverpruefer::ServerPruefen))
-    }
-    fn angenommen(&self) {
-        self.angenommen
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
@@ -668,336 +283,6 @@ async fn lokale_liste(
         .ok_or("Only projects that are not on openany.de take invitations nearby.")?;
     let liste = serde_json::from_str(&json).map_err(|e| e.to_string())?;
     Ok((p, liste))
-}
-
-/// Nach einer Kopplung den Geheimnis-Stand des anderen Geraets holen und
-/// hier ergaenzen (geheimnisse.rs) -- auf beiden Seiten, einmal je Kopplung.
-///
-/// Kennt das andere Geraet dieses noch nicht als gekoppelt (gleich nach dem
-/// Koppeln moeglich), beim naechsten Blick noch einmal, solange die Kopplung
-/// offen steht. Jeder andere Fehler -- etwa eine aeltere Fassung drueben ohne
-/// diese Route -- zaehlt als „nichts uebernommen“: Die Kopplung selbst steht.
-async fn geheimnisse_tauschen(
-    zustand: &Zustand,
-    gefunden: &[openany_nahbereich::GeraetInDerNaehe],
-) {
-    let g = &zustand.gastgeber;
-    for fp in frische_kopplungen(zustand) {
-        let schon = g
-            .uebernommen
-            .lock()
-            .map(|u| u.contains_key(&fp))
-            .unwrap_or(true);
-        let Some(ziel) = gefunden.iter().find(|x| x.fingerabdruck == fp) else {
-            continue;
-        };
-        if schon {
-            continue;
-        }
-        let Ok(ident) = ident_laden(zustand).await else {
-            return;
-        };
-        let ergebnis =
-            match geheimnisse_holen_und_aufnehmen(zustand, &ident, &ziel.adresse, &fp).await {
-                Err(e) if e == openany_nahbereich::dienst::NICHT_GEKOPPELT => continue,
-                e => e,
-            };
-        let uebernommen = ergebnis.unwrap_or_else(|e| {
-            eprintln!("Geheimnisse von {fp}: {e}");
-            Default::default()
-        });
-        if let Ok(mut u) = g.uebernommen.lock() {
-            u.insert(fp, uebernommen);
-        }
-    }
-}
-
-/// Den Geheimnis-Stand eines gekoppelten Geräts holen und aufnehmen -- beim
-/// Koppeln (K5) und bei jedem Abgleich danach (K6).
-async fn geheimnisse_holen_und_aufnehmen(
-    zustand: &Zustand,
-    ident: &openany_nahbereich::Identitaet,
-    adresse: &str,
-    fp: &str,
-) -> Result<crate::geheimnisse::Uebernommen, String> {
-    let wert = openany_nahbereich::anruf::geheimnisse_holen(
-        ident,
-        adresse,
-        openany_nahbereich::DIENST_PORT,
-        fp,
-    )
-    .await?;
-    let stand =
-        serde_json::from_value::<crate::geheimnisse::Stand>(wert).map_err(|e| e.to_string())?;
-    crate::nachrichtenbefehle::fremde_merken(&zustand.ordner, fp, stand.sitzungen.clone());
-    crate::geheimnisse::aufnehmen(zustand, &stand).await
-}
-
-/// Wie lange nach dem Koppeln Übernahme und Konto noch versucht werden --
-/// auch wenn der Dialog längst zu ist.
-const FRISCH_FUER: std::time::Duration = std::time::Duration::from_secs(10 * 60);
-
-/// Frische Kopplungen: wann sie fertig wurden und ob ihr Dialog schon zu ist.
-/// Getrennt vom Dialog, damit ein schnelles „Schließen“ nichts verhindert.
-static FRISCH: std::sync::Mutex<std::collections::BTreeMap<String, (std::time::Instant, bool)>> =
-    std::sync::Mutex::new(std::collections::BTreeMap::new());
-
-/// Der Dialog einer fertigen Kopplung geht zu: Die Frist läuft weiter.
-fn frisch_geschlossen(fp: &str) {
-    if let Ok(mut f) = FRISCH.lock() {
-        f.entry(fp.to_string())
-            .or_insert((std::time::Instant::now(), false))
-            .1 = true;
-    }
-}
-
-/// Die Geräte, mit denen dieses gerade frisch gekoppelt ist: jede fertige
-/// Kopplung, solange ihr Dialog offen ist, und danach bis `FRISCH_FUER` um.
-/// Eine neue Kopplung mit demselben Gerät holt alles noch einmal.
-fn frische_kopplungen(zustand: &Zustand) -> Vec<String> {
-    let offen: Vec<String> = zustand
-        .kopplungen
-        .lock()
-        .map(|mut k| k.alle())
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|a| a.schritt == openany_nahbereich::koppeln::Schritt::Fertig)
-        .map(|a| a.fingerabdruck)
-        .collect();
-    let Ok(mut f) = FRISCH.lock() else {
-        return offen;
-    };
-    let mut neu = Vec::new();
-    for fp in &offen {
-        let schon = f.get(fp).is_some_and(|(_, zu)| !zu);
-        if !schon {
-            f.insert(fp.clone(), (std::time::Instant::now(), false));
-            neu.push(fp.clone());
-        }
-    }
-    let mut alt = Vec::new();
-    f.retain(|fp, (seit, zu)| {
-        let bleibt = !*zu || seit.elapsed() < FRISCH_FUER;
-        if !bleibt {
-            alt.push(fp.clone());
-        }
-        bleibt
-    });
-    let frische: Vec<String> = f.keys().cloned().collect();
-    drop(f);
-    // Neu gekoppelt oder abgelaufen: Der Vermerk vom letzten Mal fällt weg.
-    for fp in neu.iter().chain(&alt) {
-        if let Ok(mut u) = zustand.gastgeber.uebernommen.lock() {
-            u.remove(fp);
-        }
-        crate::kontonah::vergessen(fp);
-    }
-    frische
-}
-
-/// Nach dem Koppeln: Hat dieses Gerät kein Konto und das andere eins, das
-/// Konto über die Nähe holen (kontonah.rs, K5-6).
-async fn konto_versuchen(zustand: &Zustand, gefunden: &[openany_nahbereich::GeraetInDerNaehe]) {
-    let Some(geteilt) = GETEILT.get().cloned() else {
-        return;
-    };
-    let fertige = frische_kopplungen(zustand);
-    if fertige.is_empty() {
-        return;
-    }
-    let Ok(ident) = ident_laden(zustand).await else {
-        return;
-    };
-    for fp in fertige {
-        if let Some(ziel) = gefunden.iter().find(|x| x.fingerabdruck == fp) {
-            crate::kontonah::versuchen(&geteilt, &ident, &ziel.adresse, &fp).await;
-        }
-    }
-}
-
-/// Ein Geraet in der Naehe in ein lokales Projekt einladen. Gibt den Code
-/// zurueck; das Geraet drueben zeigt dieselben Ziffern.
-#[tauri::command]
-pub async fn nah_einladen(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    projekt: String,
-    fingerabdruck: String,
-) -> Result<String, String> {
-    use openany_nahbereich::Gastgeber;
-    let g = &zustand.gastgeber;
-    let ich = g.person().ok_or("This device has no person yet.")?;
-    let (p, liste) = lokale_liste(&zustand, &projekt).await?;
-    let mitglieder = liste
-        .mitglieder(&|id| g.bekannte_person(id))
-        .map_err(|e| e.to_string())?;
-    let bin_eigentuemer = mitglieder.iter().any(|m| {
-        m.rolle == openany_nahbereich::mitglieder::EIGENTUEMER
-            && (m.personen_id == ich.personen_id || ich.frueher.contains(&m.personen_id))
-    });
-    if !bin_eigentuemer {
-        return Err("Only the owner can invite.".into());
-    }
-    let ident = ident_laden(&zustand).await?;
-    let adresse = adresse_von(&zustand, &fingerabdruck).await?;
-    let anfrage = openany_nahbereich::einladen::Anfrage {
-        projekt: p.uuid,
-        projekt_name: p.name,
-        von: if ich.name.trim().is_empty() {
-            g.mein_name()
-        } else {
-            ich.name
-        },
-        geraet: g.mein_name(),
-        zufall: uuid::Uuid::new_v4().simple().to_string(),
-    };
-    openany_nahbereich::anruf::einladen(
-        &ident,
-        &g.einladungen,
-        &adresse,
-        openany_nahbereich::DIENST_PORT,
-        &fingerabdruck,
-        &anfrage,
-    )
-    .await
-}
-
-/// "Der Code passt" bei einer Einladung -- auf welcher Seite auch immer.
-/// `true`: fertig (nur auf der einladenden Seite moeglich).
-#[tauri::command]
-pub async fn nah_einladung_bestaetigen(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    fingerabdruck: String,
-) -> Result<bool, String> {
-    let rolle = zustand
-        .gastgeber
-        .einladungen
-        .lock()
-        .map_err(|_| "Invitation not possible.".to_string())?
-        .hier_bestaetigen(&fingerabdruck)
-        .map(|e| e.rolle)
-        .ok_or("This invitation has expired.")?;
-    match rolle {
-        openany_nahbereich::paaren::Rolle::Gefragt => Ok(false),
-        openany_nahbereich::paaren::Rolle::Anfragend => {
-            einladung_abschliessen(&zustand, &fingerabdruck).await
-        }
-    }
-}
-
-#[tauri::command]
-pub async fn nah_einladung_abbrechen(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    fingerabdruck: String,
-) -> Result<(), String> {
-    let g = &zustand.gastgeber;
-    if let (Ok(ident), Ok(adresse)) = (
-        ident_laden(&zustand).await,
-        adresse_von(&zustand, &fingerabdruck).await,
-    ) {
-        openany_nahbereich::anruf::einladung_abbrechen(
-            &ident,
-            &g.einladungen,
-            &adresse,
-            openany_nahbereich::DIENST_PORT,
-            &fingerabdruck,
-        )
-        .await;
-    }
-    if let Ok(mut e) = g.einladungen.lock() {
-        e.entfernen(&fingerabdruck);
-    }
-    Ok(())
-}
-
-/// Die einladende Seite: Hat drueben jemand bestaetigt? Dann den Beitritt
-/// unterschreiben, hier speichern und hinueber schicken. `true`: fertig.
-async fn einladung_abschliessen(zustand: &Zustand, fp: &str) -> Result<bool, String> {
-    use openany_nahbereich::Gastgeber;
-    let g = &zustand.gastgeber;
-    let Some(offen) = g
-        .einladungen
-        .lock()
-        .ok()
-        .and_then(|mut e| e.get(fp).cloned())
-    else {
-        return Ok(false);
-    };
-    if !offen.hier_bestaetigt {
-        return Ok(false);
-    }
-    // Ein Kontakt statt eines Projekts (direktbefehle.rs).
-    if offen.projekt == openany_nahbereich::einladen::KONTAKT {
-        return direktbefehle::kontakt_abschliessen(zustand, fp, &offen).await;
-    }
-    let ident = ident_laden(zustand).await?;
-    let adresse = adresse_von(zustand, fp).await?;
-    if !offen.dort_bestaetigt
-        && !openany_nahbereich::anruf::einladung_nachsehen(
-            &ident,
-            &g.einladungen,
-            &adresse,
-            openany_nahbereich::DIENST_PORT,
-            fp,
-        )
-        .await?
-    {
-        return Ok(false);
-    }
-    let Some(person_b) = g
-        .einladungen
-        .lock()
-        .ok()
-        .and_then(|mut e| e.get(fp)?.person.clone())
-    else {
-        return Ok(false);
-    };
-    let ich = g.person().ok_or("This device has no person yet.")?;
-    let (p, mut liste) = lokale_liste(zustand, &offen.projekt).await?;
-    let name_b = if person_b.name.trim().is_empty() {
-        offen.name.clone()
-    } else {
-        person_b.name.clone()
-    };
-    liste
-        .eintragen(
-            &ident,
-            "beitritt",
-            &person_b.personen_id,
-            &name_b,
-            openany_nahbereich::mitglieder::MITGLIED,
-            fp,
-        )
-        .map_err(|e| e.to_string())?;
-    // Gilt die Liste mit dem neuen Eintrag? Sonst nichts speichern, nichts senden.
-    g.person_fremd_merken(person_b);
-    liste
-        .mitglieder(&|id| g.bekannte_person(id))
-        .map_err(|e| e.to_string())?;
-    openany_nahbereich::anruf::aufnahme_senden(
-        &ident,
-        &adresse,
-        openany_nahbereich::DIENST_PORT,
-        fp,
-        &openany_nahbereich::einladen::Aufnahme {
-            projekt_name: p.name.clone(),
-            mitgliederliste: liste.clone(),
-            eigentuemer: ich,
-        },
-    )
-    .await?;
-    zustand
-        .speicher
-        .lock()
-        .await
-        .projekt_lokal_schreiben(
-            &p,
-            &serde_json::to_string(&liste).map_err(|e| e.to_string())?,
-        )
-        .map_err(|e| e.to_string())?;
-    if let Ok(mut e) = g.einladungen.lock() {
-        e.entfernen(fp);
-    }
-    Ok(true)
 }
 
 /// Wie diese Person heisst -- fuer spaetere Einladungen (gilt auf allen
@@ -1206,140 +491,6 @@ pub async fn nah_lage(zustand: tauri::State<'_, Arc<Zustand>>) -> Result<NahLage
     })
 }
 
-/// Mit einem gefundenen Geraet koppeln (docs/plan-koppeln.md, K4): Dieses
-/// Geraet zeigt die Ziffern, das andere tippt sie ein. Fehler sind
-/// Kennungen aus `koppeln::grund`, `NICHT_BESTAETIGT` oder Netzfehler.
-///
-/// VORHER BESTÄTIGEN (K3), auf beiden Seiten: Sonst koppelte, wer sich ein
-/// entsperrtes Telefon leiht, es hier mit seinem eigenen Gerät.
-#[tauri::command]
-pub async fn nah_koppeln(
-    app: tauri::AppHandle,
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    fingerabdruck: String,
-    abfrage: geraetebestaetigung::Abfrage,
-) -> Result<geraetebestaetigung::Ergebnis, String> {
-    use openany_nahbereich::Gastgeber;
-    let ident = ident_laden(&zustand).await?;
-    let adresse = adresse_von(&zustand, &fingerabdruck).await?;
-    let ergebnis = geraetebestaetigung::bestaetigen(&app, &abfrage).await?;
-    openany_nahbereich::anruf::koppeln_anfragen(
-        &ident,
-        &zustand.kopplungen,
-        &adresse,
-        openany_nahbereich::DIENST_PORT,
-        &fingerabdruck,
-        &zustand.gastgeber.mein_name(),
-    )
-    .await?;
-    Ok(ergebnis)
-}
-
-/// Das eigene Kontosiegel fuer den Dienst bereitlegen (`Gastgeber::konto`).
-/// Bei jedem Blick der Oberflaeche: Nach dem Freischalten oder Abmelden
-/// stimmt es so nach drei Sekunden.
-fn konto_auffrischen(zustand: &Zustand) {
-    let siegel = crate::direktpost::eigenes_siegel(zustand);
-    if let Ok(mut k) = zustand.gastgeber.konto.lock() {
-        *k = siegel;
-    }
-}
-
-/// Die Ziffern, die das andere Geraet zeigt, hier eingetippt. Ob sie
-/// passen, zeigt sich, wenn das andere Geraet nachsieht -- die Kopplung
-/// steht dann auf `fertig` oder `falsch`.
-///
-/// Vorher bestätigen (K3) -- aber erst, wenn es etwas zu bestätigen gibt:
-/// nicht bei verschriebenen Ziffern und nicht für eine Kopplung, die
-/// schon abgelaufen ist.
-#[tauri::command]
-pub async fn nah_koppeln_eintippen(
-    app: tauri::AppHandle,
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    fingerabdruck: String,
-    ziffern: String,
-    abfrage: geraetebestaetigung::Abfrage,
-) -> Result<geraetebestaetigung::Ergebnis, String> {
-    use openany_nahbereich::koppeln::{grund, Rolle, Schritt};
-    use openany_nahbereich::Gastgeber;
-    if !sechs_ziffern(&ziffern) {
-        return Err(grund::ZIFFERN.into());
-    }
-    let wartet = zustand.kopplungen.lock().is_ok_and(|mut k| {
-        k.alle().into_iter().any(|o| {
-            o.fingerabdruck == fingerabdruck
-                && o.rolle == Rolle::Tippt
-                && o.schritt == Schritt::Wartet
-        })
-    });
-    if !wartet {
-        return Err(grund::ABGELAUFEN.into());
-    }
-    let ergebnis = geraetebestaetigung::bestaetigen(&app, &abfrage).await?;
-    let ident = ident_laden(&zustand).await?;
-    konto_auffrischen(&zustand);
-    let konto = zustand.gastgeber.konto();
-    zustand
-        .kopplungen
-        .lock()
-        .map_err(|_| openany_nahbereich::koppeln::grund::ABGELAUFEN.to_string())?
-        .eintippen(
-            &ident.fingerabdruck,
-            &fingerabdruck,
-            &ziffern,
-            konto.as_deref(),
-        )
-        .map_err(str::to_string)?;
-    Ok(ergebnis)
-}
-
-/// Grob wie `koppeln::ziffern_lesen`: sechs Ziffern, Leerzeichen und
-/// Striche dazwischen. Genau prüft danach die Kopplung selbst.
-fn sechs_ziffern(eingabe: &str) -> bool {
-    eingabe
-        .chars()
-        .all(|c| c.is_ascii_digit() || matches!(c, ' ' | '-' | '\u{a0}'))
-        && eingabe.chars().filter(char::is_ascii_digit).count() == 6
-}
-
-/// Abbrechen, ablehnen oder ein Ergebnis schliessen. Wartet die zeigende
-/// Seite noch, erfaehrt das andere Geraet davon.
-#[tauri::command]
-pub async fn nah_koppeln_schliessen(
-    zustand: tauri::State<'_, Arc<Zustand>>,
-    fingerabdruck: String,
-) -> Result<(), String> {
-    use openany_nahbereich::koppeln::{Rolle, Schritt};
-    let offen = zustand.kopplungen.lock().ok().and_then(|mut k| {
-        k.alle()
-            .into_iter()
-            .find(|o| o.fingerabdruck == fingerabdruck)
-    });
-    if offen.as_ref().is_some_and(|o| o.schritt == Schritt::Fertig) {
-        frisch_geschlossen(&fingerabdruck);
-    }
-    if let Some(o) = offen.filter(|o| o.rolle == Rolle::Zeigt && o.schritt == Schritt::Wartet) {
-        if let (Ok(ident), Ok(adresse)) = (
-            ident_laden(&zustand).await,
-            adresse_von(&zustand, &o.fingerabdruck).await,
-        ) {
-            openany_nahbereich::anruf::koppeln_abbrechen(
-                &ident,
-                &zustand.kopplungen,
-                &adresse,
-                openany_nahbereich::DIENST_PORT,
-                &fingerabdruck,
-            )
-            .await;
-            return Ok(());
-        }
-    }
-    if let Ok(mut k) = zustand.kopplungen.lock() {
-        k.entfernen(&fingerabdruck);
-    }
-    Ok(())
-}
-
 /// Mit einem gepaarten Geraet abgleichen -- APK 0.1, Schritt 5.
 ///
 /// Derselbe Laeufer wie gegen openany; die Gegenstelle ist das andere Geraet.
@@ -1447,6 +598,116 @@ mod startfehler_tests {
             PORT_BELEGT
         );
         assert_eq!(startfehler_einordnen("kein Netz"), "kein Netz");
+    }
+}
+
+#[cfg(test)]
+mod eigene_geraete_tests {
+    use super::*;
+    use openany_nahbereich::Gastgeber;
+
+    fn gastgeber(ordner: &std::path::Path) -> NahGastgeber {
+        NahGastgeber::laden(
+            &ordner.join("gepaart.json"),
+            "Mac".into(),
+            Arc::new(tokio::sync::Mutex::new(
+                openany_store::Speicher::im_arbeitsspeicher().unwrap(),
+            )),
+            Arc::new(openany_store::Inhalte::oeffnen(ordner.join("inhalte")).unwrap()),
+        )
+    }
+
+    fn geraete(alle: &[(i64, &str)]) -> std::collections::BTreeMap<i64, String> {
+        alle.iter().map(|(g, f)| (*g, f.to_string())).collect()
+    }
+
+    /// Das Telefon wird am Tablet zurueckgezogen: Der Mac vergisst seine
+    /// Kopplung beim naechsten Abgleich, auch nach einem Neustart.
+    #[test]
+    fn ein_zurueckgezogenes_geraet_ist_hier_nicht_mehr_gekoppelt() {
+        let o = tempfile::tempdir().unwrap();
+        {
+            let g = gastgeber(o.path());
+            g.gepaart("telefon", "Telefon");
+            g.gepaart("tablet", "Tablet");
+            let weg = g.eigene_geraete_merken(&geraete(&[(1, "telefon"), (2, "tablet")]), &[]);
+            assert!(weg.is_empty());
+        }
+        let g = gastgeber(o.path());
+        // Nur aus der Liste verschwunden: bleibt gekoppelt.
+        assert!(g
+            .eigene_geraete_merken(&geraete(&[(2, "tablet")]), &[])
+            .is_empty());
+        assert!(g.ist_gepaart("telefon"));
+
+        assert_eq!(
+            g.eigene_geraete_merken(&geraete(&[(2, "tablet")]), &[1]),
+            vec!["telefon".to_string()]
+        );
+        assert!(!g.ist_gepaart("telefon"));
+        assert!(g.ist_gepaart("tablet"));
+        assert!(!gastgeber(o.path()).ist_gepaart("telefon"));
+        // Nichts mehr zu vergessen.
+        assert!(g
+            .eigene_geraete_merken(&geraete(&[(2, "tablet")]), &[1])
+            .is_empty());
+    }
+
+    /// Das Tablet weiss vom Zurueckziehen noch nichts und bringt das Telefon
+    /// beim Abgleich in der Naehe in die Personenkette zurueck: Beim naechsten
+    /// Blick ins Verzeichnis faellt es wieder heraus.
+    #[test]
+    fn ein_zurueckgezogenes_geraet_bleibt_aus_der_personenkette() {
+        let o = tempfile::tempdir().unwrap();
+        let g = gastgeber(o.path());
+        let mac = openany_nahbereich::Identitaet::erzeugen().unwrap();
+        let tel = openany_nahbereich::Identitaet::erzeugen().unwrap();
+        g.person_anlegen(&mac, "Mac");
+        let mut mit_telefon = g.person().unwrap();
+        mit_telefon.eintraege.push(
+            openany_nahbereich::person::Geraeteeintrag::buergen(
+                &mac,
+                &tel.zertifikat_pem,
+                "Telefon",
+            )
+            .unwrap(),
+        );
+        let fp = tel.fingerabdruck.as_str();
+        let kennt = || {
+            let p = g.person().unwrap();
+            p.eintraege.iter().any(|e| e.fingerabdruck == fp)
+        };
+        g.eigene_geraete_merken(&geraete(&[(1, fp)]), &[]);
+        for _ in 0..2 {
+            g.person_merken(mit_telefon.clone());
+            assert!(kennt());
+            assert_eq!(g.eigene_geraete_merken(&geraete(&[]), &[1]), vec![fp]);
+            assert!(!kennt());
+        }
+        // Dieses Geraet selbst faellt nie heraus.
+        let ich = mac.fingerabdruck.as_str();
+        g.eigene_geraete_merken(&geraete(&[(7, ich)]), &[]);
+        assert!(g.eigene_geraete_merken(&geraete(&[]), &[7]).is_empty());
+    }
+
+    #[test]
+    fn neu_gekoppelt_bleibt_gekoppelt() {
+        let o = tempfile::tempdir().unwrap();
+        let g = gastgeber(o.path());
+        g.gepaart("telefon", "Telefon");
+        g.eigene_geraete_merken(&geraete(&[(1, "telefon")]), &[]);
+        // Zurueckgezogen und hier neu gekoppelt, bevor dieses Geraet beim
+        // Server nachsah.
+        g.gepaart("telefon", "Telefon");
+        assert!(g.eigene_geraete_merken(&geraete(&[]), &[1]).is_empty());
+        assert!(g.ist_gepaart("telefon"));
+
+        // Mit neuem Eintrag angemeldet, der alte ist zurueckgezogen.
+        g.eigene_geraete_merken(&geraete(&[(5, "telefon")]), &[1]);
+        assert!(g
+            .eigene_geraete_merken(&geraete(&[(6, "telefon")]), &[1, 5])
+            .is_empty());
+        assert!(g.ist_gepaart("telefon"));
     }
 }
 

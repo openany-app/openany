@@ -754,7 +754,7 @@ const klappen = (n) => {
         <div v-if="kannSicherheit && geaenderteNamen.length"
              class="p-3 rounded-xl border border-amber-300 dark:border-amber-800 text-sm text-amber-800 dark:text-amber-300 space-y-2">
           <p class="flex items-start gap-2 font-bold">
-            <ShieldAlert class="w-4 h-4 shrink-0 mt-0.5" /> {{ t('app.sicherheit.hinweisGeaendert', { namen: geaenderteNamen.join(', ') }) }}
+            <ShieldAlert class="w-4 h-4 shrink-0 mt-0.5" /> {{ t('app.sicherheit.hinweisGeaendert', { namen: geaenderteNamen.join(', ') }, geaenderteNamen.length) }}
           </p>
           <div class="flex flex-wrap gap-2">
             <button v-for="name in geaenderteNamen" :key="name" type="button" @click="sicherheitFuer = name"

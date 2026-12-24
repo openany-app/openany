@@ -24,6 +24,7 @@ export default {
     datenTitel: 'Daten abgleichen',
     verbindungTitel: 'Verbindung zu openany.de',
     verbindenHinweis: 'Freiwillig. Ohne Verbindung bleibt alles auf diesem Gerät. Verbunden gleicht die App mit deinem Konto bei openany.de ab – angemeldet wirst du über ein anderes deiner Geräte oder, beim ersten Gerät, einmal im Browser.',
+    zurueckgezogenHinweis: 'Dieses Gerät wurde auf einem deiner anderen Geräte zurückgezogen. Deine Daten hier bleiben. Koppel es neu, um wieder abzugleichen.',
     angemeldetAls: 'Angemeldet bei openany.de als {name}.',
     zuletzt: 'Zuletzt abgeglichen {zeit}',
     letzterFehler: 'Letzter Versuch gescheitert: {fehler}',
@@ -379,6 +380,7 @@ export default {
     abgleichen: 'Abgleichen',
     gleichtAb: 'Gleicht ab …',
     offline: 'offline',
+    zurueckgezogen: 'Dieses Gerät wurde zurückgezogen – tippen, um es neu zu koppeln',
     nichtsZumAbgleichen: 'Noch nichts zum Abgleichen — unter Einstellungen → Abgleich mit openany.de verbinden oder unter „Geräte in der Nähe“ ein Gerät koppeln.',
     lauf: '{wer}: {geholt} geholt, {geschickt} geschickt',
     laufFehler: '{wer}: {fehler}',
@@ -544,7 +546,8 @@ export default {
     standOffen: 'nicht verglichen',
     standOhne: 'kein Schlüssel',
     e2eGeprueft: 'geprüft',
-    hinweisGeaendert: 'Der Schlüssel von {namen} hat sich geändert. Vergleicht die Sicherheitsnummer neu, bevor ihr Vertrauliches schreibt.',
+    hinweisGeaendert: '{namen} hat neue Schlüssel, vermutlich weil ein Gerät zurückgezogen wurde. Vergleicht die Sicherheitsnummer neu, bevor ihr Vertrauliches schreibt. | {namen} haben neue Schlüssel, vermutlich weil Geräte zurückgezogen wurden. Vergleicht die Sicherheitsnummern neu, bevor ihr Vertrauliches schreibt.',
+    nummerGeaendert: 'Die Nummer hat sich eben geändert. Bitte vergleicht sie noch einmal.',
   },
   // Hub-Chat Ende-zu-Ende (docs/plan-projektchat-e2e.md).
   projektchat: {

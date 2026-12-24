@@ -84,9 +84,7 @@ fn lesen(zustand: &Zustand) -> Merkliste {
 }
 
 fn schreiben(zustand: &Zustand, m: &Merkliste) {
-    if let Ok(b) = serde_json::to_vec(m) {
-        let _ = std::fs::write(pfad(zustand), b);
-    }
+    let _ = crate::sicherschreiben::json(&pfad(zustand), m);
 }
 
 /// Die Schluessel, denen dieses (alte) Geraet noch eine Kiste legen soll.

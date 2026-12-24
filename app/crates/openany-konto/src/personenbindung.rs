@@ -43,12 +43,20 @@ pub struct Bindung {
 }
 
 /// Die Person hinter einem Konto, aus der Ferne geprueft.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct FernePerson {
     pub personen_id: String,
     /// Fingerabdruecke der Geraete, fuer die das Verzeichnis buergt -- jeder
     /// taugt als Anker in der Mitgliederliste.
     pub anker: Vec<String>,
+    /// ALLE Personen-Ids, die gueltige Bindungen des Kontos nennen -- auch
+    /// die, die noch nicht zur kleinsten zusammengelegt sind.
+    pub alle_ids: Vec<String>,
+    /// ALLE Fingerabdruecke mit gueltiger Bindung, gleich unter welcher Id.
+    /// Was hier fehlt, ist kein aktives Geraet des Kontos (zurueckgezogen
+    /// oder nie gemeldet) -- woran vor Ort die Sperre haengt (openany
+    /// docs/plan-zurueckziehen-siegel.md, Schritt 3).
+    pub alle_geraete: Vec<String>,
 }
 
 fn marke(g: &dyn Geraet) -> std::path::PathBuf {
@@ -105,12 +113,18 @@ fn person_aus(gueltige: &[&Bindung]) -> Option<FernePerson> {
             .or_default()
             .push(b.fingerabdruck.clone());
     }
+    let alle_ids: Vec<String> = nach_id.keys().map(|k| (*k).to_string()).collect();
+    let mut alle_geraete: Vec<String> = nach_id.values().flatten().cloned().collect();
+    alle_geraete.sort();
+    alle_geraete.dedup();
     let (id, mut anker) = nach_id.into_iter().next()?;
     anker.sort();
     anker.dedup();
     Some(FernePerson {
         personen_id: id.to_string(),
         anker,
+        alle_ids,
+        alle_geraete,
     })
 }
 
@@ -204,6 +218,34 @@ fn fremd_abgewiesen(e: &openany_client::OpenanyError) -> bool {
     matches!(e, openany_client::OpenanyError::Abgelehnt { status, .. } if status.as_u16() == 409)
 }
 
+/// Was [`melden`] beim Nachsehen erfahren hat.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Meldung {
+    /// Die Id, auf die das Geraet wechselt.
+    pub neue_id: Option<NeueId>,
+    /// Die eigenen Geraete: Geraet im Verzeichnis -> Fingerabdruck im
+    /// Nahbereich (wie [`eigene_fingerabdruecke`]).
+    pub eigene: BTreeMap<i64, String>,
+    /// Die eigenen Geraete, die zurueckgezogen sind ([`zurueckgezogene`]).
+    pub zurueckgezogen: Vec<i64>,
+}
+
+/// Welche Geraete nennt das eigene Verzeichnis zurueckgezogen? Ohne die, die
+/// ein aktives mit denselben Schluesseln abgeloest hat: Das ist dasselbe
+/// Geraet nach dem Einspielen seiner Sicherung.
+///
+/// Gefragt wird das Verzeichnis, wie der Server es liefert, nicht nur sein
+/// gesiegelter Teil: Wer hier steht, verliert nur etwas (die Kopplung vor
+/// Ort), er gewinnt nichts.
+fn zurueckgezogene(geraete: &[Eintrag]) -> Vec<i64> {
+    geraete
+        .iter()
+        .filter(|g| !g.aktiv)
+        .filter(|g| !geraete.iter().any(|o| o.aktiv && o.ed25519 == g.ed25519))
+        .map(|g| g.geraet)
+        .collect()
+}
+
 /// Eine Bindung unterschreiben und beim Server ablegen.
 async fn setzen(
     client: &OpenanyClient,
@@ -244,26 +286,36 @@ struct Gemeldet {
 /// ([`ersatz_id`]); dann kommt sie mit `bisherige_fremd` zurueck.
 ///
 /// Ohne Eintrag im Verzeichnis (Konto noch nicht bereit) gibt es nichts zu
-/// binden: `Ok(None)`.
+/// binden: eine leere [`Meldung`].
 pub async fn melden(
     g: &dyn Geraet,
     client: &OpenanyClient,
     personen_id: &str,
     fingerabdruck: &str,
-) -> Result<Option<NeueId>, String> {
+) -> Result<Meldung, String> {
     let (Some(geraet), Some(name)) = (crate::mein_geraet(g), crate::mein_name(g)) else {
-        return Ok(None);
+        return Ok(Meldung::default());
     };
 
-    let verzeichnis = crate::verzeichnis_vertraut(g, client, &name)
+    let verzeichnis = crate::verzeichnis(client, &name)
         .await
         .map_err(|e| e.to_string())?;
+    let zurueckgezogen = zurueckgezogene(&verzeichnis.geraete);
+    let verzeichnis = crate::vertraut_machen(g, &name, verzeichnis);
     let antwort = client
         .personen_bindungen(&name)
         .await
         .map_err(|e| e.to_string())?;
     let bindungen = bindungen_aus(&antwort);
     let eigene = gueltige(&name, &verzeichnis.geraete, &bindungen, true);
+    let meldung = |neue_id| Meldung {
+        neue_id,
+        eigene: eigene
+            .iter()
+            .map(|b| (b.geraet, b.fingerabdruck.clone()))
+            .collect(),
+        zurueckgezogen: zurueckgezogen.clone(),
+    };
     let angeglichen = eigene
         .iter()
         .filter(|b| b.geraet != geraet)
@@ -293,7 +345,7 @@ pub async fn melden(
         bisherige_fremd: false,
     });
     if schon.as_ref() == Some(&jetzt) && beim_server {
-        return Ok(angeglichen);
+        return Ok(meldung(angeglichen));
     }
 
     let schluessel = crate::schluessel(g)?;
@@ -311,13 +363,13 @@ pub async fn melden(
                 id: ersatz.personen_id.clone(),
                 bisherige_fremd: true,
             });
-            let _ = std::fs::write(marke(g), serde_json::to_vec(&ersatz).unwrap_or_default());
-            return Ok(neu);
+            let _ = crate::sicher::json(&marke(g), &ersatz);
+            return Ok(meldung(neu));
         }
         Err(e) => return Err(e.to_string()),
     };
-    let _ = std::fs::write(marke(g), serde_json::to_vec(&jetzt).unwrap_or_default());
-    Ok(neu)
+    let _ = crate::sicher::json(&marke(g), &jetzt);
+    Ok(meldung(neu))
 }
 
 #[cfg(test)]
@@ -395,6 +447,20 @@ mod tests {
     }
 
     #[test]
+    fn zurueckgezogen_ist_nur_wer_nicht_abgeloest_wurde() {
+        let geraete = vec![
+            eintrag(1, "mac", true, true),
+            // Zurueckgezogen.
+            eintrag(2, "telefon", false, true),
+            // Dasselbe Geraet nach dem Einspielen seiner Sicherung.
+            eintrag(3, "tablet", false, true),
+            eintrag(4, "tablet", true, true),
+        ];
+        assert_eq!(zurueckgezogene(&geraete), vec![2]);
+        assert!(zurueckgezogene(&[]).is_empty());
+    }
+
+    #[test]
     fn nur_gueltige_unterschriften_aktiver_geraete_zaehlen() {
         let tablet = Schluessel::erzeugen().unwrap();
         let telefon = Schluessel::erzeugen().unwrap();
@@ -416,6 +482,8 @@ mod tests {
             Some(FernePerson {
                 personen_id: "b-person".into(),
                 anker: vec!["fp-tablet".into()],
+                alle_ids: vec!["b-person".into()],
+                alle_geraete: vec!["fp-tablet".into()],
             })
         );
         // Fuer ein anderes Konto unterschrieben: nichts.
@@ -439,11 +507,11 @@ mod tests {
             bindung(&c, "anna", 3, "p-0", "fp-c"),
         ];
         assert_eq!(gueltige("anna", &geraete, &bindungen, true).len(), 2);
-        assert_eq!(
-            person_aus(&gueltige("anna", &geraete, &bindungen, true))
-                .unwrap()
-                .personen_id,
-            "p-1"
-        );
+        let p = person_aus(&gueltige("anna", &geraete, &bindungen, true)).unwrap();
+        assert_eq!(p.personen_id, "p-1");
+        assert_eq!(p.anker, vec!["fp-b".to_string()]);
+        // Fuer die Sperre zaehlen alle Geraete, auch unter der anderen Id.
+        assert_eq!(p.alle_ids, vec!["p-1".to_string(), "p-2".to_string()]);
+        assert_eq!(p.alle_geraete, vec!["fp-a".to_string(), "fp-b".to_string()]);
     }
 }

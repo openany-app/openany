@@ -11,7 +11,7 @@
 //! Mitglied war -- auch eine alte Nachricht eines Ausgetretenen bleibt
 //! lesbar.
 
-use crate::mitglieder::{Mitglied, Mitgliederliste};
+use crate::mitglieder::Mitgliederliste;
 use crate::person::{der, pruefen, unterschreiben, PersonFehler};
 use crate::tls::fingerabdruck;
 use crate::{Identitaet, Person};
@@ -123,21 +123,7 @@ impl Nachricht {
             ));
         }
         let bekannt = person(&self.personen_id).is_some();
-        let passt = liste.eintraege.iter().any(|e| {
-            (e.art == "gruendung" || e.art == "beitritt")
-                && e.personen_id == self.personen_id
-                && crate::freigaben::geraet_von(
-                    &Mitglied {
-                        personen_id: e.personen_id.clone(),
-                        name: e.name.clone(),
-                        rolle: e.rolle.clone(),
-                        geraet: e.geraet.clone(),
-                    },
-                    &self.unterzeichner,
-                    person,
-                )
-        });
-        if passt {
+        if von_mitglied(liste, &self.personen_id, &self.unterzeichner, person) {
             None
         } else {
             Some(format!(
@@ -205,20 +191,7 @@ pub(crate) fn von_mitglied(
     fp: &str,
     person: &dyn Fn(&str) -> Option<Person>,
 ) -> bool {
-    liste.eintraege.iter().any(|e| {
-        (e.art == "gruendung" || e.art == "beitritt")
-            && e.personen_id == personen_id
-            && crate::freigaben::geraet_von(
-                &Mitglied {
-                    personen_id: e.personen_id.clone(),
-                    name: e.name.clone(),
-                    rolle: e.rolle.clone(),
-                    geraet: e.geraet.clone(),
-                },
-                fp,
-                person,
-            )
-    })
+    crate::freigaben::je_mitglied(liste, Some(personen_id), fp, person)
 }
 
 impl Aktion {

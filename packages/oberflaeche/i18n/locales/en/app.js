@@ -20,6 +20,7 @@ export default {
     datenTitel: 'Sync data',
     verbindungTitel: 'Connection to openany.de',
     verbindenHinweis: 'Optional. Without a connection, everything stays on this device. Once connected, the app syncs with your account at openany.de – you sign in through one of your other devices or, for your first device, once in the browser.',
+    zurueckgezogenHinweis: 'This device was revoked on one of your other devices. Your data here stays. Link it again to sync once more.',
     angemeldetAls: 'Signed in to openany.de as {name}.',
     zuletzt: 'Last synced {zeit}',
     letzterFehler: 'Last attempt failed: {fehler}',
@@ -375,6 +376,7 @@ export default {
     abgleichen: 'Sync',
     gleichtAb: 'Syncing …',
     offline: 'offline',
+    zurueckgezogen: 'This device was revoked – tap to link it again',
     nichtsZumAbgleichen: 'Nothing to sync yet — connect to openany.de under Settings → Sync or link a device under “Nearby devices”.',
     lauf: '{wer}: {geholt} fetched, {geschickt} sent',
     laufFehler: '{wer}: {fehler}',
@@ -535,7 +537,8 @@ export default {
     standOffen: 'not compared',
     standOhne: 'no key',
     e2eGeprueft: 'verified',
-    hinweisGeaendert: '{namen}’s key has changed. Compare the safety number again before writing anything confidential.',
+    hinweisGeaendert: '{namen} has new keys, probably because a device was revoked. Compare the safety number again before writing anything confidential. | {namen} have new keys, probably because devices were revoked. Compare the safety numbers again before writing anything confidential.',
+    nummerGeaendert: 'The number has just changed. Please compare it again.',
   },
   // Projektchat Ende-zu-Ende (docs/plan-projektchat-e2e.md).
   projektchat: {

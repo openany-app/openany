@@ -117,9 +117,7 @@ fn ablage_lesen(zustand: &Zustand) -> Ablage {
 }
 
 fn ablage_schreiben(zustand: &Zustand, a: &Ablage) {
-    if let Ok(b) = serde_json::to_vec(a) {
-        let _ = std::fs::write(ablage_pfad(zustand), b);
-    }
+    let _ = crate::sicherschreiben::json(&ablage_pfad(zustand), a);
 }
 
 fn lebender_kalender(

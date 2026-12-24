@@ -2,14 +2,16 @@
 /*
  * Die Sicherheitsnummer mit einem Konto (docs/plan-adressbuch-e2e.md, 2c).
  *
- * Zwölf Fünfergruppen aus den Konto-Schlüsseln beider Seiten -- auf beiden
- * Geräten gleich. Stimmen sie überein, hat der Server keinem von beiden
- * einen falschen Schlüssel untergeschoben. „Stimmt überein" hält den
- * jetzigen Schlüssel im Kontakt fest (verschlüsselt, auf allen eigenen
- * Geräten); ändert er sich drüben, fällt das Häkchen weg.
+ * Zwölf Fünfergruppen aus Konto-Schlüssel und Kontosiegel beider Seiten --
+ * auf beiden Geräten gleich. Stimmen sie überein, hat der Server keinem von
+ * beiden etwas Falsches untergeschoben. „Stimmt überein" hält den Schlüssel
+ * im Kontakt fest (verschlüsselt, auf allen eigenen Geräten); ändert sich
+ * drüben etwas, fällt das Häkchen weg.
  *
  * Die Quelle bringt `sicherheitsnummer(name)`,
- * `sicherheitsnummerBestaetigen(name)` und `sicherheitsnummerAufheben(name)`.
+ * `sicherheitsnummerBestaetigen(name, nummer)` und
+ * `sicherheitsnummerAufheben(name)`. Die angezeigte Nummer geht mit: Gilt
+ * inzwischen eine andere, wird nichts bestätigt (Kennung `GEAENDERT`).
  */
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -23,6 +25,9 @@ const props = defineProps({
   quelle: { type: Object, required: true },
 });
 const emit = defineEmits(['close', 'geaendert']);
+
+// Der Wortlaut aus src-tauri/src/direktpost.rs (NUMMER_GEAENDERT).
+const GEAENDERT = 'The safety number has changed';
 
 const { t } = useI18n();
 const toast = useToast();
@@ -42,12 +47,25 @@ async function tun(was) {
   arbeitet.value = true;
   try {
     s.value = was === 'bestaetigen'
-      ? await props.quelle.sicherheitsnummerBestaetigen(props.name)
+      ? await props.quelle.sicherheitsnummerBestaetigen(props.name, s.value.nummer)
       : await props.quelle.sicherheitsnummerAufheben(props.name);
     if (was === 'bestaetigen') toast.success(t('app.sicherheit.bestaetigt', { name: props.name }));
     emit('geaendert', s.value);
   } catch (e) {
-    toast.error(String(e?.message ?? e));
+    const text = String(e?.message ?? e);
+    if (!text.includes(GEAENDERT)) {
+      toast.error(text);
+      return;
+    }
+    toast.error(t('app.sicherheit.nummerGeaendert'));
+    // Die Nummer zeigen, die jetzt gilt -- die alte ist nicht mehr zu
+    // vergleichen.
+    s.value = null;
+    try {
+      s.value = await props.quelle.sicherheitsnummer(props.name);
+    } catch (e2) {
+      fehler.value = String(e2?.message ?? e2);
+    }
   } finally {
     arbeitet.value = false;
   }

@@ -48,6 +48,7 @@ pub(crate) const DATEIEN: &[&str] = &[
     "buergen.json",
     "projektkalender.json",
     "freischalten.json",
+    "geheimnisstand.json",
     "hinweise.json",
     "nah/absender.json",
     "nah/blockiert.json",
@@ -55,12 +56,15 @@ pub(crate) const DATEIEN: &[&str] = &[
     "nah/angenommen.json",
     "nah/anfragen.json",
     "nah/abgelehnt.json",
+    "nah/eigene-geraete.json",
     "nah/einstellungen.json",
     "nah/gepaart.json",
     "nah/gepaart-seit.json",
     "nah/matrix-sitzungen.json",
     "nah/person.json",
     "nah/personen.json",
+    "webspeicher-gemeldet.json",
+    "webspeicher-mitgebracht.json",
 ];
 
 /// Was eigene Wege in die Sicherung geht: die Datenbank als Abbild, die
@@ -170,7 +174,9 @@ pub(crate) fn leeren_falls_vorgemerkt(
     }
     for n in eigenes(ordner) {
         if n != LEEREN {
-            fort(&ordner.join(n))?;
+            let p = ordner.join(n);
+            fort(&crate::sicherschreiben::nebendatei(&p))?;
+            fort(&p)?;
         }
     }
     for n in ZWISCHENSPEICHER {
@@ -299,13 +305,27 @@ mod tests {
     }
 
     fn stellen_mit(muster: &str) -> Vec<(String, String)> {
+        stellen_bis(muster, '"')
+    }
+
+    /// Alle Quelldateien der Schale, auch die in Unterordnern.
+    fn quelldateien(ordner: &Path) -> Vec<PathBuf> {
+        let mut aus = Vec::new();
+        for e in std::fs::read_dir(ordner).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                aus.extend(quelldateien(&p));
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                aus.push(p);
+            }
+        }
+        aus
+    }
+
+    fn stellen_bis(muster: &str, ende: char) -> Vec<(String, String)> {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut aus = Vec::new();
-        for e in std::fs::read_dir(&src).unwrap().flatten() {
-            let p = e.path();
-            if p.extension().and_then(|x| x.to_str()) != Some("rs") {
-                continue;
-            }
+        for p in quelldateien(&src) {
             let text = std::fs::read_to_string(&p).unwrap();
             let code: String = text
                 .split("#[cfg(test)]")
@@ -318,9 +338,9 @@ mod tests {
             let mut rest = code.as_str();
             while let Some(i) = rest.find(muster) {
                 rest = &rest[i + muster.len()..];
-                let name = &rest[..rest.find('"').unwrap()];
+                let name = &rest[..rest.find(ende).unwrap()];
                 aus.push((
-                    p.file_name().unwrap().to_string_lossy().to_string(),
+                    p.strip_prefix(&src).unwrap().to_string_lossy().to_string(),
                     name.to_string(),
                 ));
             }
@@ -356,6 +376,49 @@ mod tests {
                 !alle.contains(erster) && !unter_nah
             })
             .collect();
+        assert!(
+            fehlt.is_empty(),
+            "Nicht eingeordnet (datenordner.rs): {fehlt:?}"
+        );
+    }
+
+    /// Dasselbe für Namen, die als Konstante dastehen
+    /// (`ordner.join(DATEI)`): der Wert aus derselben Datei, sonst aus
+    /// diesem Modul oder dem genannten Pfad.
+    #[test]
+    fn jede_datei_mit_konstantem_namen_ist_eingeordnet() {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let quelle = |n: &str| std::fs::read_to_string(src.join(n)).unwrap();
+        let konstante = |text: &str, name: &str| {
+            let rest = text.split(&format!("const {name}: &str = \"")).nth(1)?;
+            rest.split('"').next().map(str::to_string)
+        };
+        let alle = eingeordnet();
+        let mut gefunden = 0;
+        let mut fehlt = Vec::new();
+        for (datei, pfad) in stellen_bis("ordner.join(", ')') {
+            let letzter = pfad.rsplit("::").next().unwrap();
+            let ist_name = !letzter.is_empty()
+                && letzter
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+            if !ist_name {
+                continue;
+            }
+            let modul = match pfad.rsplit("::").nth(1) {
+                Some(m) => format!("{m}.rs"),
+                None => datei.clone(),
+            };
+            let Some(wert) = konstante(&quelle(&modul), letzter) else {
+                fehlt.push((datei, pfad));
+                continue;
+            };
+            gefunden += 1;
+            if !alle.contains(wert.split('/').next().unwrap()) {
+                fehlt.push((datei, wert));
+            }
+        }
+        assert!(gefunden >= 5, "Die Suche findet nichts mehr: {gefunden}");
         assert!(
             fehlt.is_empty(),
             "Nicht eingeordnet (datenordner.rs): {fehlt:?}"
@@ -438,6 +501,10 @@ mod tests {
             "matrix-ab12/state.sqlite3",
             "einstellungen.json",
             "kontosiegel.json",
+            "geheimnisstand.json",
+            "geheimnisstand.json.neu",
+            "webspeicher-gemeldet.json",
+            "webspeicher-mitgebracht.json",
             "projektwhiteboards.json",
             ".sicherung-neu/openany.sqlite",
         ];

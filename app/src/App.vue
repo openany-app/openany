@@ -188,6 +188,12 @@ const verbunden = computed(() =>
 const offline = computed(() => Boolean(lage.value?.verbunden && lage.value?.gekoppelt && lage.value?.letzter_fehler && !fristen.value?.sperre)
     && !serverLaeuft.value && !lage.value?.abgleich_laeuft);
 
+/** openany.de hat den Schlüssel abgewiesen: Dieses Gerät wurde zurückgezogen
+ *  (oder ein neuerer Zugang hat es abgelöst). Es hat seine Ausweise
+ *  vergessen; helfen tut nur neu koppeln, nicht warten -- deshalb ein
+ *  eigener Streifen statt „offline". */
+const zurueckgezogen = computed(() => Boolean(lage.value?.verbunden && lage.value?.zurueckgezogen));
+
 /*
  * „ABGLEICHEN" HEISST ABGLEICHEN -- mit allem, was dieses Gerät kennt:
  * erst der Server, dann die Geräte in der Nähe -- und was nicht geht, sagt
@@ -600,6 +606,12 @@ watch(() => offen.value, ungeleseneLesen);
       <span class="flex items-center justify-center gap-2 px-4 py-2 bg-flaeche text-marke text-sm font-bold">
         <CloudOff class="w-4 h-4 shrink-0" />
         <span>{{ t('app.schale.offline') }}</span>
+      </span>
+    </button>
+    <button v-else-if="zurueckgezogen" type="button" class="sticky z-50 w-full" :style="{ top: 'var(--rand-oben)' }" @click="gehZu('settings')">
+      <span class="flex items-center justify-center gap-2 px-4 py-2 bg-flaeche text-marke text-sm font-bold">
+        <CloudOff class="w-4 h-4 shrink-0" />
+        <span>{{ t('app.schale.zurueckgezogen') }}</span>
       </span>
     </button>
 

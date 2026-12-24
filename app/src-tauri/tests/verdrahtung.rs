@@ -22,17 +22,22 @@ fn wurzel() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// Alle Rust-Dateien der Schale zusammen -- Befehle stehen seit Phase 3 auch
-/// in eigenen Modulen (`dateibefehle.rs`).
+/// Alle Rust-Dateien der Schale zusammen, auch die in Unterordnern
+/// (`dateibefehle/suche.rs`).
 fn schale() -> String {
-    let mut alles = String::new();
-    for eintrag in fs::read_dir(wurzel().join("src")).expect("src/") {
-        let pfad = eintrag.expect("Eintrag").path();
-        if pfad.extension().is_some_and(|e| e == "rs") {
-            alles.push_str(&fs::read_to_string(&pfad).expect("Quelldatei"));
-            alles.push('\n');
+    fn dazu(ordner: &Path, alles: &mut String) {
+        for eintrag in fs::read_dir(ordner).expect("src/") {
+            let pfad = eintrag.expect("Eintrag").path();
+            if pfad.is_dir() {
+                dazu(&pfad, alles);
+            } else if pfad.extension().is_some_and(|e| e == "rs") {
+                alles.push_str(&fs::read_to_string(&pfad).expect("Quelldatei"));
+                alles.push('\n');
+            }
         }
     }
+    let mut alles = String::new();
+    dazu(&wurzel().join("src"), &mut alles);
     alles
 }
 

@@ -18,7 +18,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Die einzige Instanz, mit der sich die App verbindet.
 pub const OPENANY: &str = "https://openany.de";
@@ -272,12 +272,12 @@ impl Einstellungen {
             .unwrap_or_default()
     }
 
-    pub fn schreiben(&self, pfad: &PathBuf) -> io::Result<()> {
+    pub fn schreiben(&self, pfad: &Path) -> io::Result<()> {
         if let Some(ordner) = pfad.parent() {
             std::fs::create_dir_all(ordner)?;
         }
 
-        std::fs::write(pfad, serde_json::to_string_pretty(self)?)
+        crate::sicherschreiben::json(pfad, self)
     }
 }
 

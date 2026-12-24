@@ -9,7 +9,7 @@ import { invoke } from '@tauri-apps/api/core';
 
 export const sicherheitQuelle = {
     sicherheitsnummer: async (name) => await invoke('sicherheitsnummer', { name }),
-    sicherheitsnummerBestaetigen: async (name) => await invoke('sicherheitsnummer_bestaetigen', { name }),
+    sicherheitsnummerBestaetigen: async (name, nummer) => await invoke('sicherheitsnummer_bestaetigen', { name, nummer }),
     sicherheitsnummerAufheben: async (name) => await invoke('sicherheitsnummer_aufheben', { name }),
     sicherheitsnummerStand: async (namen) => await invoke('sicherheitsnummer_stand', { namen }),
     sicherheitsnummernGeaendert: async () => await invoke('sicherheitsnummern_geaendert'),

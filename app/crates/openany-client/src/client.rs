@@ -18,9 +18,28 @@ use std::sync::OnceLock;
 use std::time::Duration;
 use thiserror::Error;
 
+/// Ein Fehler samt seiner Gruende, durch ": " getrennt. Was ein Grund schon
+/// woertlich enthaelt, kommt nicht noch einmal.
+fn mit_gruenden(fehler: &(dyn std::error::Error + 'static)) -> String {
+    let mut text = fehler.to_string();
+    let mut grund = fehler.source();
+    while let Some(g) = grund {
+        let teil = g.to_string();
+        if !teil.is_empty() && !text.contains(&teil) {
+            text.push_str(": ");
+            text.push_str(&teil);
+        }
+        grund = g.source();
+    }
+    text
+}
+
 #[derive(Debug, Error)]
 pub enum OpenanyError {
-    #[error("Network error: {0}")]
+    /// Mit den Gruenden darunter: "error sending request" allein sagt nicht,
+    /// ob die Verbindung verweigert wurde, ins Leere lief oder das System
+    /// sie gar nicht erst aufmachen liess.
+    #[error("Network error: {}", mit_gruenden(.0))]
     Transport(#[from] reqwest::Error),
 
     /// **Der einzige Fehler, auf den anders zu reagieren ist als mit "spaeter
@@ -1439,6 +1458,52 @@ async fn meldung(antwort: reqwest::Response) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn netzfehler_nennen_den_grund() {
+        // Ein Port, auf dem niemand lauscht: Die Meldung soll mehr sagen als
+        // "error sending request".
+        let frei = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let adresse = frei.local_addr().unwrap();
+        drop(frei);
+        let fehler = reqwest::get(format!("http://{adresse}/"))
+            .await
+            .unwrap_err();
+        let text = OpenanyError::from(fehler).to_string();
+        assert!(
+            text.starts_with("Network error: error sending request"),
+            "{text}"
+        );
+        assert!(text.to_lowercase().contains("refused"), "{text}");
+    }
+
+    #[test]
+    fn gruende_kommen_nicht_doppelt() {
+        #[derive(Debug)]
+        struct Innen;
+        impl std::fmt::Display for Innen {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("Connection refused")
+            }
+        }
+        impl std::error::Error for Innen {}
+        #[derive(Debug)]
+        struct Aussen(Innen);
+        impl std::fmt::Display for Aussen {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("error sending request")
+            }
+        }
+        impl std::error::Error for Aussen {
+            fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+                Some(&self.0)
+            }
+        }
+        assert_eq!(
+            mit_gruenden(&Aussen(Innen)),
+            "error sending request: Connection refused"
+        );
+    }
 
     #[test]
     fn zu_alt_vergleicht_zahl_fuer_zahl() {

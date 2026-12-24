@@ -466,6 +466,13 @@ impl Kopplungen {
             return Err(grund::AELTER);
         }
         let a = B64.decode(&anfrage.pake).map_err(|_| grund::FALSCH)?;
+        // Eine neue Anfrage loest die alte ab. War dort schon eingetippt, ist
+        // das ein Fehlschlag wie ein Abbruch -- sonst gaebe jede neue Anfrage
+        // dem Anrufer einen weiteren Versuch, der nicht zaehlt.
+        self.entfernen(fp_zeigt);
+        if self.gesperrt() {
+            return Err(grund::GESPERRT);
+        }
         self.offen.insert(
             fp_zeigt.to_string(),
             Kopplung {
@@ -742,6 +749,28 @@ mod tests {
             tippt.eingang(ZEIGT, &beginn.anfrage("Mac")),
             Err(grund::GESPERRT)
         );
+    }
+
+    #[test]
+    fn eine_neue_anfrage_nach_dem_eintippen_zaehlt_als_fehlschlag() {
+        let mut tippt = Kopplungen::default();
+        for _ in 0..FEHLVERSUCHE {
+            let falsch = Beginn::neu("MMMM", TIPPT);
+            tippt.eingang("MMMM", &falsch.anfrage("Mac")).unwrap();
+            tippt.eintippen(TIPPT, "MMMM", "123 456", None).unwrap();
+        }
+        // Statt abzubrechen, fragt der Angreifer einfach neu.
+        let noch_eine = Beginn::neu("MMMM", TIPPT).anfrage("Mac");
+        assert_eq!(tippt.eingang("MMMM", &noch_eine), Err(grund::GESPERRT));
+    }
+
+    #[test]
+    fn eine_neue_anfrage_vor_dem_eintippen_zaehlt_nicht() {
+        let mut tippt = Kopplungen::default();
+        for _ in 0..FEHLVERSUCHE + 2 {
+            let a = Beginn::neu(ZEIGT, TIPPT).anfrage("Mac");
+            assert_eq!(tippt.eingang(ZEIGT, &a), Ok(()));
+        }
     }
 
     #[test]

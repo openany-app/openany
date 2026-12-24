@@ -6,8 +6,8 @@
 //! gegenseitiger Zertifikatspruefung.
 //!
 //! **Nur gepaarte Geraete.** Der Fingerabdruck des Anrufers kommt aus dem
-//! TLS-Handschlag; wer nicht in der Liste steht, bekommt 403, bevor der
-//! Speicher auch nur aufgeschlossen wird.
+//! TLS-Handschlag; wer nicht in der Liste steht, bekommt 403, bevor eine
+//! Anfrage hier ankommt (einlass.rs).
 //!
 //! **Beide Geraete duerfen gleichzeitig tippen.** Der Laeufer haelt den
 //! eigenen Speicher waehrend des ganzen Laufs. Tippen beide zugleich, wartet
@@ -21,7 +21,7 @@ use crate::tls::anruf_konfiguration;
 use crate::Identitaet;
 use async_trait::async_trait;
 use bytes::Bytes;
-use http_body_util::{BodyExt, Full};
+use http_body_util::Full;
 use hyper::body::Incoming;
 use hyper::{Method, Request, Response, StatusCode};
 use openany_client::{Delta, Eintrag, Ergebnis, OpenanyError};
@@ -83,19 +83,13 @@ struct Marken {
     fremde: i64,
 }
 
-/// Eine Abgleich-Anfrage beantworten.
+/// Eine Abgleich-Anfrage beantworten. Dass der Anrufer gekoppelt ist, steht
+/// schon fest (einlass.rs).
 pub(crate) async fn beantworten(
     anfrage: Request<Incoming>,
     anrufer: &str,
     gastgeber: &dyn Gastgeber,
 ) -> Response<Full<Bytes>> {
-    if !gastgeber.ist_gepaart(anrufer) {
-        return meldung(
-            StatusCode::FORBIDDEN,
-            "This device is not (or no longer) paired here.",
-        );
-    }
-
     // INHALTE OHNE DEN SPEICHER. Die Ablage braucht keine Sperre; ein Video,
     // das stueckweise hinuebergeht, soll weder den Laeufer dieses Geraets
     // noch seine Oberflaeche anhalten.
@@ -125,10 +119,10 @@ pub(crate) async fn beantworten(
         }
         (&Method::POST, "/openany/v1/abgleich/inhalte_da") => {
             let inhalte = gastgeber.inhalte();
-            let Ok(koerper) = anfrage.into_body().collect().await else {
+            let Some(koerper) = crate::einlass::koerper(anfrage).await else {
                 return meldung(StatusCode::BAD_REQUEST, "unlesbar");
             };
-            let Ok(roh) = serde_json::from_slice::<Value>(&koerper.to_bytes()) else {
+            let Ok(roh) = serde_json::from_slice::<Value>(&koerper) else {
                 return meldung(StatusCode::BAD_REQUEST, "unlesbar");
             };
             let da: Vec<String> = match inhalte {
@@ -160,9 +154,8 @@ pub(crate) async fn beantworten(
 
     // Den Koerper lesen, BEVOR der Speicher gesperrt wird -- ein langsames
     // Netz soll nicht die Oberflaeche dieses Geraets anhalten.
-    let koerper = match anfrage.into_body().collect().await {
-        Ok(k) => k.to_bytes(),
-        Err(_) => return meldung(StatusCode::BAD_REQUEST, "unlesbar"),
+    let Some(koerper) = crate::einlass::koerper(anfrage).await else {
+        return meldung(StatusCode::BAD_REQUEST, "unlesbar");
     };
 
     let Ok(speicher) = tokio::time::timeout(WARTEN_AUF_SPEICHER, speicher.lock()).await else {
@@ -537,7 +530,7 @@ mod tests {
         let bericht = abgleichen(&fremd, &tablet, d_tablet.port).await;
         assert!(!bericht.durchgelaufen());
         assert!(
-            bericht.fehler[0].contains("not (or no longer) paired"),
+            bericht.fehler[0].contains(crate::dienst::NICHT_GEKOPPELT),
             "{:?}",
             bericht.fehler
         );
@@ -637,7 +630,7 @@ mod tests {
         .unwrap();
         let fehler = gegenstelle.inhalt(&abdruck, 0, 100).await.unwrap_err();
         assert!(
-            fehler.to_string().contains("not (or no longer) paired"),
+            fehler.to_string().contains(crate::dienst::NICHT_GEKOPPELT),
             "{fehler}"
         );
     }

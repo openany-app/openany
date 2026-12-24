@@ -12,6 +12,14 @@
 //! diese Personen-Id zuschreibt. Die Personen-Id allein traegt nichts: Die
 //! nennt jedes Konto in seinen Bindungen selbst, auch die eines anderen.
 //!
+//! **Und er sperrt** (openany docs/plan-zurueckziehen-siegel.md, Schritt 3):
+//! Nennt das bekannte Verzeichnis eines Kontos die Person, ein Geraet aber
+//! nicht, ist es kein aktives Geraet des Kontos (zurueckgezogen oder nie
+//! gemeldet) -- dann gilt es vor Ort nicht, auch nicht als Beitrittsgeraet
+//! oder ueber die Personenkette. Hat ein Konto einmal ein Verzeichnis mit
+//! Person geliefert und spaeter keines mehr, sind alle seine Geraete
+//! gesperrt, nicht unbekannt.
+//!
 //! Eingehaengt in `openany_nahbereich::freigaben` -- damit gilt es fuer
 //! Mitgliederliste, Chat, Board und Freigaben zugleich. Aufgefrischt beim
 //! Hub-Abgleich; ohne Netz gilt der zuletzt gemerkte Stand.
@@ -21,6 +29,7 @@ use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 use openany_client::OpenanyClient;
+use openany_nahbereich::freigaben::Buergschaft;
 use openany_nahbereich::Mitgliederliste;
 use serde::{Deserialize, Serialize};
 
@@ -44,6 +53,18 @@ struct Konto {
     geraete: Vec<String>,
     /// Wann zuletzt gefragt (Unix-Sekunden).
     gefragt: u64,
+    /// Alle Personen-Ids, die gueltige Bindungen des Kontos nennen. Bleibt
+    /// stehen, wenn das Konto spaeter keine mehr liefert.
+    #[serde(default)]
+    alle_ids: Vec<String>,
+    /// Alle Fingerabdruecke mit gueltiger Bindung -- was fehlt, ist gesperrt.
+    #[serde(default)]
+    alle_geraete: Vec<String>,
+    /// Die Personen-Ids, unter denen unterschriebene Mitgliederlisten dieses
+    /// Konto fuehren. Daran haengt die Sperre fuer Nachrichten vor Ort, bei
+    /// denen keine Liste das Konto nennt.
+    #[serde(default)]
+    in_listen: Vec<String>,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -53,29 +74,97 @@ struct Stand {
 }
 
 impl Stand {
-    /// Buergt das Verzeichnis von `konto` fuer `fp` als Geraet der Person
-    /// `personen_id`? Beides muss stimmen: das Konto und die Person.
-    fn buergt(&self, konto: &str, personen_id: &str, fp: &str) -> bool {
-        !personen_id.is_empty()
-            && self.verzeichnisse.get(&schluessel(konto)).is_some_and(|k| {
-                k.personen_id == personen_id && k.geraete.iter().any(|x| x.eq_ignore_ascii_case(fp))
-            })
+    /// Was das Verzeichnis von `konto` ueber `fp` als Geraet der Person
+    /// `personen_id` sagt. Gebuergt wird nur, wenn Konto und Person stimmen;
+    /// gesperrt nur, wenn das Verzeichnis diese Person nennt, das Geraet aber
+    /// nicht.
+    fn buergt(&self, konto: &str, personen_id: &str, fp: &str) -> Buergschaft {
+        let Some(k) = self.verzeichnisse.get(&schluessel(konto)) else {
+            return Buergschaft::Unbekannt;
+        };
+        if personen_id.is_empty() {
+            return Buergschaft::Unbekannt;
+        }
+        if k.personen_id == personen_id && enthaelt(&k.geraete, fp) {
+            Buergschaft::Buergt
+        } else if k.alle_ids.iter().any(|i| i == personen_id) && !enthaelt(&k.alle_geraete, fp) {
+            Buergschaft::Fehlt
+        } else {
+            Buergschaft::Unbekannt
+        }
+    }
+
+    /// Ist `fp` als Geraet einer dieser Personen-Ids gesperrt? Gefragt werden
+    /// die Konten, die eine unterschriebene Liste unter einer dieser Ids
+    /// fuehrt und deren Verzeichnis sie nennt. Gesperrt, wenn es solche gibt
+    /// und keines das Geraet nennt -- ein fremdes Konto, das dieselbe Id
+    /// nennt, sperrt so niemanden aus.
+    fn gesperrt_person(&self, ids: &[&str], fp: &str) -> bool {
+        let trifft = |liste: &[String]| liste.iter().any(|i| ids.contains(&i.as_str()));
+        let mut passende = self
+            .verzeichnisse
+            .values()
+            .filter(|k| trifft(&k.in_listen) && trifft(&k.alle_ids))
+            .peekable();
+        passende.peek().is_some() && !passende.any(|k| enthaelt(&k.alle_geraete, fp))
     }
 
     /// Das Verzeichnis eines Kontos neu eintragen -- was es vorher buergte,
-    /// gilt nicht mehr; ein zurueckgezogenes Geraet faellt so heraus.
+    /// gilt nicht mehr; ein zurueckgezogenes Geraet faellt so heraus. Liefert
+    /// ein Konto keine Person mehr, bleiben seine Ids stehen und alle seine
+    /// Geraete sind gesperrt.
     fn merken(&mut self, konto: String, person: Option<FernePerson>, jetzt: u64) {
-        let (personen_id, geraete) = person.map(|p| (p.personen_id, p.anker)).unwrap_or_default();
-        self.verzeichnisse.insert(
-            schluessel(&konto),
-            Konto {
-                name: konto,
-                personen_id,
-                geraete,
+        let alt = self.verzeichnisse.remove(&schluessel(&konto));
+        let in_listen = alt
+            .as_ref()
+            .map(|k| k.in_listen.clone())
+            .unwrap_or_default();
+        let neu = match person {
+            Some(p) => Konto {
+                name: konto.clone(),
+                personen_id: p.personen_id,
+                geraete: p.anker,
                 gefragt: jetzt,
+                alle_ids: p.alle_ids,
+                alle_geraete: p.alle_geraete,
+                in_listen,
             },
-        );
+            None => Konto {
+                name: konto.clone(),
+                gefragt: jetzt,
+                alle_ids: alt.map(|k| k.alle_ids).unwrap_or_default(),
+                in_listen,
+                ..Default::default()
+            },
+        };
+        self.verzeichnisse.insert(schluessel(&konto), neu);
     }
+
+    /// Unter welchen Personen-Ids die Liste ihre Konten fuehrt, merken.
+    /// `true`, wenn sich etwas geaendert hat.
+    fn listen_merken(&mut self, liste: &Mitgliederliste) -> bool {
+        let mut geaendert = false;
+        for e in liste
+            .eintraege
+            .iter()
+            .filter(|e| e.art == "gruendung" || e.art == "beitritt")
+        {
+            if e.personen_id.is_empty() {
+                continue;
+            }
+            if let Some(k) = self.verzeichnisse.get_mut(&schluessel(&e.name)) {
+                if !k.in_listen.contains(&e.personen_id) {
+                    k.in_listen.push(e.personen_id.clone());
+                    geaendert = true;
+                }
+            }
+        }
+        geaendert
+    }
+}
+
+fn enthaelt(liste: &[String], fp: &str) -> bool {
+    liste.iter().any(|x| x.eq_ignore_ascii_case(fp))
 }
 
 fn schluessel(konto: &str) -> String {
@@ -104,11 +193,22 @@ pub fn laden(ordner: &Path) {
     openany_nahbereich::freigaben::buergen_einhaengen(Box::new(buergt));
 }
 
-fn buergt(konto: &str, personen_id: &str, fp: &str) -> bool {
+fn buergt(konto: &str, personen_id: &str, fp: &str) -> Buergschaft {
     STAND
         .read()
         .ok()
         .and_then(|s| Some(s.as_ref()?.buergt(konto, personen_id, fp)))
+        .unwrap_or(Buergschaft::Unbekannt)
+}
+
+/// Ist `fp` als Geraet der Person mit diesen Ids (der jetzigen und
+/// frueheren) gesperrt? Fuer Nachrichten vor Ort, bei denen keine
+/// Mitgliederliste das Konto nennt.
+pub fn gesperrt_person(ids: &[&str], fp: &str) -> bool {
+    STAND
+        .read()
+        .ok()
+        .and_then(|s| Some(s.as_ref()?.gesperrt_person(ids, fp)))
         .unwrap_or(false)
 }
 
@@ -155,6 +255,13 @@ pub async fn auffrischen(
     liste: &Mitgliederliste,
     immer: bool,
 ) {
+    {
+        let mut stand = STAND.write().unwrap_or_else(|e| e.into_inner());
+        let s = stand.get_or_insert_with(Stand::default);
+        if s.listen_merken(liste) {
+            schreiben(s);
+        }
+    }
     let alt = STAND
         .read()
         .ok()
@@ -191,6 +298,7 @@ pub async fn auffrischen(
     for (konto, person) in neu {
         s.merken(konto, person, jetzt());
     }
+    s.listen_merken(liste);
     schreiben(s);
 }
 
@@ -204,11 +312,16 @@ pub async fn nachfragen(g: &dyn Hubgeraet, client: &OpenanyClient, liste: &Mitgl
 mod tests {
     use super::Stand;
     use openany_konto::personenbindung::FernePerson;
+    use openany_nahbereich::freigaben::Buergschaft::{Buergt, Fehlt, Unbekannt};
+    use openany_nahbereich::Mitgliederliste;
 
     fn person(id: &str, geraete: &[&str]) -> Option<FernePerson> {
+        let geraete: Vec<String> = geraete.iter().map(|g| (*g).to_string()).collect();
         Some(FernePerson {
             personen_id: id.into(),
-            anker: geraete.iter().map(|g| (*g).to_string()).collect(),
+            anker: geraete.clone(),
+            alle_ids: vec![id.into()],
+            alle_geraete: geraete,
         })
     }
 
@@ -216,10 +329,14 @@ mod tests {
     fn das_konto_buergt_fuer_seine_geraete_und_seine_person() {
         let mut s = Stand::default();
         s.merken("Anna".into(), person("p-anna", &["FP-TEL", "fp-mac"]), 1);
-        assert!(s.buergt("anna", "p-anna", "fp-tel"));
-        assert!(s.buergt(" Anna ", "p-anna", "fp-mac"));
-        assert!(!s.buergt("anna", "p-anna", "fp-fremd"));
-        assert!(!s.buergt("anna", "p-andere", "fp-mac"));
+        assert_eq!(s.buergt("anna", "p-anna", "fp-tel"), Buergt);
+        assert_eq!(s.buergt(" Anna ", "p-anna", "fp-mac"), Buergt);
+        // Ein Geraet, das das Verzeichnis nicht nennt: gesperrt.
+        assert_eq!(s.buergt("anna", "p-anna", "fp-fremd"), Fehlt);
+        // Eine andere Person unter diesem Konto: nichts bekannt.
+        assert_eq!(s.buergt("anna", "p-andere", "fp-mac"), Unbekannt);
+        // Ein Konto, das nie gefragt wurde: nichts bekannt.
+        assert_eq!(s.buergt("ben", "p-ben", "fp-ben"), Unbekannt);
     }
 
     /// Ein Konto, dessen Geraete die Personen-Id eines ANDEREN Mitglieds
@@ -229,22 +346,79 @@ mod tests {
         let mut s = Stand::default();
         s.merken("anna".into(), person("p-anna", &["fp-anna-mac"]), 1);
         s.merken("mallory".into(), person("p-anna", &["fp-mallory"]), 2);
-        // Die Liste fuehrt Anna unter dem Konto anna: Mallorys Geraet zaehlt nicht.
-        assert!(!s.buergt("anna", "p-anna", "fp-mallory"));
+        // Die Liste fuehrt Anna unter dem Konto anna: Mallorys Geraet ist dort
+        // gesperrt.
+        assert_eq!(s.buergt("anna", "p-anna", "fp-mallory"), Fehlt);
         // Annas eigenes weiteres Geraet zaehlt weiter.
-        assert!(s.buergt("anna", "p-anna", "fp-anna-mac"));
-        // Und fuer Mallory selbst (in der Liste mit ihrer Id) buergt es auch nicht.
-        assert!(!s.buergt("mallory", "p-mallory", "fp-mallory"));
+        assert_eq!(s.buergt("anna", "p-anna", "fp-anna-mac"), Buergt);
+        // Und fuer Mallory selbst (in der Liste mit ihrer Id) buergt es nicht.
+        assert_eq!(s.buergt("mallory", "p-mallory", "fp-mallory"), Unbekannt);
     }
 
     #[test]
-    fn ein_zurueckgezogenes_geraet_faellt_heraus() {
+    fn ein_zurueckgezogenes_geraet_ist_gesperrt() {
         let mut s = Stand::default();
         s.merken("anna".into(), person("p-anna", &["fp-alt", "fp-neu"]), 1);
         s.merken("anna".into(), person("p-anna", &["fp-neu"]), 2);
-        assert!(!s.buergt("anna", "p-anna", "fp-alt"));
-        s.merken("anna".into(), None, 3);
-        assert!(!s.buergt("anna", "p-anna", "fp-neu"));
-        assert!(!s.buergt("anna", "", "fp-neu"));
+        assert_eq!(s.buergt("anna", "p-anna", "fp-alt"), Fehlt);
+        assert_eq!(s.buergt("anna", "p-anna", "fp-neu"), Buergt);
+        assert_eq!(s.buergt("anna", "", "fp-neu"), Unbekannt);
+    }
+
+    /// Liefert ein Konto keine Person mehr (alle Geraete zurueckgezogen),
+    /// heisst das „alle fehlen“, nicht „unbekannt“.
+    #[test]
+    fn bekannt_bleibt_bekannt() {
+        let mut s = Stand::default();
+        s.merken("anna".into(), person("p-anna", &["fp-neu"]), 1);
+        s.merken("anna".into(), None, 2);
+        assert_eq!(s.buergt("anna", "p-anna", "fp-neu"), Fehlt);
+        // Nie bekannt gewesen: bleibt unbekannt.
+        s.merken("ben".into(), None, 3);
+        assert_eq!(s.buergt("ben", "p-ben", "fp-ben"), Unbekannt);
+    }
+
+    /// Geraete, die noch unter einer anderen Id des Kontos gebunden sind,
+    /// sind nicht gesperrt -- der Buerge buergt nur nicht fuer sie.
+    #[test]
+    fn geraete_unter_einer_zweiten_id_sind_nicht_gesperrt() {
+        let mut s = Stand::default();
+        s.merken(
+            "anna".into(),
+            Some(FernePerson {
+                personen_id: "p-1".into(),
+                anker: vec!["fp-a".into()],
+                alle_ids: vec!["p-1".into(), "p-2".into()],
+                alle_geraete: vec!["fp-a".into(), "fp-b".into()],
+            }),
+            1,
+        );
+        assert_eq!(s.buergt("anna", "p-2", "fp-b"), Unbekannt);
+        assert_eq!(s.buergt("anna", "p-2", "fp-alt"), Fehlt);
+    }
+
+    #[test]
+    fn nachrichten_vor_ort_folgen_den_listen() {
+        let tel = openany_nahbereich::Identitaet::erzeugen().unwrap();
+        let mut anna = openany_nahbereich::Person::neu(&tel, "Telefon").unwrap();
+        anna.name = "anna".into();
+        let liste = Mitgliederliste::gruenden(&tel, &anna, "p1").unwrap();
+        assert_eq!(liste.eintraege[0].name, "anna");
+        let id = anna.personen_id.as_str();
+
+        let mut s = Stand::default();
+        s.merken("anna".into(), person(id, &["fp-neu"]), 1);
+        // Ohne Liste, die das Konto unter dieser Id fuehrt: keine Sperre.
+        assert!(!s.gesperrt_person(&[id], "fp-alt"));
+        assert!(s.listen_merken(&liste));
+        assert!(!s.listen_merken(&liste));
+        assert!(s.gesperrt_person(&[id], "fp-alt"));
+        assert!(!s.gesperrt_person(&[id], "fp-neu"));
+        // Ein fremdes Konto, das dieselbe Id nennt, sperrt niemanden aus.
+        s.merken("mallory".into(), person(id, &["fp-mallory"]), 2);
+        assert!(!s.gesperrt_person(&[id], "fp-neu"));
+        // Fruehere Ids zaehlen mit.
+        assert!(s.gesperrt_person(&["p-anders", id], "fp-alt"));
+        assert!(!s.gesperrt_person(&["p-anders"], "fp-alt"));
     }
 }

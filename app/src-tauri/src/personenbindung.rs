@@ -40,7 +40,7 @@ async fn melden_oder_fehler(zustand: &Arc<Zustand>, client: &OpenanyClient) -> R
         return Ok(());
     };
     let ident = crate::nahbefehle::geraet_identitaet(zustand)?;
-    let angeglichen = openany_konto::personenbindung::melden(
+    let meldung = openany_konto::personenbindung::melden(
         zustand.as_ref(),
         client,
         &person.personen_id,
@@ -50,9 +50,18 @@ async fn melden_oder_fehler(zustand: &Arc<Zustand>, client: &OpenanyClient) -> R
     // Eine kleinere Id der eigenen Geraete -- oder, gehoerte die bisherige
     // einem anderen Konto, die des eigenen (openany-konto, „Eine Person, ein
     // Konto“).
-    if let Some(neu) = angeglichen {
+    if let Some(neu) = meldung.neue_id {
         neu.anwenden(&mut person.personen_id, &mut person.frueher);
         zustand.gastgeber.person_merken(person);
+    }
+    // Ein eigenes Geraet, das irgendwo zurueckgezogen wurde, ist auch hier
+    // nicht mehr gekoppelt -- sonst gliche es in der Naehe weiter ab und
+    // bekaeme das Konto von hier zurueck.
+    for fp in zustand
+        .gastgeber
+        .eigene_geraete_merken(&meldung.eigene, &meldung.zurueckgezogen)
+    {
+        crate::nachrichtenbefehle::fremde_vergessen(&zustand.ordner, &fp);
     }
     Ok(())
 }

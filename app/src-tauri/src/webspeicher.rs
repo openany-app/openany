@@ -78,9 +78,7 @@ fn korb_lesen(pfad: &Path) -> Korb {
 }
 
 fn korb_schreiben(pfad: &Path, k: &Korb) {
-    if let Ok(t) = serde_json::to_string(k) {
-        let _ = std::fs::write(pfad, t);
-    }
+    let _ = crate::sicherschreiben::json(pfad, k);
 }
 
 fn erlaubt(name: &str, wert: &str) -> bool {
@@ -95,8 +93,7 @@ fn lesen(pfad: &Path) -> Werte {
 }
 
 fn schreiben(pfad: &Path, w: &Werte) -> Result<(), String> {
-    std::fs::write(pfad, serde_json::to_string(w).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())
+    crate::sicherschreiben::json(pfad, w).map_err(|e| e.to_string())
 }
 
 /// Für den Stand: die gemeldeten Werte dieses Geräts. Noch nichts gemeldet

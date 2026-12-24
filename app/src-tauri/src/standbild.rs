@@ -26,7 +26,7 @@ fn zerlegen(roh: &[u8]) -> Option<Standbild> {
     let ms = u64::from_be_bytes(kopf.try_into().ok()?);
     Some(Standbild {
         jpeg: (!jpeg.is_empty()).then(|| jpeg.to_vec()),
-        dauer: (ms > 0).then(|| ms as f64 / 1000.0),
+        dauer: (ms > 0).then_some(ms as f64 / 1000.0),
     })
 }
 

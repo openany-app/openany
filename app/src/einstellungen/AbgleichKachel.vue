@@ -343,6 +343,7 @@ onUnmounted(() => {
       Gerät -- Passwort im Browser.
     -->
     <template v-else>
+      <p v-if="lage?.zurueckgezogen" class="text-sm text-fliess">{{ t('app.abgleich.zurueckgezogenHinweis') }}</p>
       <p class="text-sm text-leise">{{ t('app.abgleich.verbindenHinweis') }}</p>
       <FreischaltungNeu @lage-geaendert="emit('lage-geaendert')" @passwort="koppeln" @anlegen="anlegenOffen = true" />
     </template>

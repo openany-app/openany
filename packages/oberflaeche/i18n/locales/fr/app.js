@@ -20,6 +20,7 @@ export default {
     datenTitel: 'Synchroniser les données',
     verbindungTitel: 'Connexion à openany.de',
     verbindenHinweis: 'Facultatif. Sans connexion, tout reste sur cet appareil. Une fois connectée, l’application se synchronise avec ton compte sur openany.de – tu te connectes via un autre de tes appareils ou, pour le premier appareil, une fois dans le navigateur.',
+    zurueckgezogenHinweis: 'Cet appareil a été retiré depuis un autre de tes appareils. Tes données ici restent. Lie-le à nouveau pour resynchroniser.',
     angemeldetAls: 'Connecté à openany.de avec le compte {name}.',
     zuletzt: 'Dernière synchronisation {zeit}',
     letzterFehler: 'La dernière tentative a échoué : {fehler}',
@@ -375,6 +376,7 @@ export default {
     abgleichen: 'Synchroniser',
     gleichtAb: 'Synchronisation …',
     offline: 'hors ligne',
+    zurueckgezogen: 'Cet appareil a été retiré – touche pour le lier à nouveau',
     nichtsZumAbgleichen: 'Rien à synchroniser pour l’instant — connecte-toi à openany.de sous Paramètres → Synchronisation ou lie un appareil sous « Appareils à proximité ».',
     lauf: '{wer} : {geholt} récupérés, {geschickt} envoyés',
     laufFehler: '{wer} : {fehler}',
@@ -535,7 +537,8 @@ export default {
     standOffen: 'non comparé',
     standOhne: 'pas de clé',
     e2eGeprueft: 'vérifié',
-    hinweisGeaendert: 'La clé de {namen} a changé. Comparez à nouveau le numéro de sécurité avant d’écrire quoi que ce soit de confidentiel.',
+    hinweisGeaendert: '{namen} a de nouvelles clés, sans doute parce qu’un appareil a été retiré. Comparez à nouveau le numéro de sécurité avant d’écrire quoi que ce soit de confidentiel. | {namen} ont de nouvelles clés, sans doute parce que des appareils ont été retirés. Comparez à nouveau les numéros de sécurité avant d’écrire quoi que ce soit de confidentiel.',
+    nummerGeaendert: 'Le numéro vient de changer. Veuillez le comparer encore une fois.',
   },
   // Projektchat Ende-zu-Ende (docs/plan-projektchat-e2e.md).
   projektchat: {

@@ -47,7 +47,7 @@ url = "2"
 # Die Sicherung nimmt von den Matrix-Datenbanken ein Abbild (`VACUUM INTO`,
 # datenordner.rs), waehrend matrix-sdk sie offen haelt. Dieselbe Fassung wie
 # in openany-store und matrix-sdk-sqlite -- es darf nur ein SQLite geben.
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 
 openany-anmeldung = { path = "../crates/openany-anmeldung" }
 openany-client = { path = "../crates/openany-client" }

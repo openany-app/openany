@@ -23,6 +23,7 @@
 //! [`Geraet`].
 
 pub mod personenbindung;
+mod sicher;
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
@@ -151,7 +152,7 @@ pub async fn melden(g: &dyn Geraet, client: &OpenanyClient) -> Result<Gemeldet, 
         age,
         zugang,
     };
-    let _ = std::fs::write(marke(g), serde_json::to_vec(&m).unwrap_or_default());
+    let _ = crate::sicher::json(&marke(g), &m);
     Ok(m)
 }
 
@@ -271,7 +272,7 @@ fn siegel_wissen_aendern<T>(
     let vorher = alle.clone();
     let aus = f(&mut alle);
     if alle != vorher {
-        let _ = std::fs::write(&datei, serde_json::to_vec(&alle).unwrap_or_default());
+        let _ = crate::sicher::json(&datei, &alle);
     }
     aus
 }

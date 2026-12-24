@@ -196,13 +196,14 @@ impl Mitgliederliste {
     pub fn mitglieder_mit(
         &self,
         person: &dyn Fn(&str) -> Option<Person>,
-        buergt: &dyn Fn(&str, &str, &str) -> bool,
+        buergt: &dyn Fn(&str, &str, &str) -> crate::freigaben::Buergschaft,
     ) -> Result<Vec<Mitglied>, MitgliedFehler> {
         let mut mitglieder: Vec<Mitglied> = Vec::new();
         let mut aufgeloest = false;
-        // Dieselbe Pruefung wie ueberall, samt Buergen.
+        // Samt Buergen, aber ohne Sperre: Was einmal gueltig unterschrieben
+        // in der Liste steht, bleibt es (`freigaben::geraet_von_gewesen`).
         let geraet_von =
-            |m: &Mitglied, fp: &str| crate::freigaben::geraet_von_mit(m, fp, person, buergt);
+            |m: &Mitglied, fp: &str| crate::freigaben::geraet_von_gewesen(m, fp, person, buergt);
 
         for (i, e) in self.eintraege.iter().enumerate() {
             let falsch = |grund| Err(MitgliedFehler::Ungueltig(i, grund));
@@ -323,12 +324,22 @@ impl Mitgliederliste {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::freigaben::Buergschaft;
+
+    /// Ein Buerge, der nur buergt oder nichts weiss.
+    fn ja(b: bool) -> Buergschaft {
+        if b {
+            Buergschaft::Buergt
+        } else {
+            Buergschaft::Unbekannt
+        }
+    }
 
     /// Eine Eigentuemerin loest auf: Danach hat der Hub keine Mitglieder, und
     /// nichts kann mehr folgen. Ein Mitglied kann es nicht.
     #[test]
     fn aufloesen_kann_nur_die_eigentuemerin_und_danach_folgt_nichts() {
-        let niemand = |_: &str, _: &str, _: &str| false;
+        let niemand = |_: &str, _: &str, _: &str| Buergschaft::Unbekannt;
         let eig = geraet();
         let ben = geraet();
         let p = person(&eig, "Anna");
@@ -387,7 +398,7 @@ mod tests {
                 )
                 .unwrap();
         }
-        let niemand = |_: &str, _: &str, _: &str| false;
+        let niemand = |_: &str, _: &str, _: &str| Buergschaft::Unbekannt;
         assert_eq!(
             liste.mitglieder_mit(&|_| None, &niemand).unwrap().len(),
             MAX_MITGLIEDER
@@ -434,25 +445,65 @@ mod tests {
             )
             .unwrap();
 
-        let niemand = |_: &str, _: &str, _: &str| false;
+        let niemand = |_: &str, _: &str, _: &str| Buergschaft::Unbekannt;
         assert!(liste.mitglieder_mit(&|_| None, &niemand).is_err());
 
         let (pid, fp) = (anna.personen_id.clone(), anna_mac.fingerabdruck.clone());
-        let fuer_anna = move |k: &str, p: &str, f: &str| k == "Anna" && p == pid && f == fp;
+        let fuer_anna = move |k: &str, p: &str, f: &str| ja(k == "Anna" && p == pid && f == fp);
         assert_eq!(
             liste.mitglieder_mit(&|_| None, &fuer_anna).unwrap().len(),
             2
         );
 
         let (pid, fp) = (ben.personen_id.clone(), anna_mac.fingerabdruck.clone());
-        let fuer_ben = move |k: &str, p: &str, f: &str| k == "Ben" && p == pid && f == fp;
+        let fuer_ben = move |k: &str, p: &str, f: &str| ja(k == "Ben" && p == pid && f == fp);
         assert!(liste.mitglieder_mit(&|_| None, &fuer_ben).is_err());
 
         // Ein ANDERES Konto, das Annas Personen-Id fuer sein Geraet nennt,
         // buergt nicht: Gefragt wird das Konto, das die Liste fuer Anna nennt.
         let (pid, fp) = (anna.personen_id.clone(), anna_mac.fingerabdruck.clone());
-        let fremdes_konto = move |k: &str, p: &str, f: &str| k == "Mallory" && p == pid && f == fp;
+        let fremdes_konto =
+            move |k: &str, p: &str, f: &str| ja(k == "Mallory" && p == pid && f == fp);
         assert!(liste.mitglieder_mit(&|_| None, &fremdes_konto).is_err());
+    }
+
+    /// Das Telefon der Eigentuemerin wird zurueckgezogen. Was es vorher in
+    /// die Liste geschrieben hat (Gruendung, Einladung), bleibt gueltig --
+    /// sonst waere der ganze Hub ungueltig.
+    #[test]
+    fn ein_zurueckgezogenes_geraet_der_eigentuemerin_laesst_die_liste_stehen() {
+        let anna_tel = geraet();
+        let ben_tel = geraet();
+        let anna = person(&anna_tel, "Anna");
+        let ben = person(&ben_tel, "Ben");
+        let mut liste = Mitgliederliste::gruenden(&anna_tel, &anna, "p1").unwrap();
+        liste
+            .eintragen(
+                &anna_tel,
+                "beitritt",
+                &ben.personen_id,
+                "Ben",
+                MITGLIED,
+                &ben_tel.fingerabdruck,
+            )
+            .unwrap();
+        let tel = anna_tel.fingerabdruck.clone();
+        let tel_fehlt = move |_: &str, _: &str, f: &str| {
+            if f == tel {
+                Buergschaft::Fehlt
+            } else {
+                Buergschaft::Unbekannt
+            }
+        };
+        let m = liste.mitglieder_mit(&|_| None, &tel_fehlt).unwrap();
+        assert_eq!(m.len(), 2);
+        // Jetzt gilt das Telefon aber nicht mehr als Annas.
+        assert!(!crate::freigaben::geraet_von_mit(
+            &m[0],
+            &anna_tel.fingerabdruck,
+            &|_| None,
+            &tel_fehlt
+        ));
     }
 
     #[test]

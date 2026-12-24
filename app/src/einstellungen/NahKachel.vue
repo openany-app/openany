@@ -167,7 +167,9 @@ onMounted(() => {
             {{ g.openany ? 'openany' : (g.modell || 'LocalSend') }} · {{ g.adresse }} · <span class="font-mono">{{ g.fingerabdruck.slice(0, 12) }}</span>
           </span>
         </span>
-        <span v-if="g.gepaart" class="text-xs font-bold text-marke shrink-0">{{ t('app.nah.gepaart') }}</span>
+        <!-- Zurückgezogen: Die anderen haben die Kopplung vergessen, auch wenn
+             sie hier noch steht. Dann muss sich neu koppeln lassen. -->
+        <span v-if="g.gepaart && !lage?.zurueckgezogen" class="text-xs font-bold text-marke shrink-0">{{ t('app.nah.gepaart') }}</span>
         <button v-else-if="g.openany && !offenMit(g.fingerabdruck)" class="knopf shrink-0" @click="koppeln(g.fingerabdruck, g.name, koppelnAbfrage(g.name, t))">{{ t('app.nah.koppeln') }}</button>
       </li>
     </ul>

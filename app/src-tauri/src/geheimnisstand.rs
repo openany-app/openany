@@ -46,9 +46,17 @@ pub(crate) struct Buch {
     hoechste: u64,
     #[serde(default)]
     eintraege: BTreeMap<String, Marke>,
-    /// Fehlt die Datei, ist es der erste Stand nach dem Update.
+    /// Das Gerät, dem dieses Buch gehört ([`Buch::gehoert`]).
+    #[serde(default)]
+    ich: String,
+    /// Fehlt die Datei oder ist sie nicht zu lesen, ist es der erste Stand:
+    /// Was da ist, trägt Zeit 0, und nichts gilt als gelöscht.
     #[serde(skip)]
     neu_angelegt: bool,
+    /// Arten, die gerade vergessen wurden ([`Buch::vergessen`]): Was von
+    /// ihnen da ist, trägt ebenfalls Zeit 0.
+    #[serde(skip)]
+    vergessen: BTreeSet<String>,
 }
 
 /// Was beim Aufnehmen eines fremden Stands zu tun ist.
@@ -97,25 +105,53 @@ pub(crate) fn mit_buch<T>(ordner: &Path, f: impl FnOnce(&mut Buch) -> T) -> T {
     let _sperre = SPERRE.lock().unwrap_or_else(|e| e.into_inner());
     let pfad = ordner.join(DATEI);
     let mut buch = match std::fs::read_to_string(&pfad) {
-        Ok(t) => serde_json::from_str(&t).unwrap_or_default(),
-        Err(_) => Buch {
-            neu_angelegt: true,
-            ..Default::default()
-        },
+        Ok(t) => serde_json::from_str(&t).unwrap_or_else(|_| Buch::leer()),
+        Err(_) => Buch::leer(),
     };
     let vorher = serde_json::to_string(&buch).unwrap_or_default();
     let ergebnis = f(&mut buch);
     let nachher = serde_json::to_string(&buch).unwrap_or_default();
     if buch.neu_angelegt || nachher != vorher {
-        let tmp = pfad.with_extension("json.neu");
-        if std::fs::write(&tmp, nachher).is_ok() {
-            let _ = std::fs::rename(&tmp, &pfad);
-        }
+        let _ = crate::sicherschreiben::schreiben(&pfad, nachher);
     }
     ergebnis
 }
 
 impl Buch {
+    fn leer() -> Self {
+        Self {
+            neu_angelegt: true,
+            ..Default::default()
+        }
+    }
+
+    /// Das Buch gilt nur für das Gerät, das es führt. Trägt das Gerät eine
+    /// andere Identität -- es wurde geleert, das Buch blieb liegen --, fängt
+    /// es neu an. Sonst hieße alles, was nach dem Leeren fehlt, „gelöscht“,
+    /// und die anderen Geräte löschten es auch.
+    ///
+    /// Ein Buch ohne Vermerk, das nichts von diesem Gerät enthält, kann ein
+    /// solches sein. Es zu verwerfen schadet auch sonst nicht: Zeit 0
+    /// ergänzt nur und ersetzt nie.
+    fn gehoert(&mut self, ich: &str) {
+        if ich.is_empty() || self.ich == ich {
+            return;
+        }
+        let meins = self.ich.is_empty() && self.eintraege.values().any(|m| m.geraet == ich);
+        if !meins && !self.eintraege.is_empty() {
+            *self = Self::leer();
+        }
+        self.ich = ich.into();
+    }
+
+    /// Eine Art, deren Datei sich nicht lesen ließ: Was darüber hier stand,
+    /// ist vergessen, nicht gelöscht. Gekoppelte Geräte bringen es wieder.
+    fn vergessen(&mut self, art: &str) {
+        self.eintraege
+            .retain(|k, _| k.split_once('\n').is_none_or(|(a, _)| a != art));
+        self.vergessen.insert(art.into());
+    }
+
     fn uhr(&mut self, jetzt: u64) -> u64 {
         let z = jetzt.max(self.hoechste + 1);
         self.hoechste = z;
@@ -136,6 +172,18 @@ impl Buch {
         jetzt: u64,
     ) -> Vec<Eintrag> {
         let erstmals = self.neu_angelegt;
+        // Den Webspeicher meldet die Oberfläche erst nach dem Start. Seine
+        // ersten Werte sind Bestand, keine Änderung.
+        let kennt_web = self.eintraege.keys().any(|k| {
+            k.split_once('\n')
+                .is_some_and(|(a, _)| a == crate::geheimnisse::art::WEBSPEICHER)
+        });
+        let vergessen = std::mem::take(&mut self.vergessen);
+        let bestand = |art: &str| {
+            erstmals
+                || vergessen.contains(art)
+                || (art == crate::geheimnisse::art::WEBSPEICHER && !kennt_web)
+        };
         let mut da = BTreeSet::new();
         let mut aus = Vec::with_capacity(roh.len());
         for mut e in roh {
@@ -155,7 +203,7 @@ impl Buch {
                 },
                 None => Marke {
                     abdruck: a,
-                    zeit: if erstmals { 0 } else { self.uhr(jetzt) },
+                    zeit: if bestand(&e.art) { 0 } else { self.uhr(jetzt) },
                     geraet: ich.into(),
                     weg: false,
                     gesehen: true,
@@ -279,8 +327,15 @@ pub(crate) fn stempeln(
     ich: &str,
     roh: Vec<Eintrag>,
     unlesbar: &[&str],
+    kaputt: &BTreeSet<&'static str>,
 ) -> Vec<Eintrag> {
-    mit_buch(ordner, |b| b.stempeln(ich, roh, unlesbar, jetzt_ms()))
+    mit_buch(ordner, |b| {
+        b.gehoert(ich);
+        for art in kaputt {
+            b.vergessen(art);
+        }
+        b.stempeln(ich, roh, unlesbar, jetzt_ms())
+    })
 }
 
 #[cfg(test)]
@@ -536,5 +591,91 @@ mod tests {
             abdruck("postfach", &json!({"name": "1"})),
             abdruck("postfach", &json!({"name": "2"}))
         );
+    }
+
+    fn postfach() -> Eintrag {
+        e("postfach", "anna@beispiel.test", json!({"pw": "1"}))
+    }
+
+    /// Ein geleertes und neu gekoppeltes Gerät löscht auf den anderen nichts
+    /// und bekommt von ihnen zurück, was dort liegt.
+    #[test]
+    fn nach_dem_leeren_gilt_nichts_als_geloescht() {
+        let (a, z, b) = (
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+        );
+        let nichts = BTreeSet::new();
+        let drueben = stempeln(b.path(), "B", vec![postfach()], &[], &nichts);
+        stempeln(a.path(), "A", vec![postfach()], &[], &nichts);
+        crate::datenordner::leeren_vormerken(a.path()).unwrap();
+        assert!(crate::datenordner::leeren_falls_vorgemerkt(a.path(), z.path()).unwrap());
+
+        let stand = stempeln(a.path(), "A2", vec![], &[], &nichts);
+        assert!(mit_buch(b.path(), |x| x.sichten(&stand))
+            .loeschen
+            .is_empty());
+        assert_eq!(mit_buch(a.path(), |x| x.sichten(&drueben)).neu.len(), 1);
+    }
+
+    /// Dasselbe für ein Gerät, auf dem das Buch beim Leeren liegen blieb --
+    /// mit und ohne Vermerk, wem es gehört.
+    #[test]
+    fn das_buch_eines_anderen_geraets_gilt_nicht() {
+        for mit_vermerk in [true, false] {
+            let o = tempfile::tempdir().unwrap();
+            let nichts = BTreeSet::new();
+            stempeln(o.path(), "A", vec![postfach()], &[], &nichts);
+            if !mit_vermerk {
+                mit_buch(o.path(), |b| b.ich.clear());
+            }
+            assert!(stempeln(o.path(), "A2", vec![], &[], &nichts).is_empty());
+        }
+    }
+
+    /// Das eigene Buch ohne Vermerk (von vor dem Vermerk) gilt weiter: Was
+    /// hier gelöscht wurde, bleibt gelöscht.
+    #[test]
+    fn das_eigene_buch_ohne_vermerk_gilt_weiter() {
+        let o = tempfile::tempdir().unwrap();
+        let nichts = BTreeSet::new();
+        stempeln(o.path(), "A", vec![postfach()], &[], &nichts);
+        mit_buch(o.path(), |b| b.ich.clear());
+        let aus = stempeln(o.path(), "A", vec![], &[], &nichts);
+        assert!(finde(&aus, "anna@beispiel.test").weg);
+    }
+
+    #[test]
+    fn ein_kaputtes_buch_und_kaputte_dateien_loeschen_nichts() {
+        let o = tempfile::tempdir().unwrap();
+        let nichts = BTreeSet::new();
+        let kontakt = || e("kontakt", "p1", json!({"geraete": ["X"]}));
+        stempeln(o.path(), "A", vec![kontakt(), postfach()], &[], &nichts);
+
+        // Die Kontakte liessen sich nicht lesen: kein Grabstein für sie, wohl
+        // aber für das wirklich gelöschte Postfach.
+        let aus = stempeln(o.path(), "A", vec![], &[], &BTreeSet::from(["kontakt"]));
+        assert_eq!(aus.len(), 1);
+        assert!(finde(&aus, "anna@beispiel.test").weg);
+
+        std::fs::write(o.path().join(DATEI), "{halb").unwrap();
+        let aus = stempeln(o.path(), "A", vec![kontakt()], &[], &nichts);
+        assert_eq!(aus.len(), 1);
+        assert_eq!(finde(&aus, "p1").zeit, 0);
+    }
+
+    /// Die ersten Werte der Oberfläche kommen erst nach dem Start -- sie sind
+    /// Bestand und verdrängen drüben nichts. Spätere Änderungen schon.
+    #[test]
+    fn die_ersten_werte_des_webspeichers_sind_bestand() {
+        let o = tempfile::tempdir().unwrap();
+        let nichts = BTreeSet::new();
+        stempeln(o.path(), "A", vec![], &[], &nichts);
+        let web = |w: &str| vec![e("webspeicher", "openany_locale", json!(w))];
+        let aus = stempeln(o.path(), "A", web("de"), &[], &nichts);
+        assert_eq!(finde(&aus, "openany_locale").zeit, 0);
+        let aus = stempeln(o.path(), "A", web("fr"), &[], &nichts);
+        assert!(finde(&aus, "openany_locale").zeit > 0);
     }
 }

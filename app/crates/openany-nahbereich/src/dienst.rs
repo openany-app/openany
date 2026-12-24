@@ -9,16 +9,18 @@
 //! des Anrufers aus dem TLS-Handschlag, nicht aus dem Inhalt -- er laesst sich
 //! also nicht behaupten.
 
+use crate::einlass::{Verbindungen, Zutritt};
 use crate::koppeln::{self, Kopplungen};
 use crate::tls::{dienst_konfiguration, fingerabdruck};
 use crate::Identitaet;
 use bytes::Bytes;
-use http_body_util::{BodyExt, Full};
+use http_body_util::Full;
 use hyper::body::Incoming;
 use hyper::{Method, Request, Response, StatusCode};
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 use tokio_rustls::TlsAcceptor;
@@ -34,10 +36,19 @@ pub trait Besorger: Send + Sync {
     async fn besorgen(&self, abdruck: String, groesse: u64) -> Result<(), String>;
 }
 
-/// Die Antwort auf `/openany/v1/geheimnisse`, solange dieses Geraet den
-/// Anrufer (noch) nicht als gekoppelt kennt -- gleich nach dem Koppeln kann
-/// das einen Augenblick dauern.
+/// Die Antwort auf jeden Weg fuer gekoppelte Geraete (einlass.rs), solange
+/// dieses Geraet den Anrufer nicht als gekoppelt kennt -- gleich nach dem
+/// Koppeln kann das einen Augenblick dauern.
 pub const NICHT_GEKOPPELT: &str = "Not linked.";
+
+/// So lange darf der TLS-Handschlag dauern.
+const HANDSCHLAG: Duration = Duration::from_secs(15);
+/// So lange darf eine Verbindung ohne Anfrage offen bleiben. Laenger, als
+/// `anruf.rs` seine vorhaelt (90 s): Schloesse der Dienst zuerst, traefe
+/// womoeglich eine Anfrage auf eine tote Verbindung.
+const RUHT: Duration = Duration::from_secs(120);
+/// Pause, wenn das System gerade keine Verbindung hergibt.
+const ATEM: Duration = Duration::from_millis(200);
 
 /// Der Anmeldename eines Kontos (`/openany/v1/konto`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -219,11 +230,21 @@ impl Dienst {
         let ident = Arc::new(ident.clone());
         let (halt, mut halt_rx) = oneshot::channel::<()>();
 
+        let verbindungen = Verbindungen::default();
         tokio::spawn(async move {
             loop {
-                let (tcp, _) = tokio::select! {
-                    angenommen = lauscher.accept() => match angenommen { Ok(v) => v, Err(_) => continue },
+                let (tcp, von) = tokio::select! {
+                    angenommen = lauscher.accept() => match angenommen {
+                        Ok(v) => v,
+                        Err(_) => {
+                            tokio::time::sleep(ATEM).await;
+                            continue;
+                        }
+                    },
                     _ = &mut halt_rx => return,
+                };
+                let Some(platz) = verbindungen.nehmen(von.ip()) else {
+                    continue;
                 };
                 let annehmer = annehmer.clone();
                 let kopplungen = kopplungen.clone();
@@ -231,7 +252,9 @@ impl Dienst {
                 let ich = ich.clone();
                 let ident = ident.clone();
                 tokio::spawn(async move {
-                    let Ok(tls) = annehmer.accept(tcp).await else {
+                    let _platz = platz;
+                    let Ok(Ok(tls)) = tokio::time::timeout(HANDSCHLAG, annehmer.accept(tcp)).await
+                    else {
                         return;
                     };
                     let Some(anrufer) = tls
@@ -264,6 +287,8 @@ impl Dienst {
                         }
                     });
                     let _ = hyper::server::conn::http1::Builder::new()
+                        .timer(TokioTimer::new())
+                        .header_read_timeout(RUHT)
                         .serve_connection(TokioIo::new(tls), dienst)
                         .await;
                 });
@@ -289,7 +314,7 @@ pub(crate) fn fehler(status: StatusCode, meldung: &str) -> Response<Full<Bytes>>
 }
 
 pub(crate) async fn lesen<T: for<'a> Deserialize<'a>>(anfrage: Request<Incoming>) -> Option<T> {
-    let bytes = anfrage.into_body().collect().await.ok()?.to_bytes();
+    let bytes = crate::einlass::koerper(anfrage).await?;
     serde_json::from_slice(&bytes).ok()
 }
 
@@ -301,6 +326,13 @@ async fn beantworten(
     kopplungen: &GemeinsameKopplungen,
     gastgeber: &dyn Gastgeber,
 ) -> Response<Full<Bytes>> {
+    match crate::einlass::zutritt(anfrage.uri().path()) {
+        None => return fehler(StatusCode::NOT_FOUND, "Unbekannt."),
+        Some(Zutritt::Gekoppelt) if !gastgeber.ist_gepaart(anrufer) => {
+            return fehler(StatusCode::FORBIDDEN, NICHT_GEKOPPELT);
+        }
+        Some(_) => {}
+    }
     if crate::abgleich::ist_abgleich(anfrage.uri().path()) {
         return crate::abgleich::beantworten(anfrage, anrufer, gastgeber).await;
     }
@@ -370,9 +402,6 @@ async fn beantworten(
         // Die Person austauschen (person.rs) -- nur mit eigenen, gepaarten
         // Geraeten. Andere Menschen bekommen sie spaeter mit der Einladung.
         (Method::POST, "/openany/v1/person") => {
-            if !gastgeber.ist_gepaart(anrufer) {
-                return fehler(StatusCode::FORBIDDEN, "Not paired.");
-            }
             let Some(fremde) = lesen::<crate::Person>(anfrage).await else {
                 return fehler(StatusCode::BAD_REQUEST, "unlesbar");
             };
@@ -554,30 +583,17 @@ async fn beantworten(
         // Der Geheimnis-Stand -- NUR fuer ein gekoppeltes Geraet. Die
         // Verbindung ist TLS mit festgenageltem Zertifikat, `anrufer` also
         // bewiesen.
-        (Method::GET, "/openany/v1/geheimnisse") => {
-            if !gastgeber.ist_gepaart(anrufer) {
-                return fehler(StatusCode::FORBIDDEN, NICHT_GEKOPPELT);
-            }
-            match gastgeber.geheimnisse() {
-                Some(stand) => json(StatusCode::OK, &stand),
-                None => fehler(StatusCode::NOT_FOUND, "No secrets here."),
-            }
-        }
+        (Method::GET, "/openany/v1/geheimnisse") => match gastgeber.geheimnisse() {
+            Some(stand) => json(StatusCode::OK, &stand),
+            None => fehler(StatusCode::NOT_FOUND, "No secrets here."),
+        },
         // Das Konto -- NUR fuer ein gekoppeltes Geraet (K5-6): sein Name, und
         // die Freischaltung mit Ziffern, die es nicht anzeigen muss.
-        (Method::GET, "/openany/v1/konto") => {
-            if !gastgeber.ist_gepaart(anrufer) {
-                return fehler(StatusCode::FORBIDDEN, NICHT_GEKOPPELT);
-            }
-            match gastgeber.kontoname() {
-                Some(name) => json(StatusCode::OK, &Kontoname { name }),
-                None => fehler(StatusCode::NOT_FOUND, "No account here."),
-            }
-        }
+        (Method::GET, "/openany/v1/konto") => match gastgeber.kontoname() {
+            Some(name) => json(StatusCode::OK, &Kontoname { name }),
+            None => fehler(StatusCode::NOT_FOUND, "No account here."),
+        },
         (Method::POST, "/openany/v1/konto/freischalten") => {
-            if !gastgeber.ist_gepaart(anrufer) {
-                return fehler(StatusCode::FORBIDDEN, NICHT_GEKOPPELT);
-            }
             let Some(wunsch) = lesen::<Freischaltwunsch>(anfrage).await else {
                 return fehler(StatusCode::BAD_REQUEST, "unlesbar");
             };
@@ -587,7 +603,6 @@ async fn beantworten(
                 fehler(StatusCode::NOT_FOUND, "No account here.")
             }
         }
-        // Chat-Nachrichten, die ein Mitglied vor Ort gerade geschrieben hat.
         // Wer bin ich? Fuer jedes Geraet -- wer schreiben will, muss wissen,
         // an wen (direkt.rs).
         (Method::GET, "/openany/v1/wer") => match gastgeber.person() {
@@ -632,6 +647,7 @@ async fn beantworten(
                 Err(e) => fehler(StatusCode::INTERNAL_SERVER_ERROR, &e),
             }
         }
+        // Chat-Nachrichten, die ein Mitglied vor Ort gerade geschrieben hat.
         (Method::POST, "/openany/v1/projekt/chat") => {
             let Some(speicher) = gastgeber.speicher() else {
                 return fehler(StatusCode::SERVICE_UNAVAILABLE, "No storage.");

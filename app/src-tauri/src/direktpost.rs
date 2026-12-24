@@ -414,6 +414,8 @@ pub(crate) async fn entschluesseln(
     let mut verzeichnisse: HashMap<String, Verzeichnis> = HashMap::new();
     let ich = mein_name(zustand);
     let pruefungen = pruefungen(zustand).await;
+    // Je Gegenueber einmal nachsehen, nicht je Nachricht.
+    let mut siegel_neu: HashMap<String, bool> = HashMap::new();
 
     for z in zeilen {
         let Some(inhalt) = z.get("inhalt").and_then(Value::as_str).map(str::to_string) else {
@@ -475,13 +477,19 @@ pub(crate) async fn entschluesseln(
 
         // Sicherheitsnummer (2c): geprueft, oder seither geaendert?
         if gelesen {
-            let age = verzeichnisse
-                .get(&gegenueber)
-                .and_then(|v| v.konto.as_ref())
-                .map(|(_, a)| a.as_str());
-            if let (Some(stand), Some(o)) =
-                (stand_aus(&pruefungen, &gegenueber, age), z.as_object_mut())
-            {
+            let v = verzeichnisse.get(&gegenueber);
+            let age = v.and_then(|v| v.konto.as_ref()).map(|(_, a)| a.as_str());
+            let neu = *siegel_neu.entry(gegenueber.clone()).or_insert_with(|| {
+                siegel_gewechselt(
+                    zustand,
+                    &gegenueber,
+                    v.and_then(|v| v.kontosiegel.as_deref()),
+                )
+            });
+            if let (Some(stand), Some(o)) = (
+                stand_aus(&pruefungen, &gegenueber, age, neu),
+                z.as_object_mut(),
+            ) {
                 o.insert("e2e_geprueft".into(), Value::String(stand.into()));
             }
         }
@@ -676,20 +684,40 @@ async fn pruefungen(zustand: &Zustand) -> HashMap<String, (String, String)> {
 }
 
 /// `geprueft`, `geaendert` -- oder `None`, wenn nie verglichen (bzw. drueben
-/// kein Schluessel bekannt ist).
+/// kein Schluessel bekannt ist). `siegel_neu`: Das Konto nennt ein anderes
+/// Kontosiegel als das gemerkte ([`siegel_gewechselt`]).
 fn stand_aus(
     pruefungen: &HashMap<String, (String, String)>,
     name: &str,
     age: Option<&str>,
+    siegel_neu: bool,
 ) -> Option<&'static str> {
     let (geprueft, _) = pruefungen.get(&name.trim().to_lowercase())?;
     let age = age?;
-    Some(if geprueft == age {
+    Some(if geprueft == age && !siegel_neu {
         "geprueft"
     } else {
         "geaendert"
     })
 }
+
+/// Was in die Haelfte eines Kontos eingeht: der Kontoschluessel UND das
+/// Kontosiegel. Ohne das Siegel buergte ein Vergleich fuer die Geraete des
+/// anderen, ohne dass die Nummer sie deckt
+/// (docs/plan-zurueckziehen-siegel.md, Schritt 1).
+fn nummernteil(age: &str, siegel: &str) -> String {
+    format!("{}\n{}", age.trim(), siegel.trim())
+}
+
+/// Hat die Oberflaeche dieselbe Nummer verglichen, die jetzt gilt?
+fn dieselbe_nummer(verglichen: &str, jetzt: Option<&str>) -> bool {
+    jetzt.is_some_and(|j| j == verglichen)
+}
+
+/// Die Nummer hat sich zwischen Anzeigen und Bestaetigen geaendert. Die
+/// Oberflaeche erkennt den Wortlaut und zeigt ihren eigenen Satz
+/// (`SicherheitsnummerDialog.vue`).
+const NUMMER_GEAENDERT: &str = "The safety number has changed -- compare it again.";
 
 /// Der erste Kontakt mit diesem openany-Namen.
 fn kontakt_mit_namen(
@@ -715,8 +743,8 @@ fn kontakt_mit_namen(
 pub struct Sicherheit {
     name: String,
     ich: String,
-    /// Zwoelf Fuenfergruppen -- `None`, wenn einer der beiden noch keinen
-    /// Konto-Schluessel hat.
+    /// Zwoelf Fuenfergruppen -- `None`, wenn einem der beiden noch der
+    /// Konto-Schluessel oder das Kontosiegel fehlt.
     nummer: Option<String>,
     /// `geprueft`, `geaendert`, `offen` oder `ohne_schluessel`.
     stand: &'static str,
@@ -724,22 +752,23 @@ pub struct Sicherheit {
     kontakt: Option<String>,
 }
 
+/// Die Nummer mit `name`, dazu Kontoschluessel und Kontosiegel, aus denen sie
+/// gerechnet ist -- beide aus derselben Antwort des Servers.
 async fn sicherheit(
     zustand: &Arc<Zustand>,
     client: &OpenanyClient,
     name: &str,
-) -> Result<(Sicherheit, Option<String>), String> {
+) -> Result<(Sicherheit, Option<(String, String)>), String> {
     let (ich, _) = bereit(zustand, client).await.map_err(|e| e.to_string())?;
-    let mein = konto(zustand).map(|k| k.oeffentlich());
-    let sein = verzeichnis(client, name)
-        .await
-        .map_err(|e| e.to_string())?
-        .konto
-        .map(|(_, a)| a);
+    let mein = konto(zustand)
+        .map(|k| k.oeffentlich())
+        .zip(eigenes_siegel(zustand));
+    let v = verzeichnis(client, name).await.map_err(|e| e.to_string())?;
+    let sein = v.konto.map(|(_, a)| a).zip(v.kontosiegel);
     let nummer = match (&mein, &sein) {
-        (Some(m), Some(s)) => Some(openany_direktpost::sicherheitsnummer(
-            (&ich.name, m),
-            (name, s),
+        (Some((ma, ms)), Some((sa, ss))) => Some(openany_direktpost::sicherheitsnummer(
+            (&ich.name, &nummernteil(ma, ms)),
+            (name, &nummernteil(sa, ss)),
         )),
         _ => None,
     };
@@ -749,7 +778,13 @@ async fn sicherheit(
     };
     let stand = match nummer {
         None => "ohne_schluessel",
-        Some(_) => stand_aus(&pruefungen(zustand).await, name, sein.as_deref()).unwrap_or("offen"),
+        Some(_) => stand_aus(
+            &pruefungen(zustand).await,
+            name,
+            sein.as_ref().map(|(a, _)| a.as_str()),
+            siegel_gewechselt(zustand, name, sein.as_ref().map(|(_, s)| s.as_str())),
+        )
+        .unwrap_or("offen"),
     };
     Ok((
         Sicherheit {
@@ -773,24 +808,26 @@ pub async fn sicherheitsnummer(
     Ok(sicherheit(&zustand, &client, &name).await?.0)
 }
 
-/// „Stimmt überein": den jetzigen Schluessel als geprueft im Kontakt
-/// festhalten. Steht der Name in keinem Kontakt, wird einer angelegt.
+/// „Stimmt überein": den Schluessel als geprueft im Kontakt festhalten und
+/// das Kontosiegel als vertraut merken. `nummer` ist die, die verglichen
+/// wurde: Rechnet sich aus der Antwort des Servers jetzt eine andere, wird
+/// nichts gemerkt. Steht der Name in keinem Kontakt, wird einer angelegt.
 #[tauri::command]
 pub async fn sicherheitsnummer_bestaetigen(
     zustand: tauri::State<'_, Arc<Zustand>>,
     name: String,
+    nummer: String,
 ) -> Result<Sicherheit, String> {
     let client = verbunden(&zustand).await?;
-    let (_, sein) = sicherheit(&zustand, &client, &name).await?;
-    let age = sein.ok_or("This account has no message key yet.")?;
+    let (jetzt, sein) = sicherheit(&zustand, &client, &name).await?;
+    let (age, siegel) = sein.ok_or("This account has no message key yet.")?;
+    if !dieselbe_nummer(&nummer, jetzt.nummer.as_deref()) {
+        return Err(NUMMER_GEAENDERT.into());
+    }
     let name = name.trim().to_string();
-    // Wer die Nummer verglichen hat, buergt auch fuer das Kontosiegel, das
-    // der Server jetzt nennt -- es loest das beim ersten Sehen gemerkte ab.
-    let siegel = verzeichnis(&client, &name)
-        .await
-        .map_err(|e| e.to_string())?
-        .kontosiegel;
-    siegel_neu_merken(&zustand, &name, siegel);
+    // Das Siegel steckt in der verglichenen Nummer -- es loest das beim
+    // ersten Sehen gemerkte ab.
+    siegel_neu_merken(&zustand, &name, Some(siegel));
     {
         let speicher = zustand.speicher.lock().await;
         let mut k = kontakt_mit_namen(&speicher, &name).unwrap_or_else(|| openany_store::Kontakt {
@@ -856,11 +893,16 @@ pub async fn sicherheitsnummer_stand(
         let sein = verzeichnis(&client, &name)
             .await
             .ok()
-            .and_then(|v| v.konto)
-            .map(|(_, a)| a);
+            .and_then(|v| v.konto.map(|(_, a)| a).zip(v.kontosiegel));
         let stand = match &sein {
             None => "ohne_schluessel",
-            Some(a) => stand_aus(&pruefungen, &name, Some(a)).unwrap_or("offen"),
+            Some((a, s)) => stand_aus(
+                &pruefungen,
+                &name,
+                Some(a),
+                siegel_gewechselt(&zustand, &name, Some(s)),
+            )
+            .unwrap_or("offen"),
         };
         aus.insert(name, stand);
     }
@@ -926,6 +968,52 @@ mod tests {
             "geraet": geraet, "ed25519": ed25519, "aktiv": aktiv
         }))
         .unwrap()
+    }
+
+    /// Ein anderes Kontosiegel ergibt eine andere Nummer, auch bei gleichem
+    /// Kontoschluessel -- und beide Seiten rechnen dieselbe.
+    #[test]
+    fn die_nummer_deckt_das_kontosiegel() {
+        let nummer = |ich: (&str, &str, &str), du: (&str, &str, &str)| {
+            openany_direktpost::sicherheitsnummer(
+                (ich.0, &nummernteil(ich.1, ich.2)),
+                (du.0, &nummernteil(du.1, du.2)),
+            )
+        };
+        let anna = ("Anna", "age1anna", "siegel-anna");
+        let ben = ("Ben", "age1ben", "siegel-ben");
+        let echt = nummer(anna, ben);
+        assert_eq!(echt, nummer(ben, anna));
+        let untergeschoben = nummer(anna, ("Ben", "age1ben", "siegel-fremd"));
+        assert_ne!(echt, untergeschoben);
+
+        // Bestaetigt wird nur, was verglichen wurde.
+        assert!(dieselbe_nummer(&echt, Some(&echt)));
+        assert!(!dieselbe_nummer(&echt, Some(&untergeschoben)));
+        assert!(!dieselbe_nummer(&echt, None));
+    }
+
+    /// Ansicht und Warnliste sagen dasselbe: Ein gewechseltes Siegel zaehlt
+    /// wie ein gewechselter Schluessel.
+    #[test]
+    fn ein_gewechseltes_siegel_heisst_geaendert() {
+        let p = HashMap::from([(
+            "anna".to_string(),
+            ("age1anna".to_string(), "kontakt".to_string()),
+        )]);
+        assert_eq!(
+            stand_aus(&p, "Anna", Some("age1anna"), false),
+            Some("geprueft")
+        );
+        assert_eq!(
+            stand_aus(&p, "Anna", Some("age1anna"), true),
+            Some("geaendert")
+        );
+        assert_eq!(
+            stand_aus(&p, "Anna", Some("age1neu"), false),
+            Some("geaendert")
+        );
+        assert_eq!(stand_aus(&p, "Ben", Some("age1ben"), true), None);
     }
 
     /// Nach dem Einspielen steht dasselbe Geraet einmal in der Liste, nicht

@@ -112,7 +112,13 @@ pub(crate) fn bilden(zustand: &Zustand) -> Stand {
     let ich = zustand.gastgeber.mein_fingerabdruck().unwrap_or_default();
     Stand {
         v: FASSUNG,
-        eintraege: crate::geheimnisstand::stempeln(&zustand.ordner, &ich, eintraege, &unlesbar),
+        eintraege: crate::geheimnisstand::stempeln(
+            &zustand.ordner,
+            &ich,
+            eintraege,
+            &unlesbar,
+            &zustand.gastgeber.direkt.kaputtes_nehmen(),
+        ),
         sitzungen: crate::nachrichtenbefehle::eigene_sitzungen(zustand),
     }
 }

@@ -71,6 +71,9 @@ pub struct DirektStand {
     pub(crate) einstellungen: Mutex<DirektEinstellungen>,
     /// Zaehler fuer die Oberflaeche: neue Direktnachrichten.
     pub(crate) zaehler: AtomicU64,
+    /// Dateien, die da sind, sich beim Laden aber nicht lesen liessen. Fuer
+    /// den Geheimnis-Stand heisst das nicht „geloescht“ (geheimnisstand.rs).
+    kaputt: Mutex<BTreeSet<&'static str>>,
     /// Laeuft gerade ein Gang durch den Postausgang?
     leert: AtomicBool,
 }
@@ -83,12 +86,34 @@ fn lesen<T: for<'a> Deserialize<'a> + Default>(pfad: &Path) -> T {
 }
 
 fn schreiben<T: Serialize>(pfad: &Path, wert: &T) {
-    let _ = std::fs::write(pfad, serde_json::to_string_pretty(wert).unwrap_or_default());
+    let _ = crate::sicherschreiben::json(pfad, wert);
+}
+
+/// Ist die Datei da, aber nicht zu lesen?
+fn unlesbar<T: for<'a> Deserialize<'a>>(pfad: &Path) -> bool {
+    match std::fs::read_to_string(pfad) {
+        Ok(t) => serde_json::from_str::<T>(&t).is_err(),
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    }
 }
 
 impl DirektStand {
     pub fn laden(ordner: &Path) -> Self {
+        let mut kaputt = BTreeSet::new();
+        if unlesbar::<BTreeMap<String, BTreeSet<String>>>(&ordner.join("angenommen.json")) {
+            kaputt.insert(crate::geheimnisse::art::KONTAKT);
+        }
+        if unlesbar::<BTreeSet<String>>(&ordner.join("blockiert.json")) {
+            kaputt.insert(crate::geheimnisse::art::BLOCKIERT);
+        }
+        if unlesbar::<DirektEinstellungen>(&ordner.join("einstellungen.json")) {
+            kaputt.insert(crate::geheimnisse::art::EINSTELLUNG);
+            // Fort damit: Dann gilt wieder „noch nie eingestellt“, und die
+            // Einstellung eines gekoppelten Geraets kommt an.
+            let _ = std::fs::remove_file(ordner.join("einstellungen.json"));
+        }
         Self {
+            kaputt: Mutex::new(kaputt),
             absender: Mutex::new(lesen(&ordner.join("absender.json"))),
             blockiert: Mutex::new(lesen(&ordner.join("blockiert.json"))),
             postausgang: Mutex::new(lesen(&ordner.join("postausgang.json"))),
@@ -99,6 +124,14 @@ impl DirektStand {
             ordner: ordner.to_path_buf(),
             ..Default::default()
         }
+    }
+
+    /// Die Arten, deren Datei sich nicht lesen liess -- einmal.
+    pub(crate) fn kaputtes_nehmen(&self) -> BTreeSet<&'static str> {
+        self.kaputt
+            .lock()
+            .map(|mut k| std::mem::take(&mut *k))
+            .unwrap_or_default()
     }
 
     pub fn absender_merken(&self, personen_id: &str, name: &str, geraet: &str) {
@@ -349,9 +382,13 @@ pub fn annehmen(
     if g.direkt.ist_blockiert(&n.von_person, anrufer) {
         return nein();
     }
-    // Wer sich als bekannte Person ausgibt, muss eines ihrer Geraete sein.
+    // Wer sich als bekannte Person ausgibt, muss eines ihrer Geraete sein --
+    // und keines, das ihr Konto zurueckgezogen hat.
     if let Some(p) = g.bekannte_person(&n.von_person) {
         if !p.eintraege.iter().any(|e| e.fingerabdruck == anrufer) {
+            return nein();
+        }
+        if gesperrt(g, &n.von_person, anrufer) {
             return nein();
         }
         g.direkt
@@ -360,7 +397,7 @@ pub fn annehmen(
     }
     // Bestaetigt: nur von den Geraeten, an die die Bestaetigung gebunden ist.
     if let Some(geraete) = g.direkt.angenommen_von(&n.von_person) {
-        if !geraete.contains(anrufer) {
+        if !geraete.contains(anrufer) || gesperrt(g, &n.von_person, anrufer) {
             return nein();
         }
         g.direkt
@@ -441,7 +478,21 @@ fn eigene_geraete(g: &crate::nahbefehle::NahGastgeber) -> BTreeSet<String> {
     eigene
 }
 
-/// Die Geraete einer Person, so weit dieses Geraet sie kennt.
+/// Hat das Konto dieser Person das Geraet `fp` zurueckgezogen? Gefragt wird
+/// unter ihrer jetzigen und ihren frueheren Ids
+/// (docs/plan-zurueckziehen-siegel.md, Schritt 3).
+pub(crate) fn gesperrt(g: &crate::nahbefehle::NahGastgeber, personen_id: &str, fp: &str) -> bool {
+    let bekannt = g.bekannte_person(personen_id);
+    let mut ids = vec![personen_id];
+    if let Some(p) = &bekannt {
+        ids.push(&p.personen_id);
+        ids.extend(p.frueher.iter().map(String::as_str));
+    }
+    crate::buergen::gesperrt_person(&ids, fp)
+}
+
+/// Die Geraete einer Person, so weit dieses Geraet sie kennt -- ohne die, die
+/// ihr Konto zurueckgezogen hat: An die geht nichts mehr.
 fn geraete_von(g: &crate::nahbefehle::NahGastgeber, personen_id: &str) -> BTreeSet<String> {
     let mut fps: BTreeSet<String> = g
         .bekannte_person(personen_id)
@@ -461,6 +512,7 @@ fn geraete_von(g: &crate::nahbefehle::NahGastgeber, personen_id: &str) -> BTreeS
     {
         fps.extend(a.geraete);
     }
+    fps.retain(|fp| !gesperrt(g, personen_id, fp));
     fps
 }
 
@@ -686,20 +738,34 @@ pub async fn senden(
     Ok((n, name))
 }
 
+/// Wohin eine wartende Nachricht jetzt darf: an die Geraete von damals und
+/// die, die seither zu der Person dazukamen -- ohne die inzwischen
+/// zurueckgezogenen. Sonst wartete sie fuer immer, wenn die Person ihr
+/// Geraet gewechselt hat.
+fn ziele_jetzt(g: &crate::nahbefehle::NahGastgeber, w: &Wartend) -> Vec<String> {
+    let an = &w.nachricht.an_person;
+    let mut ziele = geraete_von(g, an);
+    ziele.extend(w.ziele.iter().filter(|fp| !gesperrt(g, an, fp)).cloned());
+    ziele.into_iter().collect()
+}
+
 /// Was im Postausgang wartet und dessen Geraet jetzt da ist, hinausschicken
 /// -- im Hintergrund, damit `nah_lage` nicht wartet.
 pub fn postausgang_leeren(zustand: Arc<Zustand>, naehe: Vec<openany_nahbereich::GeraetInDerNaehe>) {
     let stand = &zustand.gastgeber.direkt;
-    let faellig: Vec<Wartend> = stand
+    let wartend = stand
         .postausgang
         .lock()
-        .map(|p| {
-            p.iter()
-                .filter(|w| naehe.iter().any(|d| w.ziele.contains(&d.fingerabdruck)))
-                .cloned()
-                .collect()
-        })
+        .map(|p| p.clone())
         .unwrap_or_default();
+    let faellig: Vec<Wartend> = wartend
+        .into_iter()
+        .map(|w| Wartend {
+            ziele: ziele_jetzt(&zustand.gastgeber, &w),
+            ..w
+        })
+        .filter(|w| naehe.iter().any(|d| w.ziele.contains(&d.fingerabdruck)))
+        .collect();
     if faellig.is_empty() || stand.leert.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -988,6 +1054,72 @@ mod tests {
         );
         g.person_merken(Person::neu(&ident, "Tablet").unwrap());
         (g, ident, ordner)
+    }
+
+    /// Annas Konto hat ihr Telefon zurueckgezogen: Es nimmt an ihrer Stelle
+    /// keine Nachrichten mehr entgegen und schickt keine mehr.
+    #[test]
+    fn ein_zurueckgezogenes_geraet_bekommt_nichts_und_schickt_nichts() {
+        let (g, ident, o) = gastgeber();
+        let ich = g.person().unwrap();
+        let tel = Identitaet::erzeugen().unwrap();
+        let mac = Identitaet::erzeugen().unwrap();
+        let mut anna = Person::neu(&mac, "Mac").unwrap();
+        anna.eintraege.push(
+            openany_nahbereich::person::Geraeteeintrag::buergen(
+                &mac,
+                &tel.zertifikat_pem,
+                "Telefon",
+            )
+            .unwrap(),
+        );
+        g.person_fremd_merken(anna.clone());
+        let von_anna = |von: &Identitaet| {
+            let wer = Wer {
+                personen_id: anna.personen_id.clone(),
+                name: "Anna".into(),
+            };
+            let n = DirektNachricht::schreiben(von, &wer, &ich.personen_id, "Hallo").unwrap();
+            annehmen(&g, &n, &von.fingerabdruck)
+        };
+        assert!(von_anna(&tel).is_ok());
+        assert_eq!(geraete_von(&g, &anna.personen_id).len(), 2);
+
+        // Was der Buerge nach einem Hub-Abgleich gemerkt haette.
+        std::fs::write(
+            o.path().join("buergen.json"),
+            serde_json::json!({ "verzeichnisse": { "anna-sperrtest": {
+                "name": "anna-sperrtest",
+                "personen_id": anna.personen_id,
+                "geraete": [mac.fingerabdruck],
+                "gefragt": 1,
+                "alle_ids": [anna.personen_id],
+                "alle_geraete": [mac.fingerabdruck],
+                "in_listen": [anna.personen_id],
+            } } })
+            .to_string(),
+        )
+        .unwrap();
+        crate::buergen::laden(o.path());
+        assert!(von_anna(&tel).is_err());
+        assert!(von_anna(&mac).is_ok());
+        assert_eq!(
+            geraete_von(&g, &anna.personen_id),
+            BTreeSet::from([mac.fingerabdruck.clone()])
+        );
+
+        // Eine Nachricht, die noch auf das Telefon wartet, geht jetzt an den
+        // Mac.
+        let ich_wer = Wer {
+            personen_id: ich.personen_id.clone(),
+            name: "Ich".into(),
+        };
+        let w = Wartend {
+            nachricht: DirektNachricht::schreiben(&ident, &ich_wer, &anna.personen_id, "Hallo")
+                .unwrap(),
+            ziele: vec![tel.fingerabdruck.clone()],
+        };
+        assert_eq!(ziele_jetzt(&g, &w), vec![mac.fingerabdruck.clone()]);
     }
 
     #[test]

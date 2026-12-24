@@ -59,10 +59,7 @@ fn lesen(zustand: &Zustand) -> Vec<Wartend> {
 }
 
 fn schreiben(zustand: &Zustand, liste: &[Wartend]) {
-    let _ = std::fs::write(
-        pfad(zustand),
-        serde_json::to_string_pretty(liste).unwrap_or_default(),
-    );
+    let _ = crate::sicherschreiben::json(&pfad(zustand), &liste);
 }
 
 fn aendern<T>(zustand: &Zustand, tun: impl FnOnce(&mut Vec<Wartend>) -> T) -> T {

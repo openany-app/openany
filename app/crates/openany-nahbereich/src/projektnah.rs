@@ -21,7 +21,7 @@
 
 use crate::dienst::Gastgeber;
 use crate::freigaben::{self, Freigabe, KALENDER, NOTIZ_MAPPE, ORDNER};
-use crate::mitglieder::{Mitglied, Mitgliederliste};
+use crate::mitglieder::{Mitglied, Mitgliederliste, EIGENTUEMER};
 use crate::Person;
 use openany_store::{Projektsache, Protokoll, Speicher};
 use serde::{Deserialize, Serialize};
@@ -324,19 +324,7 @@ pub fn ist_mitgliedsgeraet(
 /// entfernt wurde, soll das noch erfahren koennen -- aber nichts mehr
 /// bekommen als die Liste.
 fn je_dabei(liste: &Mitgliederliste, fp: &str, g: &dyn Gastgeber) -> bool {
-    liste.eintraege.iter().any(|e| {
-        (e.art == "gruendung" || e.art == "beitritt")
-            && freigaben::geraet_von(
-                &Mitglied {
-                    personen_id: e.personen_id.clone(),
-                    name: e.name.clone(),
-                    rolle: e.rolle.clone(),
-                    geraet: e.geraet.clone(),
-                },
-                fp,
-                &|id| g.person_von(id),
-            )
-    })
+    freigaben::je_mitglied(liste, None, fp, &|id| g.person_von(id))
 }
 
 /// Bin ich (diese Person) Mitglied?
@@ -368,12 +356,56 @@ pub fn ausgeschiedene_raeumen(
     Ok(())
 }
 
-/// Eine gueltige Fortsetzung der eigenen Liste? Dann gilt sie.
-fn setzt_fort(eigene: &Mitgliederliste, neu: &Mitgliederliste, g: &dyn Gastgeber) -> bool {
+/// Eine gueltige Fortsetzung der eigenen Liste, gebracht von `fp_anderer`?
+/// Dann gilt sie -- nur nicht, wenn ein gesperrtes Geraet etwas angehaengt
+/// hat ([`neu_von_gesperrtem`]). Was schon in der Liste
+/// steht, bleibt gueltig, auch wenn sein Geraet inzwischen gesperrt ist
+/// (`freigaben::geraet_von_gewesen`).
+fn setzt_fort(
+    eigene: &Mitgliederliste,
+    neu: &Mitgliederliste,
+    fp_anderer: &str,
+    g: &dyn Gastgeber,
+) -> bool {
     neu.projekt == eigene.projekt
         && neu.eintraege.len() > eigene.eintraege.len()
         && neu.eintraege[..eigene.eintraege.len()] == eigene.eintraege[..]
         && mitglieder(neu, g).is_ok()
+        && !neu_von_gesperrtem(
+            eigene,
+            neu,
+            fp_anderer,
+            &|id| g.person_von(id),
+            &freigaben::buergt,
+        )
+}
+
+/// Hat ein gesperrtes Geraet einen der neuen Eintraege unterschrieben?
+/// Gefragt wird bei den Mitgliedern vorher und nachher -- wer mit dem
+/// Eintrag austritt, steht nur in der Liste davor.
+///
+/// **Bringt ein gueltiges Geraet einer Eigentuemerin die Liste, zaehlt sie
+/// trotzdem:** Dann schrieb das Geraet den Eintrag, bevor es zurueckgezogen
+/// wurde, und die Eigentuemerin hat ihn selbst. Ohne diese Ausnahme bliebe,
+/// wer solange nicht dabei war, fuer immer auf der alten Liste stehen -- und
+/// erfuehre auch nicht, wer seither entfernt wurde.
+fn neu_von_gesperrtem(
+    eigene: &Mitgliederliste,
+    neu: &Mitgliederliste,
+    fp_anderer: &str,
+    person: &dyn Fn(&str) -> Option<Person>,
+    buergt: &dyn Fn(&str, &str, &str) -> freigaben::Buergschaft,
+) -> bool {
+    let mut m = eigene.mitglieder_mit(person, buergt).unwrap_or_default();
+    if m.iter()
+        .any(|m| m.rolle == EIGENTUEMER && freigaben::geraet_von_mit(m, fp_anderer, person, buergt))
+    {
+        return false;
+    }
+    m.extend(neu.mitglieder_mit(person, buergt).unwrap_or_default());
+    neu.eintraege[eigene.eintraege.len()..]
+        .iter()
+        .any(|e| freigaben::gesperrt_mit(&m, &e.unterzeichner, person, buergt))
 }
 
 /// Eine Liste annehmen, die ein Geraet herueberschickt (Austritt vor Ort,
@@ -390,7 +422,7 @@ pub fn liste_annehmen(
     if !je_dabei(&liste, fp_anderer, g) {
         return Err("Not a member of this project.".into());
     }
-    if !setzt_fort(&liste, neu, g) {
+    if !setzt_fort(&liste, neu, fp_anderer, g) {
         return Err("This list does not continue the one here.".into());
     }
     let m = mitglieder(neu, g)?;
@@ -700,7 +732,7 @@ pub fn stand_uebernehmen(
     }
 
     // Die Mitgliederliste: nur eine gueltige Fortsetzung der eigenen.
-    if setzt_fort(&liste, &stand.mitgliederliste, g) {
+    if setzt_fort(&liste, &stand.mitgliederliste, fp_anderer, g) {
         liste = stand.mitgliederliste.clone();
     }
     let m = mitglieder(&liste, g)?;
@@ -867,6 +899,54 @@ mod kalender_tests {
 
     /// So legt `stand_uebernehmen` einen Kalender ab; die App liest ihn mit
     /// demselben Typ zurueck (E7).
+    /// Annas Telefon laedt Ben ein und wird danach zurueckgezogen. Carl war
+    /// solange nicht dabei: Von Annas Mac nimmt er die Liste an, vom
+    /// zurueckgezogenen Telefon und von Ben nicht.
+    #[test]
+    fn eintraege_eines_gesperrten_geraets_kommen_nur_ueber_die_eigentuemerin() {
+        use crate::freigaben::Buergschaft;
+        use crate::mitglieder::MITGLIED;
+        let tel = crate::Identitaet::erzeugen().unwrap();
+        let mac = crate::Identitaet::erzeugen().unwrap();
+        let ben = crate::Identitaet::erzeugen().unwrap();
+        let anna = Person::neu(&tel, "Telefon").unwrap();
+        let eigene = Mitgliederliste::gruenden(&tel, &anna, "p1").unwrap();
+        let mut neu = eigene.clone();
+        neu.eintragen(
+            &tel,
+            "beitritt",
+            "p-ben",
+            "Ben",
+            MITGLIED,
+            &ben.fingerabdruck,
+        )
+        .unwrap();
+
+        let annas = anna.personen_id.clone();
+        let (tel_fp, mac_fp) = (tel.fingerabdruck.clone(), mac.fingerabdruck.clone());
+        let ohne_telefon = |_: &str, id: &str, fp: &str| {
+            if id != annas {
+                Buergschaft::Unbekannt
+            } else if fp == mac_fp {
+                Buergschaft::Buergt
+            } else {
+                Buergschaft::Fehlt
+            }
+        };
+        let gesperrt = |von: &str| neu_von_gesperrtem(&eigene, &neu, von, &|_| None, &ohne_telefon);
+        assert!(!gesperrt(&mac_fp));
+        assert!(gesperrt(&tel_fp));
+        assert!(gesperrt(&ben.fingerabdruck));
+        // Ohne Verzeichnis gilt niemand als gesperrt.
+        assert!(!neu_von_gesperrtem(
+            &eigene,
+            &neu,
+            &ben.fingerabdruck,
+            &|_| None,
+            &|_, _, _| Buergschaft::Unbekannt
+        ));
+    }
+
     #[test]
     fn ein_abgelegter_kalender_liest_sich_zurueck() {
         let mut termin = serde_json::Map::new();

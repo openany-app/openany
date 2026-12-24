@@ -20,6 +20,7 @@ export default {
     datenTitel: 'Synchronizuj dane',
     verbindungTitel: 'Połączenie z openany.de',
     verbindenHinweis: 'Opcjonalnie. Bez połączenia wszystko zostaje na tym urządzeniu. Po połączeniu aplikacja synchronizuje się z twoim kontem na openany.de – logujesz się przez inne swoje urządzenie albo, przy pierwszym, raz w przeglądarce.',
+    zurueckgezogenHinweis: 'To urządzenie zostało wycofane na innym twoim urządzeniu. Twoje dane tutaj zostają. Powiąż je ponownie, aby znów synchronizować.',
     angemeldetAls: 'Zalogowano w openany.de jako {name}.',
     zuletzt: 'Ostatnia synchronizacja {zeit}',
     letzterFehler: 'Ostatnia próba nie powiodła się: {fehler}',
@@ -375,6 +376,7 @@ export default {
     abgleichen: 'Synchronizuj',
     gleichtAb: 'Synchronizacja …',
     offline: 'offline',
+    zurueckgezogen: 'To urządzenie zostało wycofane – dotknij, aby je ponownie powiązać',
     nichtsZumAbgleichen: 'Jeszcze nie ma czego synchronizować — połącz się z openany.de w Ustawienia → Synchronizacja albo powiąż urządzenie w „Urządzenia w pobliżu”.',
     lauf: '{wer}: pobrano {geholt}, wysłano {geschickt}',
     laufFehler: '{wer}: {fehler}',
@@ -535,7 +537,8 @@ export default {
     standOffen: 'nie porównano',
     standOhne: 'brak klucza',
     e2eGeprueft: 'zweryfikowany',
-    hinweisGeaendert: 'Klucz {namen} się zmienił. Porównajcie numer bezpieczeństwa ponownie, zanim napiszecie coś poufnego.',
+    hinweisGeaendert: '{namen} ma nowe klucze, prawdopodobnie dlatego, że wycofano urządzenie. Porównajcie numer bezpieczeństwa ponownie, zanim napiszecie coś poufnego. | {namen} mają nowe klucze, prawdopodobnie dlatego, że wycofano urządzenie. Porównajcie numer bezpieczeństwa ponownie, zanim napiszecie coś poufnego. | {namen} mają nowe klucze, prawdopodobnie dlatego, że wycofano urządzenie. Porównajcie numer bezpieczeństwa ponownie, zanim napiszecie coś poufnego.',
+    nummerGeaendert: 'Numer właśnie się zmienił. Porównajcie go jeszcze raz.',
   },
   // Projektchat Ende-zu-Ende (docs/plan-projektchat-e2e.md).
   projektchat: {
