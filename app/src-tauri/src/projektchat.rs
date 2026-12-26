@@ -14,9 +14,12 @@
 //! Server und ist in Millisekunden geoeffnet. So gibt es keinen zweiten Ort,
 //! an dem ein Schluessel veralten kann.
 //!
-//! Die Antworten haben die Form des Servers (`ProjectMessageResource`) --
-//! die Chat-Ansicht kommt aus dem Paket (`ProjectChat.vue`). `body` traegt
-//! den entschluesselten Text, `e2e` sagt `verschluesselt` oder `unlesbar`.
+//! **Was sich nur gerade nicht lesen laesst, wird nicht uebergangen**: Chat
+//! und Board merken sich, bis wohin sie gelesen haben. Fehlt noch die Kiste
+//! ([`traegt_fassung`]) oder ist nicht zu erfahren, wer schrieb
+//! ([`oeffnen`]), bleiben sie davor stehen und versuchen es beim naechsten
+//! Abgleich wieder. Uebergangen wird, was auch spaeter nicht gilt -- sonst
+//! hielte ein ungueltiger Eintrag den Abgleich fuer alle an.
 
 use std::sync::Arc;
 
@@ -47,59 +50,73 @@ pub(crate) async fn schluessel(
     openany_hub::hubschluessel::schluessel(zustand.as_ref(), client, projekt).await
 }
 
-/// Eine Nachricht vom Server oeffnen -- an Ort und Stelle.
+/// Traegt `p` die Fassung, mit der ein Eintrag verschlossen ist? Wenn nicht,
+/// einmal je Lauf (`geholt`) frisch holen: Der gemerkte Schluessel kann aelter
+/// sein als der letzte Wechsel. `false`: Die Kiste ist noch nicht da -- mit
+/// ihr kommen auch die Fassungen davor.
+pub(crate) async fn traegt_fassung(
+    zustand: &Arc<Zustand>,
+    client: &OpenanyClient,
+    projekt: &str,
+    p: &mut Kontoschluessel,
+    geholt: &mut bool,
+    fassung: u32,
+) -> bool {
+    if fassung > p.aktuell_fassung() && !std::mem::replace(geholt, true) {
+        schluessel_vergessen(projekt);
+        match schluessel(zustand, client, projekt).await {
+            Ok(Some(neu)) => *p = neu,
+            Ok(None) => {}
+            Err(e) => eprintln!("Hub {projekt}: Schluessel nicht geholt: {e}"),
+        }
+    }
+    fassung <= p.aktuell_fassung()
+}
+
+/// Die Fassung des Hub-Schluessels, mit der ein Eintrag verschlossen ist.
+pub(crate) fn fassung(e: &Value) -> u32 {
+    fassung_von(e.get("version"))
+}
+
+pub(crate) fn fassung_von(version: Option<&Value>) -> u32 {
+    version
+        .and_then(Value::as_u64)
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(0)
+}
+
+/// Eine Nachricht vom Server oeffnen. `None`: Sie geht nicht auf, und spaeter
+/// auch nicht. Ein Fehler: Es laesst sich gerade nicht pruefen, wer schrieb.
 pub(crate) async fn oeffnen(
-    p: Option<&Kontoschluessel>,
+    p: &Kontoschluessel,
     projekt: &str,
     verz: &mut Verzeichnisse<'_>,
-    m: &mut Value,
-) {
+    m: &Value,
+) -> Result<Option<String>, String> {
+    let text = |feld: &str| {
+        m.get(feld)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
     let von = m
         .pointer("/user/name")
         .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_string();
-    let version = m.get("version").and_then(Value::as_u64).unwrap_or(0) as u32;
+        .unwrap_or_default();
     let geraet = m.get("geraet").and_then(Value::as_i64).unwrap_or(0);
-    let v = Verschluesselt {
-        inhalt: m
-            .get("inhalt")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string(),
-        signatur: m
-            .get("signatur")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string(),
+    let Some(ed) = verz.pruefschluessel(von, geraet).await? else {
+        eprintln!("Hub {projekt}: Geraet {geraet} von {von} nicht im vertrauten Verzeichnis");
+        return Ok(None);
     };
-    let mut gelesen = None;
-    match (p, verz.ed25519(&von, geraet).await) {
-        (Some(p), Some(ed)) => {
-            match openany_direktpost::projekt_oeffnen(p, projekt, &von, version, &v, &ed) {
-                Ok(i) => gelesen = Some(i.text),
-                Err(e) => {
-                    eprintln!("Hub {projekt}: von {von} (Geraet {geraet}) nicht zu oeffnen: {e}")
-                }
-            }
-        }
-        (None, _) => eprintln!("Hub {projekt}: kein Hub-Schluessel hier"),
-        (_, None) => {
-            eprintln!("Hub {projekt}: Geraet {geraet} von {von} nicht im vertrauten Verzeichnis")
-        }
-    }
-    if let Some(o) = m.as_object_mut() {
-        o.remove("inhalt");
-        o.remove("signatur");
-        match gelesen {
-            Some(t) => {
-                o.insert("body".into(), Value::String(t));
-                o.insert("e2e".into(), Value::String("verschluesselt".into()));
-            }
-            None => {
-                o.insert("body".into(), Value::String(String::new()));
-                o.insert("e2e".into(), Value::String("unlesbar".into()));
-            }
+    let v = Verschluesselt {
+        inhalt: text("inhalt"),
+        signatur: text("signatur"),
+    };
+    match openany_direktpost::projekt_oeffnen(p, projekt, von, fassung(m), &v, &ed) {
+        Ok(i) => Ok(Some(i.text)),
+        Err(e) => {
+            eprintln!("Hub {projekt}: von {von} (Geraet {geraet}) nicht zu oeffnen: {e}");
+            Ok(None)
         }
     }
 }

@@ -75,7 +75,7 @@ export function lokaleNotizenQuelle() {
         createNote: (daten) => rufe(async () => antwort(
             await invoke('notizbuch_anlegen', { titel: daten.title ?? '', inhalt: daten.content ?? '', mappe: daten.note_folder_id ?? null }))),
         updateNote: (id, daten) => rufe(async () => antwort(
-            await invoke('notizbuch_aendern', { id, titel: daten.title ?? null, inhalt: daten.content ?? null, mappeSetzen: 'note_folder_id' in daten, mappe: daten.note_folder_id ?? null }))),
+            await invoke('notizbuch_aendern', { id, titel: daten.title ?? null, inhalt: daten.content ?? null, mappeSetzen: 'note_folder_id' in daten, mappe: daten.note_folder_id ?? null, stand: daten.stand ?? null }))),
         deleteNote: (id) => rufe(async () => antwort(await invoke('notiz_papierkorb', { zkId: id }))),
 
         // Mappen

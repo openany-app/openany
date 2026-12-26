@@ -24,7 +24,7 @@ pub struct Paarlage {
     wurzel: Option<String>,
     /// Der Ordner auf diesem Computer.
     ordner: String,
-    /// Ist er gerade nicht da (Stick ab, umbenannt)?
+    /// Ist er gerade nicht da (Stick ab, umbenannt) oder nicht lesbar?
     fehlt: bool,
 }
 
@@ -47,7 +47,10 @@ pub async fn dateiordner_liste(
         .into_iter()
         .map(|p| Paarlage {
             id: p.id,
-            fehlt: !p.ordner.is_dir(),
+            fehlt: openany_store::ordner_fehlt(
+                &p,
+                &speicher.dateiordner_stand(p.id).unwrap_or_default(),
+            ),
             ordner: p.ordner.to_string_lossy().to_string(),
             zone: p.zone,
             wurzel: p.wurzel,
@@ -241,6 +244,9 @@ pub(crate) mod schreibtisch {
         };
         for (uuid, eltern) in &bericht.neue_ordner {
             crate::dateibefehle::neuen_behaelter_waehlen(z, uuid, eltern.as_deref()).await;
+        }
+        for f in &bericht.fehler {
+            eprintln!("Folder {}: {f}", paar.ordner.display());
         }
         // Zuerst alles herein (Entscheidung 12): Was hier noch fehlt, holen;
         // der nächste Durchlauf schreibt es dann in den Ordner.

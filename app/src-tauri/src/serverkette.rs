@@ -92,6 +92,15 @@ pub(crate) async fn entfernen(
     openany_hub::serverkette::entfernen(zustand.as_ref(), client, projekt, name).await
 }
 
+/// Den eigenen Austritt unterschreiben -- fuer das Verlassen eines Hubs.
+pub(crate) async fn eigener_austritt(
+    zustand: &Arc<Zustand>,
+    client: &OpenanyClient,
+    projekt: &str,
+) -> Result<Option<openany_nahbereich::mitglieder::Mitgliedereintrag>, String> {
+    openany_hub::serverkette::eigener_austritt(zustand.as_ref(), client, projekt).await
+}
+
 /// Die Rolle eines Kontos setzen.
 pub(crate) async fn rolle(
     zustand: &Arc<Zustand>,

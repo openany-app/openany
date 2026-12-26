@@ -104,7 +104,13 @@ pub fn entfernen(zustand: &Zustand, id: &str) -> bool {
 pub async fn leeren(zustand: &Arc<Zustand>) -> usize {
     let offen: Vec<Wartend> = alle(zustand)
         .into_iter()
-        .filter(|w| w.fehler.is_none())
+        // Wartet eine auf den neuen Vergleich der Sicherheitsnummer, geht sie
+        // danach von selbst hinaus.
+        .filter(|w| {
+            w.fehler
+                .as_deref()
+                .is_none_or(crate::direktpost::nummer_geaendert)
+        })
         .collect();
     if offen.is_empty() {
         return 0;
@@ -120,6 +126,7 @@ pub async fn leeren(zustand: &Arc<Zustand>) -> usize {
                 hinaus += 1;
             }
             Err(e) if spaeter_nochmal(&e) => break,
+            Err(e) if w.fehler.as_deref() == Some(e.to_string().as_str()) => {}
             Err(e) => {
                 aendern(zustand, |l| {
                     if let Some(x) = l.iter_mut().find(|x| x.id == w.id) {

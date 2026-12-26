@@ -51,7 +51,7 @@ const ImpressumAbschnitt = defineAsyncComponent(() => import('./ansichten/Impres
 // Die Nummer DIESER Plattform (tauri.android.conf.json usw.) -- jede zählt
 // für sich, deshalb fragt die Seite Tauri und liest keine Datei.
 import { getVersion } from '@tauri-apps/api/app';
-import { useMindestversion } from './mindestversion';
+import { useMindestversion, mindestversionFragen } from './mindestversion';
 import KopplungsDialog from './KopplungsDialog.vue';
 import EinladungsDialog from './EinladungsDialog.vue';
 import FreischaltAnfragen from './ansichten/FreischaltAnfragen.vue';
@@ -62,6 +62,7 @@ import KontoEntscheidung from './einstellungen/KontoEntscheidung.vue';
 import GeteiltBlatt from './ansichten/GeteiltBlatt.vue';
 import { useNahAbgleich, nahFehlerText } from './nahAbgleich';
 import { hubsAbgleichen } from './hubAbgleich';
+import { einmalMelden, nurVerbindung } from '@oberflaeche/shared/verbindungFehler';
 
 // Die Hilfe zeigt hier, was nur das Programm kann (`nur: 'app'` in der
 // Gliederung).
@@ -220,19 +221,27 @@ function berichtSatz(wer, b) {
     return teile.join(', ');
 }
 
-async function mitServerAbgleichen() {
-    if (!lage.value?.verbunden || !lage.value?.gekoppelt) return;
+/** Ein gescheiterter Lauf mit openany.de als Satz. */
+const serverFehlerText = (fehler) => (nurVerbindung(fehler)
+    ? t('app.schale.ohneVerbindung')
+    : t('app.schale.laufFehler', { wer: 'openany.de', fehler }));
+
+/** Gibt `false` zurück, wenn keine Verbindung zustande kam. */
+async function mitServerAbgleichen(melden) {
+    if (!lage.value?.verbunden || !lage.value?.gekoppelt) return true;
     serverLaeuft.value = true;
     try {
         const b = await invoke('abgleichen');
-        if (b.fehler?.length) toast.error(t('app.schale.laufFehler', { wer: 'openany.de', fehler: b.fehler[0] }));
+        if (b.fehler?.length) melden(serverFehlerText(b.fehler[0]));
         else toast.success(berichtSatz('openany.de', b));
         if (b.gezogen || b.konflikte || b.inhalte?.geholt) neuAufbauen();
         lageLesen();
+        return !nurVerbindung(b.fehler?.[0]);
     } catch (e) {
         // Läuft schon einer (Auffrischer im Hintergrund), ist das kein Fehler.
         if (String(e).includes('already running')) toast.info(t('app.schale.laeuftSchon'));
-        else toast.error(t('app.schale.laufFehler', { wer: 'openany.de', fehler: String(e) }));
+        else melden(serverFehlerText(String(e)));
+        return !nurVerbindung(e);
     } finally {
         serverLaeuft.value = false;
     }
@@ -317,12 +326,16 @@ async function allesAbgleichen() {
         return;
     }
 
-    await mitServerAbgleichen();
-    // Dann der Inhalt der Hubs -- derselbe Abgleich wie der Knopf dort.
+    // Ein Satz je Ursache, auch wenn mehrere Läufe an ihr scheitern.
+    const melden = einmalMelden(toast);
+    const serverDa = await mitServerAbgleichen(melden);
+    // Dann der Inhalt der Hubs -- derselbe Abgleich wie der Knopf dort. Ohne
+    // Verbindung nur vor Ort: Jeder Hub liefe sonst einzeln ins Leere.
     let geaendert = await hubsAbgleichen({
         t,
         toast,
-        gekoppelt: Boolean(lage.value?.verbunden && lage.value?.gekoppelt),
+        melden,
+        gekoppelt: serverDa && Boolean(lage.value?.verbunden && lage.value?.gekoppelt),
     });
 
     // Ein gepaartes Gerät, das gerade nicht da ist, ist kein Fehler -- aber
@@ -337,7 +350,9 @@ async function allesAbgleichen() {
         geaendert ||= Boolean(e.bericht?.gezogen || e.bericht?.konflikte);
         const fehler = e.fehler ?? e.bericht.fehler[0];
         if (fehler) {
-            toast.error(t('app.schale.laufFehler', { wer: e.name, fehler: nahFehlerText(fehler, t) }));
+            melden(nurVerbindung(fehler)
+                ? nahFehlerText(fehler, t, e.name)
+                : t('app.schale.laufFehler', { wer: e.name, fehler: nahFehlerText(fehler, t) }));
         } else {
             toast.success(berichtSatz(e.name, e.bericht));
         }
@@ -518,19 +533,17 @@ function zugestimmt(neu) {
 /*
  * ENTSCHEIDUNGEN DER VERWALTUNG (einstellungen/KontoEntscheidung.vue).
  * Gesperrt: steht in den Fristen, ein roter Streifen öffnet den Grund.
- * Gelöscht: Der Schlüssel wird abgewiesen; dann fragt die App einmal, ob der
- * Server einen Abschied dazu kennt, zeigt ihn und trennt danach die
- * Verbindung. Ohne Abschied bleibt es beim Streifen „offline“ wie bisher.
+ * Gelöscht: Der Schlüssel wird abgewiesen; der Abgleich hebt dann auf, was
+ * der Server dazu sagt (kontoanlage.rs, ABSCHIED). Verstanden heißt:
+ * Verbindung trennen. Ohne Abschied bleibt der Streifen „zurückgezogen“.
  */
 const sperreOffen = ref(false);
 const abschied = ref(null);
-let abschiedGefragt = false;
-const SCHLUESSEL_UNGUELTIG = 'device key is no longer valid';
-watch(() => lage.value?.letzter_fehler, async (fehler) => {
-    if (abschiedGefragt || !lage.value?.gekoppelt || !String(fehler ?? '').includes(SCHLUESSEL_UNGUELTIG)) return;
-    abschiedGefragt = true;
-    abschied.value = await invoke('konto_abschied').catch(() => null);
+watch(zurueckgezogen, async (jetzt) => {
+    abschied.value = jetzt ? await invoke('konto_abschied').catch(() => null) : null;
 });
+/* Abgewiesen, weil die App zu alt ist? Dann sagt das der Streifen. */
+watch(() => lage.value?.letzter_fehler, (fehler) => { if (fehler) mindestversionFragen(); });
 async function abschiedVerstanden() {
     await invoke('abmelden').catch(() => {});
     abschied.value = null;
@@ -605,7 +618,7 @@ watch(() => offen.value, ungeleseneLesen);
     <button v-if="offline" type="button" class="sticky z-50 w-full" :style="{ top: 'var(--rand-oben)' }" @click="gehZu('settings')">
       <span class="flex items-center justify-center gap-2 px-4 py-2 bg-flaeche text-marke text-sm font-bold">
         <CloudOff class="w-4 h-4 shrink-0" />
-        <span>{{ t('app.schale.offline') }}</span>
+        <span>{{ mindestversion ? `${t('help.aktualisierenTitel', { version: mindestversion })} ${t('help.aktualisieren')}` : t('app.schale.offline') }}</span>
       </span>
     </button>
     <button v-else-if="zurueckgezogen" type="button" class="sticky z-50 w-full" :style="{ top: 'var(--rand-oben)' }" @click="gehZu('settings')">
@@ -621,8 +634,9 @@ watch(() => offen.value, ungeleseneLesen);
       <UnbestaetigtHinweis art="streifen" @oeffnen="gehZu('settings')" />
     </div>
 
-    <!-- Bleibt stehen, bis wieder Platz ist. -->
-    <button v-if="lage?.kontingent_voll" type="button" class="sticky z-50 w-full flex items-center justify-center gap-2 px-4 py-3 bg-rose-600 text-white text-sm font-bold text-left"
+    <!-- Bleibt stehen, bis wieder Platz ist. Vor der ersten Bestätigung gibt
+         es noch keinen Speicher -- dafür steht der Streifen darunter. -->
+    <button v-if="lage?.kontingent_voll && !fristen?.erste_offen" type="button" class="sticky z-50 w-full flex items-center justify-center gap-2 px-4 py-3 bg-rose-600 text-white text-sm font-bold text-left"
             :style="{ top: 'var(--rand-oben)' }" @click="gehZu('settings')">
       <AlertTriangle class="w-5 h-5 shrink-0" />
       <span>{{ t('app.abgleich.kontingentVoll') }}</span>

@@ -32,6 +32,15 @@ pub const WARTEN_HOECHSTENS: Duration = Duration::from_secs(25);
 /// Ab so vielen Aenderungen bittet der Knoten um einen zusammengefassten Stand.
 pub const ZUSAMMENFASSEN_AB: usize = 400;
 
+/// So lange gilt, dass ein Teilnehmer noch mitschreiben darf. Danach wird
+/// neu gefragt -- nicht bei jedem Tastendruck, denn dafuer sind alle
+/// Unterschriften der Mitgliederliste nachzurechnen.
+#[cfg(not(test))]
+const NACHPRUEFEN_NACH: Duration = Duration::from_secs(5);
+/// In den Tests jedes Mal, damit sie nicht warten muessen.
+#[cfg(test)]
+const NACHPRUEFEN_NACH: Duration = Duration::ZERO;
+
 /// Die Farben der Cursor, der Reihe nach vergeben.
 pub const FARBEN: [&str; 8] = [
     "#0f766e", "#b45309", "#7c3aed", "#be123c", "#1d4ed8", "#4d7c0f", "#a21caf", "#0e7490",
@@ -91,9 +100,24 @@ pub struct Neues {
     pub anlegen: bool,
 }
 
+/// Woraufhin ein Teilnehmer aus der Naehe beitreten durfte. Steht fest, bis
+/// er geht: Was er in spaeteren Anfragen als Projekt nennt, zaehlt nicht.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Herkunft {
+    /// Leer: eine eigene Notiz zwischen eigenen gekoppelten Geraeten.
+    pub projekt: String,
+    /// Server-Projekt: die geteilte Mappe.
+    pub freigabe: String,
+    /// Server-Projekt: Konto und Geraet laut Ausweis.
+    pub konto: String,
+    pub konto_geraet: i64,
+}
+
 #[derive(Debug)]
 struct Dabei {
     t: Teilnehmer,
+    herkunft: Herkunft,
+    geprueft: Instant,
     seit: u64,
     zuletzt: Instant,
 }
@@ -109,6 +133,9 @@ struct Sitzung {
     /// Wer die leere Sitzung gerade anlegt.
     anleger: Option<String>,
     beitritte: u64,
+    /// Der Stand der Notiz, von dem die Sitzung ausgeht
+    /// (`openany_sync::notizstand`) -- fuer das Speichern.
+    ausgang: Option<String>,
     wecker: Arc<Notify>,
 }
 
@@ -230,6 +257,8 @@ impl Sitzungen {
             kennung.clone(),
             Dabei {
                 t,
+                herkunft: Herkunft::default(),
+                geprueft: Instant::now(),
                 seit,
                 zuletzt: Instant::now(),
             },
@@ -250,6 +279,41 @@ impl Sitzungen {
             nr: s.nr,
             anlegen,
             schreiber: s.schreiber(),
+        }
+    }
+
+    /// Woraufhin `kennung` beitrat -- gleich nach [`Self::beitreten`].
+    pub fn herkunft_setzen(&mut self, notiz: &str, kennung: &str, herkunft: Herkunft) {
+        if let Some(d) = self
+            .offen
+            .get_mut(notiz)
+            .and_then(|s| s.teilnehmer.get_mut(kennung))
+        {
+            d.herkunft = herkunft;
+        }
+    }
+
+    /// Die Herkunft eines Teilnehmers, und ob sie wieder zu pruefen ist.
+    fn herkunft(
+        &mut self,
+        notiz: &str,
+        kennung: &str,
+        geraet: &str,
+    ) -> Result<(Herkunft, bool), SitzungsFehler> {
+        self.dabei(notiz, kennung, geraet)?
+            .teilnehmer
+            .get(kennung)
+            .map(|d| (d.herkunft.clone(), d.geprueft.elapsed() >= NACHPRUEFEN_NACH))
+            .ok_or(SitzungsFehler::NichtDabei)
+    }
+
+    fn geprueft(&mut self, notiz: &str, kennung: &str) {
+        if let Some(d) = self
+            .offen
+            .get_mut(notiz)
+            .and_then(|s| s.teilnehmer.get_mut(kennung))
+        {
+            d.geprueft = Instant::now();
         }
     }
 
@@ -392,6 +456,18 @@ impl Sitzungen {
             .unwrap_or(false)
     }
 
+    /// Merken, von welchem Stand der Notiz die Sitzung ausgeht: beim Beitritt
+    /// dessen, der sie anlegt, und nach jedem Speichern.
+    pub fn ausgang_setzen(&mut self, notiz: &str, stand: String) {
+        if let Some(s) = self.offen.get_mut(notiz) {
+            s.ausgang = Some(stand);
+        }
+    }
+
+    pub fn ausgang(&self, notiz: &str) -> Option<String> {
+        self.offen.get(notiz)?.ausgang.clone()
+    }
+
     pub fn verlassen(&mut self, notiz: &str, kennung: &str, geraet: &str) {
         let leer = match self.dabei(notiz, kennung, geraet) {
             Ok(s) => {
@@ -406,6 +482,36 @@ impl Sitzungen {
             self.offen.remove(notiz);
         }
     }
+}
+
+/// Den Text einer Sitzung in die eigene Notiz schreiben. `false`: Die Notiz
+/// gibt es hier nicht mehr.
+///
+/// Hat der Abgleich sie inzwischen geaendert, bleibt die andere Fassung als
+/// Kopie (`openany_sync::notiz_speichern`).
+pub fn speichern(
+    speicher: &openany_store::Speicher,
+    sitzungen: &GemeinsameSitzungen,
+    notiz: &str,
+    titel: Option<&str>,
+    inhalt: Option<&str>,
+) -> Result<bool, openany_store::SpeicherFehler> {
+    let ausgang = sitzungen.lock().ok().and_then(|s| s.ausgang(notiz));
+    let inhalt = match inhalt {
+        Some(i) => i.to_string(),
+        None => match speicher.notiz(notiz)? {
+            Some(n) => n.inhalt,
+            None => return Ok(false),
+        },
+    };
+    let stand = openany_sync::notiz_speichern(speicher, notiz, titel, &inhalt, ausgang.as_deref())?;
+    let Some(stand) = stand else {
+        return Ok(false);
+    };
+    if let Ok(mut s) = sitzungen.lock() {
+        s.ausgang_setzen(notiz, stand);
+    }
+    Ok(true)
 }
 
 /// Warten, bis seit `ab` etwas geschehen ist -- hoechstens
@@ -493,6 +599,12 @@ pub trait ServerPruefer: Send + Sync {
     /// Ausweis und Mitgliedschaft pruefen -- und `hat`. Antwort: (Personen-Id,
     /// Name) fuer die Anwesenden.
     async fn pruefen(&self, anfrage: ServerAnfrage) -> Result<(String, String), String>;
+    /// Darf, wer mit diesem Ausweis beitrat, noch mitschreiben: Mappe noch
+    /// geteilt, Konto noch Mitglied, Geraet nicht zurueckgezogen? Gefragt
+    /// wird waehrend der ganzen Sitzung immer wieder. Ist der Server gerade
+    /// nicht erreichbar, gilt die letzte Antwort -- vor Ort schreibt man auch
+    /// ohne Netz weiter.
+    async fn noch_dabei(&self, notiz: &str, herkunft: &Herkunft) -> bool;
     /// Ein EIGENES Whiteboard (docs/plan-whiteboard.md, W3b): (Titel,
     /// Zeichnung als JSON). `None`: nicht hier oder nicht eigenes.
     async fn whiteboard(&self, _projekt: &str, _whiteboard: &str) -> Option<(String, String)> {
@@ -737,6 +849,48 @@ pub mod http {
         Ok((personen_id, name, notiz.titel, notiz.inhalt))
     }
 
+    /// Darf dieser Teilnehmer noch mitschreiben? Wer aus dem Hub entfernt
+    /// wurde, wessen Geraet entkoppelt ist oder wem die Mappe nicht mehr
+    /// offensteht, faellt aus der Sitzung -- sonst laese er mit, solange er
+    /// sie offen haelt. `sofort`: nicht auf die letzte Antwort verlassen.
+    async fn noch_dabei(
+        g: &dyn Gastgeber,
+        sitzungen: &GemeinsameSitzungen,
+        post: &SitzungPost,
+        anrufer: &str,
+        sofort: bool,
+    ) -> Result<Herkunft, SitzungsFehler> {
+        let nein = |_| SitzungsFehler::NichtDabei;
+        let (herkunft, faellig) =
+            sitzungen
+                .lock()
+                .map_err(nein)?
+                .herkunft(&post.notiz, &post.kennung, anrufer)?;
+        if !faellig && !sofort {
+            return Ok(herkunft);
+        }
+        let darf = if !herkunft.konto.is_empty() {
+            match g.server_pruefer() {
+                Some(p) => p.noch_dabei(&post.notiz, &herkunft).await,
+                None => false,
+            }
+        } else {
+            match g.speicher() {
+                Some(s) => {
+                    erlaubt(&*s.lock().await, g, &herkunft.projekt, anrufer, &post.notiz).is_ok()
+                }
+                None => false,
+            }
+        };
+        let mut s = sitzungen.lock().map_err(|_| SitzungsFehler::NichtDabei)?;
+        if !darf {
+            s.verlassen(&post.notiz, &post.kennung, anrufer);
+            return Err(SitzungsFehler::NichtDabei);
+        }
+        s.geprueft(&post.notiz, &post.kennung);
+        Ok(herkunft)
+    }
+
     pub async fn beantworten(
         pfad: &str,
         anfrage: Request<Incoming>,
@@ -749,7 +903,7 @@ pub mod http {
                 "Nothing is being edited here.",
             );
         };
-        let Some(post) = lesen::<SitzungPost>(anfrage).await else {
+        let Some(mut post) = lesen::<SitzungPost>(anfrage).await else {
             return fehler(StatusCode::BAD_REQUEST, "unlesbar");
         };
         let was = pfad.trim_start_matches("/openany/v1/projekt/notiz/sitzung/");
@@ -782,6 +936,20 @@ pub mod http {
                 );
             };
             let b = s.beitreten(&post.notiz, &personen_id, &name, &post.geraetename, anrufer);
+            let ausweis = post.ausweis.unwrap_or_default();
+            s.herkunft_setzen(
+                &post.notiz,
+                &b.kennung,
+                Herkunft {
+                    projekt: post.projekt,
+                    freigabe: post.freigabe,
+                    konto: ausweis.name,
+                    konto_geraet: ausweis.geraet,
+                },
+            );
+            if b.anlegen {
+                s.ausgang_setzen(&post.notiz, openany_sync::notizstand(&titel, &inhalt));
+            }
             return json(StatusCode::OK, &leitung_beitritt(b, titel, inhalt));
         }
 
@@ -828,6 +996,20 @@ pub mod http {
                 &post.geraetename,
                 anrufer,
             );
+            s.herkunft_setzen(
+                &notiz.zk_id,
+                &b.kennung,
+                Herkunft {
+                    projekt: post.projekt,
+                    ..Default::default()
+                },
+            );
+            if b.anlegen {
+                s.ausgang_setzen(
+                    &notiz.zk_id,
+                    openany_sync::notizstand(&notiz.titel, &notiz.inhalt),
+                );
+            }
             return json(
                 StatusCode::OK,
                 &leitung_beitritt(b, notiz.titel, notiz.inhalt),
@@ -856,8 +1038,27 @@ pub mod http {
             return json(StatusCode::OK, &serde_json::json!({ "laeuft": laeuft }));
         }
 
+        // Ab hier ist jede Anfrage die eines Teilnehmers. Gehen darf er immer.
+        if was != "verlassen" {
+            match noch_dabei(g, &sitzungen, &post, anrufer, was == "speichern").await {
+                Ok(h) => {
+                    post.projekt = h.projekt;
+                    post.freigabe = h.freigabe;
+                }
+                Err(e) => return fehler(StatusCode::GONE, &e.to_string()),
+            }
+        }
+
         if was == "warten" {
-            return match warten(&sitzungen, &post.notiz, &post.kennung, anrufer, post.ab).await {
+            let neues = match warten(&sitzungen, &post.notiz, &post.kennung, anrufer, post.ab).await
+            {
+                // Waehrend des Wartens kann er entfernt worden sein.
+                Ok(n) => noch_dabei(g, &sitzungen, &post, anrufer, false)
+                    .await
+                    .map(|_| n),
+                Err(e) => Err(e),
+            };
+            return match neues {
                 Ok(n) => json(StatusCode::OK, &leitung_neues(n)),
                 Err(e) => fehler(StatusCode::GONE, &e.to_string()),
             };
@@ -898,34 +1099,26 @@ pub mod http {
             };
             // Server-Projekt: Wer Schreiber dieser Sitzung ist, wurde beim
             // Beitreten geprueft; hier nur, ob die Mappe noch geteilt ist.
-            let mut notiz = if post.freigabe.is_empty() {
+            if post.freigabe.is_empty() {
                 let speicher = speicher.lock().await;
-                match erlaubt(&speicher, g, &post.projekt, anrufer, &post.notiz) {
-                    Ok((_, _, n)) => n,
-                    Err(e) => return fehler(StatusCode::FORBIDDEN, &e),
+                if let Err(e) = erlaubt(&speicher, g, &post.projekt, anrufer, &post.notiz) {
+                    return fehler(StatusCode::FORBIDDEN, &e);
                 }
-            } else {
-                if let Err((status, e)) = server_inhalt(g, &post, anrufer, false).await {
-                    return fehler(status, &e);
-                }
-                match speicher.lock().await.notiz(&post.notiz) {
-                    Ok(Some(n)) => n,
-                    _ => return fehler(StatusCode::FORBIDDEN, "This note no longer exists here."),
-                }
-            };
-            let speicher = speicher.lock().await;
-            if let Some(t) = post.titel {
-                notiz.titel = t;
+            } else if let Err((status, e)) = server_inhalt(g, &post, anrufer, false).await {
+                return fehler(status, &e);
             }
-            if let Some(i) = post.inhalt {
-                notiz.inhalt = i;
-            }
-            notiz.geaendert_at = String::new();
-            return match speicher.notiz_schreiben(&notiz, openany_store::Protokoll::Merken) {
-                Ok(()) => {
+            return match speichern(
+                &*speicher.lock().await,
+                &sitzungen,
+                &post.notiz,
+                post.titel.as_deref(),
+                post.inhalt.as_deref(),
+            ) {
+                Ok(true) => {
                     g.angenommen();
                     json(StatusCode::OK, &serde_json::json!({}))
                 }
+                Ok(false) => fehler(StatusCode::FORBIDDEN, "This note no longer exists here."),
                 Err(e) => fehler(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
             };
         }
@@ -987,6 +1180,46 @@ mod tests {
 
     fn gemeinsam() -> GemeinsameSitzungen {
         Arc::new(Mutex::new(Sitzungen::default()))
+    }
+
+    /// Der Abgleich aendert die Notiz, waehrend hier gemeinsam geschrieben
+    /// wird: Seine Fassung bleibt als Kopie, und nur einmal.
+    #[test]
+    fn speichern_laesst_die_fassung_des_abgleichs_nicht_verschwinden() {
+        use openany_store::{Notiz, Protokoll, Speicher};
+        let speicher = Speicher::im_arbeitsspeicher().unwrap();
+        let g = GemeinsameSitzungen::default();
+        let zk = "20260101000000";
+        let schreiben = |inhalt: &str| {
+            speicher
+                .notiz_schreiben(
+                    &Notiz {
+                        zk_id: zk.into(),
+                        titel: "Liste".into(),
+                        inhalt: inhalt.into(),
+                        ..Default::default()
+                    },
+                    Protokoll::Von("https://openany.de"),
+                )
+                .unwrap()
+        };
+        let sichern = |inhalt: &str| {
+            assert!(speichern(&speicher, &g, zk, Some("Liste"), Some(inhalt)).unwrap());
+            speicher.notizen().unwrap().len()
+        };
+
+        schreiben("a");
+        {
+            let mut s = g.lock().unwrap();
+            assert!(s.beitreten(zk, "p-a", "Anna", "", "").anlegen);
+            s.ausgang_setzen(zk, openany_sync::notizstand("Liste", "a"));
+        }
+        assert_eq!(sichern("ab"), 1);
+        assert_eq!(sichern("abc"), 1);
+        schreiben("a vom Telefon");
+        assert_eq!(sichern("abcd"), 2);
+        assert_eq!(sichern("abcde"), 2);
+        assert_eq!(speicher.notiz(zk).unwrap().unwrap().inhalt, "abcde");
     }
 
     #[test]
@@ -1172,10 +1405,17 @@ mod leitung_tests {
         anna_fp: String,
         /// Was das Whiteboard „WB“ zuletzt gespeichert bekam.
         gespeichert: Mutex<Option<String>>,
+        /// Steht anna noch in der Mitgliederliste?
+        dabei: std::sync::atomic::AtomicBool,
     }
 
     #[async_trait::async_trait]
     impl ServerPruefer for Pruefer {
+        async fn noch_dabei(&self, _notiz: &str, h: &Herkunft) -> bool {
+            h.projekt == "P"
+                && h.konto == "anna"
+                && self.dabei.load(std::sync::atomic::Ordering::Relaxed)
+        }
         async fn hat(&self, projekt: &str, freigabe: &str, notiz: &str) -> bool {
             projekt == "P" && freigabe == "F" && notiz == ZK
         }
@@ -1518,6 +1758,7 @@ mod leitung_tests {
         let pruefer = Arc::new(Pruefer {
             anna_fp: anna.ident.fingerabdruck.clone(),
             gespeichert: Mutex::new(None),
+            dabei: true.into(),
         });
         let ordner = tempfile::tempdir().unwrap();
         let besitzer = Arc::new(Geraet {
@@ -1647,5 +1888,58 @@ mod leitung_tests {
             pruefer.gespeichert.lock().unwrap().as_deref(),
             Some(r#"{"elements":[1]}"#)
         );
+    }
+
+    /// Hub auf openany.de: Wer dort entfernt wird, faellt aus der laufenden
+    /// Sitzung -- auch wenn er in der Anfrage ein anderes Projekt nennt.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn wer_aus_einem_server_hub_entfernt_wird_faellt_aus_der_sitzung() {
+        let anna = geraet("Anna");
+        let pruefer = Arc::new(Pruefer {
+            anna_fp: anna.ident.fingerabdruck.clone(),
+            gespeichert: Mutex::new(None),
+            dabei: true.into(),
+        });
+        let mut mac = Arc::into_inner(geraet("Mac")).unwrap();
+        mac.pruefer = Some(pruefer.clone());
+        let mac = Arc::new(mac);
+        let dienst = Dienst::starten(&mac.ident, 0, Default::default(), mac.clone())
+            .await
+            .unwrap();
+        let port = dienst.port;
+        let post = SitzungPost {
+            projekt: "P".into(),
+            notiz: "whiteboard:WB".into(),
+            ausweis: Some(Ausweis {
+                name: "anna".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let b: BeitrittLeitung = rufen(&anna, &mac, port, "beitreten", post.clone())
+            .await
+            .unwrap();
+        let weiter = SitzungPost {
+            kennung: b.kennung,
+            inhalt: Some("{}".into()),
+            ..post
+        };
+        let _: serde_json::Value = rufen(&anna, &mac, port, "senden", weiter.clone())
+            .await
+            .unwrap();
+
+        pruefer
+            .dabei
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        for was in ["speichern", "senden", "zusammenfassen", "warten"] {
+            assert!(
+                rufen::<serde_json::Value>(&anna, &mac, port, was, weiter.clone())
+                    .await
+                    .is_err(),
+                "{was}"
+            );
+        }
+        assert!(pruefer.gespeichert.lock().unwrap().is_none());
+        assert!(!mac.sitzungen.lock().unwrap().laeuft("whiteboard:WB"));
     }
 }

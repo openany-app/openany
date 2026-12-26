@@ -87,13 +87,14 @@ async fn hier_beitreten_mit(
     let g = &zustand.gastgeber;
     // Angezeigt wird „Name · Geraet“ (doppelname.js).
     let name = openany_nahbereich::sitzungen::http::personenname(g.as_ref(), &ich);
-    let b = g.sitzungen.lock().map_err(fehler)?.beitreten(
-        schluessel,
-        &ich.personen_id,
-        &name,
-        &g.mein_name(),
-        "",
-    );
+    let b = {
+        let mut sitzungen = g.sitzungen.lock().map_err(fehler)?;
+        let b = sitzungen.beitreten(schluessel, &ich.personen_id, &name, &g.mein_name(), "");
+        if b.anlegen {
+            sitzungen.ausgang_setzen(schluessel, openany_sync::notizstand(&titel, &inhalt));
+        }
+        b
+    };
     Ok(SitzungStart {
         freigabe: String::new(),
         geraet: String::new(),
@@ -493,19 +494,16 @@ pub async fn sitzung_speichern(
             .await;
         }
         let speicher = zustand.speicher.lock().await;
-        let mut n = speicher
-            .notiz(&notiz)
-            .map_err(fehler)?
-            .filter(|n| !n.im_papierkorb())
-            .ok_or("This note no longer exists.")?;
-        if let Some(t) = titel {
-            n.titel = t;
-        }
-        n.inhalt = inhalt;
-        n.geaendert_at = String::new();
-        return speicher
-            .notiz_schreiben(&n, Protokoll::Merken)
-            .map_err(fehler);
+        return openany_nahbereich::sitzungen::speichern(
+            &speicher,
+            &zustand.gastgeber.sitzungen,
+            &notiz,
+            titel.as_deref(),
+            Some(&inhalt),
+        )
+        .map_err(fehler)?
+        .then_some(())
+        .ok_or_else(|| "This note no longer exists.".to_string());
     }
     let _: serde_json::Value = anrufen(
         &zustand,

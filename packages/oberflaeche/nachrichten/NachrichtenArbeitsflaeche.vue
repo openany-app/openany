@@ -20,6 +20,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Mail, Plus, Send, Trash2, X, MessageSquare, Search, Paperclip, MailOpen, Users, ListOrdered, Loader2, Contact as ContactIcon, UserPlus, Download, Lock, ShieldCheck, ShieldAlert, ShieldQuestion, Ban, Radar, UserCheck, Check, Settings } from 'lucide-vue-next';
 import SicherheitsnummerDialog from '../sicherheit/SicherheitsnummerDialog.vue';
+import { nummerGeaendert } from '../sicherheit/nummerGeaendert';
 import ModulePage from '@oberflaeche/base/ModulePage.vue';
 import Willkommen from '@oberflaeche/base/Willkommen.vue';
 import EmpfaengerFeld from './EmpfaengerFeld.vue';
@@ -442,7 +443,7 @@ async function senden() {
     await laden();
     emit('geaendert');
   } catch (e) {
-    toast.error(String(e?.response?.data?.message ?? e));
+    toast.error(nummerGeaendert(e) ? t('app.sicherheit.nichtGesendet', { name: ziel }) : String(e?.response?.data?.message ?? e));
   } finally {
     sendet.value = false;
   }
@@ -804,7 +805,10 @@ const klappen = (n) => {
               </span>
               <!-- Der Server hat eine wartende Nachricht abgelehnt: Sie geht
                    nicht mehr hinaus; der Grund steht im Titel. -->
-              <span v-if="n.fehler" :title="n.transport === 'nah' ? nahGrund(n.fehler) : n.fehler" class="text-rose-600 dark:text-rose-400 font-bold shrink-0">
+              <span v-if="nummerGeaendert(n.fehler)" class="basis-full min-w-0 flex items-start gap-1 text-amber-700 dark:text-amber-400 font-bold">
+                <ShieldAlert class="w-3.5 h-3.5 shrink-0 mt-0.5" /> {{ t('app.sicherheit.wartet', { name: n.peer ?? '?' }) }}
+              </span>
+              <span v-else-if="n.fehler" :title="n.transport === 'nah' ? nahGrund(n.fehler) : n.fehler" class="text-rose-600 dark:text-rose-400 font-bold shrink-0">
                 {{ t('settings.messages.nichtZugestellt') }}
               </span>
 

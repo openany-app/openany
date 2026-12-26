@@ -32,7 +32,13 @@ use crate::hex;
 use crate::mappenteilen::Freigabe;
 
 /// Felder, die nicht in den Kopf gehoeren: Zeitpunkt und Abgleichs-Beiwerk.
-const NICHT_IM_KOPF: [&str; 4] = ["updated_at", "base_hash", "origin", "deleted_at"];
+const NICHT_IM_KOPF: [&str; 5] = [
+    "updated_at",
+    "base_hash",
+    "base_beiwerk",
+    "origin",
+    "deleted_at",
+];
 
 #[derive(Serialize, Deserialize)]
 struct Kopf {

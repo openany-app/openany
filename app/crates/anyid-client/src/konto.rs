@@ -35,7 +35,9 @@ pub struct Argonwerte {
 /// Das angelegte Konto und sein erstes Geraet.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Angelegt {
-    /// Der Ausweis dieses Geraets -- genau einmal zu sehen.
+    /// Der Ausweis dieses Geraets: der selbst erzeugte, oder der von einem
+    /// anyid, das den Abdruck noch nicht kennt.
+    #[serde(default, deserialize_with = "leer_wenn_null")]
     pub token: String,
     pub geraet: Geraet,
     pub konto: Konto,
@@ -50,8 +52,35 @@ pub struct Konto {
 /// Ein neuer Ausweis nach dem Tausch.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Getauscht {
+    /// Wie bei [`Angelegt`].
+    #[serde(default, deserialize_with = "leer_wenn_null")]
     pub token: String,
     pub geraet: Geraet,
+}
+
+fn leer_wenn_null<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(d)?.unwrap_or_default())
+}
+
+/// Einen Ausweis auf dem Geraet erzeugen. An anyid geht nur sein Abdruck
+/// ([`ausweis_abdruck`]). Wer ihn VOR der Anfrage ablegt, verliert nichts,
+/// wenn die Antwort nicht ankommt.
+pub fn ausweis_erzeugen() -> String {
+    use rand::Rng;
+    rand::rngs::OsRng
+        .sample_iter(&rand::distributions::Alphanumeric)
+        .take(64)
+        .map(char::from)
+        .collect()
+}
+
+/// SHA-256 als Hex -- so, wie anyid ihn in `geraete.token_hash` ablegt.
+pub fn ausweis_abdruck(ausweis: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(ausweis.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -181,6 +210,20 @@ mod tests {
         let weg = Raetselstand::default();
         weg.abbrechen.store(true, Ordering::Relaxed);
         assert_eq!(loesen(&raetsel, &weg), Err(Raetselfehler::Abgebrochen));
+    }
+
+    #[test]
+    fn eigener_ausweis_und_sein_abdruck() {
+        let a = ausweis_erzeugen();
+        assert_eq!(a.len(), 64);
+        assert_ne!(a, ausweis_erzeugen());
+        // printf abc | shasum -a 256
+        assert_eq!(
+            ausweis_abdruck("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        let g = r#"{"token":null,"geraet":{"id":"g","name":"n","anwendung":"openany"}}"#;
+        assert_eq!(serde_json::from_str::<Getauscht>(g).unwrap().token, "");
     }
 
     #[test]

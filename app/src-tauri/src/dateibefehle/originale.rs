@@ -272,6 +272,7 @@ pub async fn fehlende_hinauf(
         // Server nicht an. Ohne Konto-Schluessel (Geraet wartet
         // auf Freigabe) bleibt es hier, bis er da ist.
         if let (Some(buch), Some(eintrag)) = (buch, s.eintrag.clone()) {
+            let hinauf = eintrag.clone();
             let h = crate::dateihinueber::Hinauf {
                 art: &s.art,
                 uuid: &s.uuid,
@@ -299,12 +300,22 @@ pub async fn fehlende_hinauf(
                     {
                         bericht.fehler.push(e.to_string());
                     }
+                    if let Err(e) = openany_sync::datei_liegt_dort(
+                        &speicher,
+                        gegenstelle.basis_adresse(),
+                        &hinauf,
+                    ) {
+                        bericht.fehler.push(e.to_string());
+                    }
                 }
                 Err(e @ OpenanyError::KeinPlatz(_)) => {
                     bericht.kontingent_voll = true;
                     bericht.fehler.push(e.to_string());
                     break;
                 }
+                // Kein Fehler, den bei jedem Lauf jemand sehen muss: Sobald die
+                // Quelle wieder da ist, geht es hinauf.
+                Err(OpenanyError::Unlesbar(e)) if e == crate::dateihinueber::NICHT_HIER => {}
                 Err(e) => bericht.fehler.push(e.to_string()),
             }
             continue;

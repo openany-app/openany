@@ -17,20 +17,27 @@
 //! anderen gezogen. Welcher der beiden der frische ist, klaert
 //! [`crate::ursprung_waehlen`].
 
-use crate::entscheidung::{entscheiden, ursprung_waehlen, Entscheidung};
+use crate::annehmen::{stand_nach_fortnehmen, ueberlebt_loeschung, Angenommen, Annahme};
 use crate::hinaus::{
-    anhang_aus_eintrag, auf_server_uebernehmen, ausserhalb_behaelter, datei_aus_eintrag,
-    datei_gleich, freie_zk_id, geprueft_von, hinausbringen, konflikttitel,
+    anhang_aus_eintrag, auf_server_uebernehmen, ausserhalb_behaelter, geprueft_von, hinausbringen,
     mappenangaben_aus_eintrag, mappenangaben_gleich, wege_von,
 };
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
-use openany_client::{
-    abdruck_von_eintrag, notizabdruck, Art, Delta, Eintrag, Ergebnis, Terminfelder, Was,
-};
+use openany_client::{Art, Delta, Eintrag, Ergebnis, Was};
 use openany_store::{
-    fotoabdruck, Kalender, Kontakt, Notiz, Protokoll, Speicher, SpeicherFehler, Termin,
+    fotoabdruck, Kalender, Kontakt, Protokoll, Speicher, SpeicherFehler, EINGESPIELT, FRUEHER,
 };
 use serde_json::Value;
+
+/// Wie der Server es nennt.
+fn aktion(getan: Angenommen) -> &'static str {
+    match getan {
+        Angenommen::Gleich => "unchanged",
+        Angenommen::Neu => "created",
+        Angenommen::Geaendert => "updated",
+        Angenommen::Konflikt => "conflict",
+    }
+}
 
 /// Die Auskunft fuer genau ein anrufendes Geraet.
 pub struct Auskunft<'a> {
@@ -63,6 +70,9 @@ impl<'a> Auskunft<'a> {
     /// und nur, wenn er sie braucht; eine Seite mit 500 Notizen soll nicht
     /// 500 Texte tragen.
     pub fn delta(&self, seit: i64) -> Result<Delta, SpeicherFehler> {
+        if seit == EINGESPIELT {
+            self.speicher.herkunft_ist_frueher(&self.basis)?;
+        }
         let (aenderungen, cursor, more) = self.speicher.aenderungen_seit(seit)?;
         let mut eintraege = Vec::with_capacity(aenderungen.len());
 
@@ -77,6 +87,16 @@ impl<'a> Auskunft<'a> {
             if let Some(mut eintrag) =
                 hinausbringen(self.speicher, &self.basis, &self.herkunft, aenderung, false)?
             {
+                // Was es frueher selbst geloescht hat, loescht hier niemand
+                // ein zweites Mal: Vielleicht hat es die Sicherung gerade
+                // deshalb eingespielt.
+                let frueher = aenderung
+                    .herkunft
+                    .as_deref()
+                    .is_some_and(|h| h.strip_suffix(FRUEHER) == Some(self.basis.as_str()));
+                if frueher && eintrag.was != Was::Da {
+                    continue;
+                }
                 eintrag.felder.remove("content");
                 eintrag.felder.remove("photo_bytes");
                 eintraege.push(eintrag);
@@ -111,8 +131,9 @@ impl<'a> Auskunft<'a> {
         let marke = self.speicher.marke(&self.basis)?;
 
         // Was das andere Geraet von sich hierher geschoben hat, braucht
-        // dieses Geraet nicht mehr bei ihm zu holen.
-        if eigene > marke.fremde {
+        // dieses Geraet nicht mehr bei ihm zu holen -- ausser nach dem
+        // Einspielen einer Sicherung: Dann fehlt hier auch Aelteres.
+        if eigene > marke.fremde && marke.fremde != EINGESPIELT {
             self.speicher.fremde_marke_setzen(&self.basis, eigene)?;
         }
 
@@ -132,7 +153,10 @@ impl<'a> Auskunft<'a> {
     /// es an weitere eigene Geraete weitergeht -- aber nie an das anrufende
     /// zurueck. Konfliktkopien ohne Herkunft: Die kennt drueben niemand.
     pub fn anwenden(&self, eintraege: &[Eintrag]) -> Result<Vec<Ergebnis>, SpeicherFehler> {
-        eintraege.iter().map(|e| self.eines(e)).collect()
+        eintraege
+            .iter()
+            .map(|e| self.speicher.am_stueck(|| self.eines(e)))
+            .collect()
     }
 
     fn eines(&self, eintrag: &Eintrag) -> Result<Ergebnis, SpeicherFehler> {
@@ -159,27 +183,11 @@ impl<'a> Auskunft<'a> {
         })
     }
 
-    /// Der gemeinsame Stand -- aus dem `base_hash` im Eintrag und dem eigenen
-    /// Gedaechtnis gewaehlt ([`ursprung_waehlen`]).
-    fn ursprung(
-        &self,
-        eintrag: &Eintrag,
-        hier: Option<&str>,
-        drueben: &str,
-    ) -> Result<Option<String>, SpeicherFehler> {
-        let genannt = eintrag.text("base_hash").map(str::to_string);
-        let eigener = self
-            .speicher
-            .ursprung(&self.basis, &eintrag.art, &eintrag.key)?;
-
-        Ok(ursprung_waehlen(&[genannt, eigener], hier, drueben))
-    }
-
-    fn wer(&self, eintrag: &Eintrag) -> String {
-        eintrag.text("origin").unwrap_or("Abgleich").to_string()
-    }
-
     fn fortnehmen(&self, eintrag: &Eintrag) -> Result<&'static str, SpeicherFehler> {
+        if eintrag.was == Was::Fort && ueberlebt_loeschung(self.speicher, eintrag)? {
+            stand_nach_fortnehmen(self.speicher, &self.basis, eintrag)?;
+            return Ok("unchanged");
+        }
         let getan = if eintrag.was == Was::Papierkorb {
             self.speicher
                 .papierkorb(&eintrag.art, &eintrag.key, Protokoll::Von(&self.basis))?
@@ -188,8 +196,7 @@ impl<'a> Auskunft<'a> {
                 .loeschen(&eintrag.art, &eintrag.key, Protokoll::Von(&self.basis))?
         };
 
-        self.speicher
-            .ursprung_vergessen(&self.basis, &eintrag.art, &eintrag.key)?;
+        stand_nach_fortnehmen(self.speicher, &self.basis, eintrag)?;
 
         Ok(match (getan, eintrag.was) {
             (false, _) => "gone",
@@ -198,157 +205,34 @@ impl<'a> Auskunft<'a> {
         })
     }
 
+    /// Notiz, Termin und Datei -- die Regeln stehen in `annehmen.rs`.
+    fn annahme(&self, eintrag: &Eintrag) -> Annahme<'_> {
+        Annahme {
+            s: self.speicher,
+            basis: &self.basis,
+            wer: eintrag.text("origin").unwrap_or("Abgleich").to_string(),
+            ich: &self.herkunft,
+            geschickt: true,
+        }
+    }
+
     fn notiz(&self, eintrag: &Eintrag) -> Result<&'static str, SpeicherFehler> {
         let inhalt = eintrag.text("content").unwrap_or_default().to_string();
-        let drueben = notizabdruck(&inhalt);
-        let hiesige = self.speicher.notiz(&eintrag.key)?;
-        let hier = hiesige.as_ref().map(|n| notizabdruck(&n.inhalt));
-        let ursprung = self.ursprung(eintrag, hier.as_deref(), &drueben)?;
-        let titel = eintrag.text("title").unwrap_or_default();
-        let mappe = eintrag.text("folder").map(str::to_string);
-
-        let aktion = match entscheiden(ursprung.as_deref(), hier.as_deref(), &drueben) {
-            Entscheidung::Unveraendert | Entscheidung::HierBleibt => "unchanged",
-            e @ (Entscheidung::Anlegen | Entscheidung::Uebernehmen) => {
-                self.speicher.notiz_schreiben(
-                    &Notiz {
-                        zk_id: eintrag.key.clone(),
-                        titel: titel.to_string(),
-                        inhalt,
-                        mappe,
-                        papierkorb_at: None,
-                        geaendert_at: eintrag.text("updated_at").unwrap_or_default().to_string(),
-                    },
-                    Protokoll::Von(&self.basis),
-                )?;
-                if e == Entscheidung::Anlegen {
-                    "created"
-                } else {
-                    "updated"
-                }
-            }
-            // Ein Board (board.rs) wird je Element zusammengefuehrt. Neu fuer
-            // beide Seiten, also ins Protokoll: Es geht beim naechsten Lauf
-            // zurueck.
-            Entscheidung::Konflikt
-                if hiesige
-                    .as_ref()
-                    .is_some_and(|n| crate::board::ist_board(&n.inhalt))
-                    && crate::board::zusammenfuehren(
-                        &hiesige.as_ref().expect("eben geprueft").inhalt,
-                        &inhalt,
-                        &|_| None,
-                    )
-                    .is_some() =>
-            {
-                let n = hiesige.clone().expect("eben geprueft");
-                let titel = |id: &str| self.speicher.notiz(id).ok().flatten().map(|n| n.titel);
-                let zusammen = crate::board::zusammenfuehren(&n.inhalt, &inhalt, &titel)
-                    .expect("eben geprueft");
-                self.speicher.notiz_schreiben(
-                    &Notiz {
-                        inhalt: zusammen,
-                        ..n
-                    },
-                    Protokoll::Merken,
-                )?;
-                "updated"
-            }
-            // Der hiesige Stand bleibt unangetastet; die fremde Fassung kommt
-            // als eigene Notiz daneben -- und ins Protokoll, denn drueben
-            // kennt sie niemand.
-            Entscheidung::Konflikt => {
-                self.speicher.notiz_schreiben(
-                    &Notiz {
-                        zk_id: freie_zk_id(self.speicher)?,
-                        titel: konflikttitel(titel, &self.wer(eintrag)),
-                        inhalt,
-                        mappe,
-                        papierkorb_at: None,
-                        geaendert_at: String::new(),
-                    },
-                    Protokoll::Merken,
-                )?;
-                "conflict"
-            }
-        };
-
-        // Wie beim Ziehen: Der angekommene Stand ist ab jetzt der gemeinsame,
-        // auch nach einem Konflikt -- sonst faende der naechste Lauf ihn noch
-        // einmal.
-        self.speicher
-            .ursprung_merken(&self.basis, &Art::Notiz, &eintrag.key, &drueben)?;
-
-        Ok(aktion)
+        self.annahme(eintrag).notiz(eintrag, inhalt).map(aktion)
     }
 
-    /// Ein Termin -- dreiseitig. Ohne Kalender-uuid nicht zuzuordnen; mit
-    /// einer, deren Kalender hier noch fehlt, trotzdem angenommen (dieselbe
-    /// bewusste Abweichung vom Server wie im Laeufer).
     fn termin(&self, eintrag: &Eintrag) -> Result<&'static str, SpeicherFehler> {
-        let Some(kalender_uuid) = eintrag.text("calendar").map(str::to_string) else {
-            return Ok("skipped");
-        };
-
-        let drueben = abdruck_von_eintrag(&eintrag.felder);
-        let hier = self.speicher.termin(&eintrag.key)?.map(|t| t.abdruck());
-        let ursprung = self.ursprung(eintrag, hier.as_deref(), &drueben)?;
-        let felder = Terminfelder::aus_eintrag(&eintrag.felder);
-
-        let aktion = match entscheiden(ursprung.as_deref(), hier.as_deref(), &drueben) {
-            Entscheidung::Unveraendert | Entscheidung::HierBleibt => "unchanged",
-            e @ (Entscheidung::Anlegen | Entscheidung::Uebernehmen) => {
-                self.speicher.termin_schreiben(
-                    &Termin {
-                        uuid: eintrag.key.clone(),
-                        kalender_uuid,
-                        felder,
-                        papierkorb_at: None,
-                        geaendert_at: eintrag.text("updated_at").unwrap_or_default().to_string(),
-                    },
-                    Protokoll::Von(&self.basis),
-                )?;
-                if e == Entscheidung::Anlegen {
-                    "created"
-                } else {
-                    "updated"
-                }
-            }
-            Entscheidung::Konflikt => {
-                let mut kopie = felder;
-                kopie.titel = konflikttitel(&kopie.titel, &self.wer(eintrag));
-                self.speicher.termin_schreiben(
-                    &Termin {
-                        uuid: uuid::Uuid::new_v4().to_string(),
-                        kalender_uuid,
-                        felder: kopie,
-                        papierkorb_at: None,
-                        geaendert_at: String::new(),
-                    },
-                    Protokoll::Merken,
-                )?;
-                "conflict"
-            }
-        };
-
-        self.speicher
-            .ursprung_merken(&self.basis, &Art::Termin, &eintrag.key, &drueben)?;
-
-        Ok(aktion)
+        Ok(self
+            .annahme(eintrag)
+            .termin(eintrag)?
+            .map_or("skipped", aktion))
     }
 
-    /// Eine Datei oder ein Ordner -- das letzte Schreiben gewinnt.
     fn datei(&self, eintrag: &Eintrag) -> Result<&'static str, SpeicherFehler> {
-        let Some(neu) = datei_aus_eintrag(eintrag) else {
-            return Ok("skipped");
-        };
-        let da = self.speicher.datei(&eintrag.key)?;
-        if da.as_ref().is_some_and(|d| datei_gleich(d, &neu)) {
-            return Ok("unchanged");
-        }
-        self.speicher
-            .datei_schreiben(&neu, Protokoll::Von(&self.basis))?;
-        Ok(if da.is_none() { "created" } else { "updated" })
+        Ok(self
+            .annahme(eintrag)
+            .datei(eintrag)?
+            .map_or("skipped", aktion))
     }
 
     /// Ein Notiz-Anhang -- eine Zuordnung, keine Bytes. Sie wird auch
@@ -396,8 +280,19 @@ impl<'a> Auskunft<'a> {
             .or_else(|| da.as_ref().map(|k| k.farbe.clone()))
             .unwrap_or_default();
 
+        // Die Abo-Adresse reist mit, der Inhalt nicht -- die Begruendung
+        // steht ausfuehrlich an `Laeufer::kalender_ziehen`.
+        let abo_url = match eintrag.hat("sync_url") {
+            true => eintrag.text("sync_url").map(str::to_string),
+            false => da.as_ref().and_then(|k| k.abo_url.clone()),
+        };
+
         if let Some(k) = &da {
-            if k.name == name && k.farbe == farbe && k.papierkorb_at.is_none() {
+            if k.name == name
+                && k.farbe == farbe
+                && k.abo_url == abo_url
+                && k.papierkorb_at.is_none()
+            {
                 return Ok("unchanged");
             }
         }
@@ -407,13 +302,12 @@ impl<'a> Auskunft<'a> {
                 uuid: eintrag.key.clone(),
                 name,
                 farbe,
-                // Die Abo-Adresse reist mit, der Inhalt nicht -- die
-                // Begruendung steht ausfuehrlich an `Laeufer::kalender_ziehen`.
-                abo_url: match eintrag.hat("sync_url") {
-                    true => eintrag.text("sync_url").map(str::to_string),
-                    false => da.as_ref().and_then(|k| k.abo_url.clone()),
-                },
-                zuletzt_geholt: da.as_ref().and_then(|k| k.zuletzt_geholt.clone()),
+                // Eine neue Adresse heisst: noch nie geholt.
+                zuletzt_geholt: da
+                    .as_ref()
+                    .filter(|k| k.abo_url == abo_url)
+                    .and_then(|k| k.zuletzt_geholt.clone()),
+                abo_url,
                 papierkorb_at: None,
                 geaendert_at: eintrag.text("updated_at").unwrap_or_default().to_string(),
             },

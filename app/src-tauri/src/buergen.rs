@@ -14,7 +14,8 @@ pub(crate) fn laden(ordner: &Path) {
     openany_hub::buergen::laden(ordner);
 }
 
-/// Das Konto zu einer Person -- NUR FUER DIE ANZEIGE.
+/// Das Konto zu einer Person, wenn genau eines sie nennt. Belegt ist damit
+/// nur, dass kein zweites bekanntes Konto dieselbe Person behauptet.
 pub(crate) fn konto_von(personen_id: &str) -> Option<String> {
     openany_hub::buergen::konto_von(personen_id)
 }
@@ -35,7 +36,12 @@ pub(crate) async fn auffrischen(
     openany_hub::buergen::auffrischen(zustand, client, liste, immer).await;
 }
 
-/// Vor dem Aufnehmen: die Konten dieser Liste neu fragen.
-pub(crate) async fn nachfragen(zustand: &Zustand, client: &OpenanyClient, liste: &Mitgliederliste) {
-    openany_hub::buergen::nachfragen(zustand, client, liste).await;
+/// Vor dem Aufnehmen: die Konten dieser Liste neu fragen. `false`: Eines
+/// liess sich gerade nicht fragen.
+pub(crate) async fn nachfragen(
+    zustand: &Zustand,
+    client: &OpenanyClient,
+    liste: &Mitgliederliste,
+) -> bool {
+    openany_hub::buergen::nachfragen(zustand, client, liste).await
 }

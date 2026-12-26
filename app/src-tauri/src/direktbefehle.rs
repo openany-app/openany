@@ -385,7 +385,7 @@ pub fn annehmen(
     // Wer sich als bekannte Person ausgibt, muss eines ihrer Geraete sein --
     // und keines, das ihr Konto zurueckgezogen hat.
     if let Some(p) = g.bekannte_person(&n.von_person) {
-        if !p.eintraege.iter().any(|e| e.fingerabdruck == anrufer) {
+        if !eigene_eintraege(g, &n.von_person, &p).contains(anrufer) {
             return nein();
         }
         if gesperrt(g, &n.von_person, anrufer) {
@@ -491,17 +491,33 @@ pub(crate) fn gesperrt(g: &crate::nahbefehle::NahGastgeber, personen_id: &str, f
     crate::buergen::gesperrt_person(&ids, fp)
 }
 
+/// Die Geraete einer bekannten Person. Ist sie vor Ort bestaetigt, dann nur
+/// die bestaetigten und die, fuer die eines davon buergt: Was spaeter ueber
+/// einen Hub dazukam, haengt nicht an den 6 Ziffern.
+fn eigene_eintraege(
+    g: &crate::nahbefehle::NahGastgeber,
+    personen_id: &str,
+    p: &openany_nahbereich::Person,
+) -> BTreeSet<String> {
+    match g.direkt.angenommen_von(personen_id) {
+        Some(b) => {
+            let anker: Vec<&str> = b.iter().map(String::as_str).collect();
+            p.gueltige(&anker).into_keys().collect()
+        }
+        None => p
+            .eintraege
+            .iter()
+            .map(|e| e.fingerabdruck.clone())
+            .collect(),
+    }
+}
+
 /// Die Geraete einer Person, so weit dieses Geraet sie kennt -- ohne die, die
 /// ihr Konto zurueckgezogen hat: An die geht nichts mehr.
 fn geraete_von(g: &crate::nahbefehle::NahGastgeber, personen_id: &str) -> BTreeSet<String> {
     let mut fps: BTreeSet<String> = g
         .bekannte_person(personen_id)
-        .map(|p| {
-            p.eintraege
-                .iter()
-                .map(|e| e.fingerabdruck.clone())
-                .collect()
-        })
+        .map(|p| eigene_eintraege(g, personen_id, &p))
         .unwrap_or_default();
     if let Some(a) = g
         .direkt
@@ -1284,5 +1300,47 @@ mod tests {
         // Blockieren nimmt die Bestaetigung zurueck.
         g.direkt.blockieren(&carla.personen_id);
         assert!(!ist_bekannt(&g, &carla.personen_id));
+    }
+
+    /// Fruehere Ids behauptet eine Person ueber sich selbst: Sie verdraengen
+    /// weder eine bekannte noch eine bestaetigte.
+    #[test]
+    fn eine_behauptete_fruehere_id_verdraengt_niemanden() {
+        let (g, _ident, _o) = gastgeber();
+        g.direkt.anfragen_erlauben(true);
+        let ich = g.person().unwrap().personen_id;
+        let neu = || Identitaet::erzeugen().unwrap();
+        let (ben, clara, dora) = (neu(), neu(), neu());
+        let p_clara = Person::neu(&clara, "Clara").unwrap();
+        let p_dora = Person::neu(&dora, "Dora").unwrap();
+        g.person_fremd_merken(p_clara.clone());
+        kontakt_merken(&g, &p_dora, &dora.fingerabdruck);
+        let mut p_ben = Person::neu(&ben, "Ben").unwrap();
+        p_ben.personen_id = "0".into();
+        p_ben.frueher = vec![
+            p_clara.personen_id.clone(),
+            p_dora.personen_id.clone(),
+            ich.clone(),
+        ];
+        g.person_fremd_merken(p_ben);
+        for (id, echt) in [(&p_clara.personen_id, &clara), (&p_dora.personen_id, &dora)] {
+            assert!(annehmen(&g, &von(&ben, id, &ich, "x"), &ben.fingerabdruck).is_err());
+            assert!(annehmen(&g, &von(echt, id, &ich, "x"), &echt.fingerabdruck).is_ok());
+            assert_eq!(
+                geraete_von(&g, id),
+                BTreeSet::from([echt.fingerabdruck.clone()])
+            );
+        }
+
+        // Kommt unter Doras Id spaeter ein fremdes Geraet herein, bleibt die
+        // Bestaetigung massgeblich.
+        let mut falsch = Person::neu(&ben, "Dora").unwrap();
+        falsch.personen_id = p_dora.personen_id.clone();
+        falsch.eintraege.extend(p_dora.eintraege.clone());
+        g.person_fremd_merken(falsch);
+        let id = &p_dora.personen_id;
+        assert!(annehmen(&g, &von(&ben, id, &ich, "x"), &ben.fingerabdruck).is_err());
+        assert!(annehmen(&g, &von(&dora, id, &ich, "x"), &dora.fingerabdruck).is_ok());
+        assert!(!geraete_von(&g, id).contains(&ben.fingerabdruck));
     }
 }

@@ -29,6 +29,9 @@ pub(crate) const BOARD_KOPF: &str = "---\nopenany: board\n---\n";
 
 #[derive(Serialize)]
 pub struct NotizVoll {
+    /// Von diesem Stand geht ein Editor aus, der die Notiz jetzt oeffnet --
+    /// er nennt ihn beim Speichern wieder.
+    stand: String,
     id: String,
     title: String,
     content: String,
@@ -72,6 +75,7 @@ fn mappe_von(n: &Notiz) -> Option<u32> {
 pub(crate) fn voll(n: Notiz) -> NotizVoll {
     NotizVoll {
         note_folder_id: mappe_von(&n),
+        stand: openany_sync::notizstand(&n.titel, &n.inhalt),
         id: n.zk_id,
         title: n.titel,
         content: n.inhalt,
@@ -178,6 +182,10 @@ pub async fn notizbuch_anlegen(
 
 /// Aendern, was mitkommt. `mappe_setzen` unterscheidet "nach ganz oben"
 /// (`mappe: null`) von "Mappe nicht anfassen" -- beides waere sonst `null`.
+///
+/// `stand`: von welchem Stand der Editor ausging (`NotizVoll::stand`). Hat der
+/// Abgleich die Notiz seither geaendert, bleibt die andere Fassung als Kopie
+/// (`openany_sync::notiz_speichern`).
 #[tauri::command]
 pub async fn notizbuch_aendern(
     zustand: tauri::State<'_, Arc<Zustand>>,
@@ -186,6 +194,7 @@ pub async fn notizbuch_aendern(
     inhalt: Option<String>,
     mappe_setzen: Option<bool>,
     mappe: Option<u32>,
+    stand: Option<String>,
 ) -> Result<NotizVoll, String> {
     // BEARBEITET JEMAND VOR ORT diese Notiz (sie liegt in einer Mappe, die
     // dieses Geraet zum Bearbeiten in ein lokales Projekt freigibt)? Dann
@@ -217,11 +226,28 @@ pub async fn notizbuch_aendern(
         .filter(|n| !n.im_papierkorb())
         .ok_or_else(|| "This note no longer exists.".to_string())?;
 
-    if let Some(t) = titel {
-        notiz.titel = t;
-    }
+    let fort = || "This note no longer exists.".to_string();
     if let Some(i) = inhalt {
-        notiz.inhalt = i;
+        let neuer_stand =
+            openany_sync::notiz_speichern(&speicher, &id, titel.as_deref(), &i, stand.as_deref())
+                .map_err(|e| e.to_string())?
+                .ok_or_else(fort)?;
+        if !mappe_setzen.unwrap_or(false) {
+            let gespeichert = speicher
+                .notiz(&id)
+                .map_err(|e| e.to_string())?
+                .ok_or_else(fort)?;
+            return Ok(NotizVoll {
+                stand: neuer_stand,
+                ..voll(gespeichert)
+            });
+        }
+        notiz = speicher
+            .notiz(&id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(fort)?;
+    } else if let Some(t) = titel {
+        notiz.titel = t;
     }
     if mappe_setzen.unwrap_or(false) {
         notiz.mappe = pfad_zu(&speicher, mappe)?;

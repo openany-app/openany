@@ -126,6 +126,56 @@ pub struct Anmeldung<A: Ausweisstelle, S: Schluesselstelle> {
     browserziel: String,
     ausweis: Box<dyn Tokenspeicher + Send + Sync>,
     schluesselablage: Box<dyn Tokenspeicher + Send + Sync>,
+    /// Der Ausweis, um den gerade gefragt wird ([`Vormerkung`]).
+    vormerkung: Option<Box<dyn Tokenspeicher + Send + Sync>>,
+}
+
+/// Ein selbst erzeugter Ausweis, dessen Zusage noch aussteht. Er liegt in
+/// der Ablage, BEVOR anyid gefragt wird: Kommt die Antwort nicht an, gilt er
+/// dort womoeglich schon, und ohne ihn waere das Konto nicht mehr zu
+/// erreichen.
+#[derive(Debug, PartialEq, Eq)]
+enum Vormerkung {
+    /// Ein Konto wird angelegt.
+    Konto(String),
+    /// Der Ausweis mit dem Abdruck `alt` wird getauscht.
+    Tausch { alt: String, neu: String },
+}
+
+impl Vormerkung {
+    fn schreiben(&self) -> String {
+        match self {
+            Self::Konto(neu) => format!("konto:{neu}"),
+            Self::Tausch { alt, neu } => format!("tausch:{alt}:{neu}"),
+        }
+    }
+
+    fn lesen(text: &str) -> Option<Self> {
+        let (art, rest) = text.split_once(':')?;
+        match art {
+            "konto" => Some(Self::Konto(rest.into())),
+            "tausch" => rest.split_once(':').map(|(alt, neu)| Self::Tausch {
+                alt: alt.into(),
+                neu: neu.into(),
+            }),
+            _ => None,
+        }
+    }
+}
+
+/// Zu viele Anfragen: Das sagt nichts ueber den Ausweis.
+fn gebremst(e: &AnyidError) -> bool {
+    matches!(e, AnyidError::Abgelehnt { status, .. } if status.as_u16() == 429)
+}
+
+/// Hat der Server ausdruecklich Nein gesagt? Alles andere -- Netz, Zeit
+/// abgelaufen, Fehler auf der anderen Seite -- laesst offen, ob es gilt.
+fn abgelehnt(e: &AnyidError) -> bool {
+    match e {
+        AnyidError::Abgelehnt { status, .. } => status.is_client_error(),
+        AnyidError::GeraetWiderrufen | AnyidError::KontoGesperrt => true,
+        _ => false,
+    }
 }
 
 impl<A: Ausweisstelle, S: Schluesselstelle> Anmeldung<A, S> {
@@ -144,7 +194,33 @@ impl<A: Ausweisstelle, S: Schluesselstelle> Anmeldung<A, S> {
             browserziel: browserziel.into(),
             ausweis,
             schluesselablage,
+            vormerkung: None,
         }
+    }
+
+    /// Wo ein Ausweis wartet, dessen Zusage noch aussteht. So geschuetzt
+    /// ablegen wie den Ausweis selbst. Ohne diese Ablage geht er verloren,
+    /// wenn die Antwort nicht ankommt.
+    pub fn mit_vormerkung(mut self, ablage: Box<dyn Tokenspeicher + Send + Sync>) -> Self {
+        self.vormerkung = Some(ablage);
+        self
+    }
+
+    fn vorgemerkt(&self) -> io::Result<Option<Vormerkung>> {
+        let Some(ablage) = &self.vormerkung else {
+            return Ok(None);
+        };
+        Ok(ablage.lesen()?.as_deref().and_then(Vormerkung::lesen))
+    }
+
+    fn vormerken(&self, v: &Vormerkung) -> io::Result<()> {
+        self.vormerkung
+            .as_ref()
+            .map_or(Ok(()), |a| a.schreiben(&v.schreiben()))
+    }
+
+    fn vormerkung_vergessen(&self) -> io::Result<()> {
+        self.vormerkung.as_ref().map_or(Ok(()), |a| a.vergessen())
     }
 
     /// Der Geraeteschluessel fuer den Abgleich -- oder `None`.
@@ -307,24 +383,76 @@ impl<A: Ausweisstelle, S: Schluesselstelle> Anmeldung<A, S> {
     /// Mit geloestem Raetsel anlegen -- danach ist dieses Geraet gekoppelt
     /// wie nach einer Freischaltung. Gibt den Kontonamen zurueck.
     ///
-    /// Wie beim Abholen: Klappt der openany-Schluessel nicht, wird auch der
-    /// Ausweis vergessen. Das Konto bei anyid bleibt; mit demselben Namen
-    /// geht es dann nicht noch einmal, und der Mensch braucht Hilfe.
+    /// Reisst es dazwischen ab, bleibt der Ausweis vorgemerkt und
+    /// [`Self::konto_fortsetzen`] bringt es zu Ende.
     pub async fn konto_anlegen(
         &self,
         raetsel: &str,
         loesung: &str,
     ) -> Result<String, Anmeldefehler> {
-        let angelegt = self
-            .anyid
-            .konto_anlegen(raetsel, loesung, &self.geraetename)
-            .await?;
-        self.ausweis.schreiben(&angelegt.token)?;
+        let neu = anyid_client::ausweis_erzeugen();
+        self.vormerken(&Vormerkung::Konto(neu.clone()))?;
 
-        match self.schluessel_holen(&angelegt.token).await {
-            Ok(name) => Ok(name),
+        let angelegt = match self
+            .anyid
+            .konto_anlegen(raetsel, loesung, &self.geraetename, &neu)
+            .await
+        {
+            Ok(a) => a,
             Err(e) => {
-                let _ = self.ausweis.vergessen();
+                if abgelehnt(&e) {
+                    self.vormerkung_vergessen()?;
+                }
+                return Err(e.into());
+            }
+        };
+        if angelegt.token != neu {
+            self.vormerken(&Vormerkung::Konto(angelegt.token.clone()))?;
+        }
+
+        self.konto_abschliessen(&angelegt.token).await
+    }
+
+    /// Ein Anlegen zu Ende bringen, dessen Antwort nicht ankam. Gibt den
+    /// Kontonamen zurueck, wenn das Konto dabei entstanden ist; `None`, wenn
+    /// nichts offen war oder es nie zustande kam. Ein Fehler heisst: noch
+    /// offen, spaeter wieder fragen.
+    pub async fn konto_fortsetzen(&self) -> Result<Option<String>, Anmeldefehler> {
+        let Some(Vormerkung::Konto(token)) = self.vorgemerkt()? else {
+            return Ok(None);
+        };
+        // Inzwischen anders angemeldet: Das angefangene gilt nicht mehr.
+        if self.einsatzbereit()? {
+            self.vormerkung_vergessen()?;
+            return Ok(None);
+        }
+
+        match self.konto_abschliessen(&token).await {
+            Ok(name) => Ok(Some(name)),
+            Err(Anmeldefehler::Anyid(AnyidError::GeraetWiderrufen)) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Erst der openany-Schluessel, dann der Ausweis, zuletzt die Vormerkung
+    /// fort: Bricht es ab, ist das Geraet nie halb gekoppelt.
+    async fn konto_abschliessen(&self, token: &str) -> Result<String, Anmeldefehler> {
+        match self.schluessel_holen(token).await {
+            Ok(name) => {
+                self.ausweis.schreiben(token)?;
+                self.vormerkung_vergessen()?;
+                Ok(name)
+            }
+            Err(e) => {
+                let nein = match &e {
+                    Anmeldefehler::Anyid(a) => abgelehnt(a) && !gebremst(a),
+                    // openany kennt die Anmeldung und legt kein Konto dazu an.
+                    Anmeldefehler::Openany(OpenanyError::NichtErlaubt(_)) => true,
+                    _ => false,
+                };
+                if nein {
+                    self.vormerkung_vergessen()?;
+                }
                 Err(e)
             }
         }
@@ -334,19 +462,46 @@ impl<A: Ausweisstelle, S: Schluesselstelle> Anmeldung<A, S> {
     /// (docs/plan-registrierung-app.md, A2): Der alte gilt danach nicht
     /// mehr, auch nicht auf dem Geraet, von dem die Datei stammt. Danach
     /// einen frischen openany-Schluessel holen.
+    ///
+    /// Kommt die Antwort nicht an, noch einmal rufen: Der neue Ausweis ist
+    /// vorgemerkt, und anyid sagt demselben Paar dasselbe zu.
     pub async fn ausweis_tauschen(&self) -> Result<String, Anmeldefehler> {
         let Some(alt) = self.ausweis.lesen()? else {
             return Err(Anmeldefehler::NichtGekoppelt);
         };
-        let neu = match self.anyid.ausweis_tauschen(&alt, &self.geraetename).await {
-            Ok(neu) => neu,
+        let abdruck = anyid_client::ausweis_abdruck(&alt);
+        let neu = match self.vorgemerkt()? {
+            // Getauscht und abgelegt, nur die Vormerkung blieb liegen.
+            Some(Vormerkung::Tausch { neu, .. }) if neu == alt => {
+                self.vormerkung_vergessen()?;
+                return self.schluessel_erneuern().await;
+            }
+            Some(Vormerkung::Tausch { alt, neu }) if alt == abdruck => neu,
+            _ => {
+                let neu = anyid_client::ausweis_erzeugen();
+                self.vormerken(&Vormerkung::Tausch {
+                    alt: abdruck,
+                    neu: neu.clone(),
+                })?;
+                neu
+            }
+        };
+
+        let getauscht = match self
+            .anyid
+            .ausweis_tauschen(&alt, &self.geraetename, &neu)
+            .await
+        {
+            Ok(g) => g,
             Err(AnyidError::GeraetWiderrufen) => {
+                self.vormerkung_vergessen()?;
                 self.abmelden()?;
                 return Err(AnyidError::GeraetWiderrufen.into());
             }
             Err(e) => return Err(e.into()),
         };
-        self.ausweis.schreiben(&neu.token)?;
+        self.ausweis.schreiben(&getauscht.token)?;
+        self.vormerkung_vergessen()?;
 
         self.schluessel_erneuern().await
     }
@@ -443,6 +598,16 @@ mod tests {
         post_neu: Mutex<Vec<String>>,
         post_alt: Mutex<Vec<String>>,
         token_gesehen: Mutex<Vec<String>>,
+        /// Die naechste Antwort geht verloren; der Server hat gehandelt.
+        reisst_ab: Mutex<bool>,
+        getauscht: Mutex<Option<(String, String)>>,
+    }
+
+    fn weg() -> AnyidError {
+        AnyidError::Abgelehnt {
+            status: reqwest::StatusCode::BAD_GATEWAY,
+            meldung: "weg".into(),
+        }
     }
 
     impl FakeAnyid {
@@ -456,6 +621,8 @@ mod tests {
                 post_neu: Mutex::new(Vec::new()),
                 post_alt: Mutex::new(Vec::new()),
                 token_gesehen: Mutex::new(Vec::new()),
+                reisst_ab: Mutex::new(false),
+                getauscht: Mutex::new(None),
             }
         }
 
@@ -609,9 +776,14 @@ mod tests {
             _raetsel: &str,
             _loesung: &str,
             geraetename: &str,
+            ausweis: &str,
         ) -> Result<Angelegt, AnyidError> {
+            self.token_gesehen.lock().unwrap().push(ausweis.into());
+            if std::mem::take(&mut *self.reisst_ab.lock().unwrap()) {
+                return Err(weg());
+            }
             Ok(Angelegt {
-                token: "ausweis-neu-angelegt".into(),
+                token: ausweis.into(),
                 geraet: Geraet {
                     id: "g-9".into(),
                     name: geraetename.into(),
@@ -628,13 +800,21 @@ mod tests {
             &self,
             geraetetoken: &str,
             geraetename: &str,
+            neu: &str,
         ) -> Result<Getauscht, AnyidError> {
             self.token_gesehen.lock().unwrap().push(geraetetoken.into());
-            if geraetetoken == "schon-getauscht" {
+            // Wie anyid: einmal getauscht, gilt nur noch dasselbe Paar.
+            let mut getauscht = self.getauscht.lock().unwrap();
+            let paar = (geraetetoken.to_string(), neu.to_string());
+            if geraetetoken == "schon-getauscht" || getauscht.as_ref().is_some_and(|g| *g != paar) {
                 return Err(AnyidError::GeraetWiderrufen);
             }
+            *getauscht = Some(paar);
+            if std::mem::take(&mut *self.reisst_ab.lock().unwrap()) {
+                return Err(weg());
+            }
             Ok(Getauscht {
-                token: "ausweis-getauscht".into(),
+                token: neu.into(),
                 geraet: Geraet {
                     id: "g-10".into(),
                     name: geraetename.into(),
@@ -728,7 +908,10 @@ mod tests {
                 // genau das, was hier zu pruefen ist.
                 Box::new(Dateispeicher::neu(ordner.path().join("anyid-ausweis"))),
                 Box::new(Dateispeicher::neu(ordner.path().join("openany-schluessel"))),
-            ),
+            )
+            .mit_vormerkung(Box::new(Dateispeicher::neu(
+                ordner.path().join("vorgemerkt"),
+            ))),
             _ordner: ordner,
         }
     }
@@ -1074,7 +1257,11 @@ mod tests {
 
         assert_eq!(name, "Hannah");
         assert!(a.anmeldung.einsatzbereit().unwrap());
-        assert_eq!(a.anmeldung.token().unwrap(), "ausweis-neu-angelegt");
+        assert_eq!(
+            a.anmeldung.token().unwrap(),
+            a.anmeldung.anyid.token_gesehen.lock().unwrap()[0]
+        );
+        assert_eq!(a.anmeldung.vorgemerkt().unwrap(), None);
         assert_eq!(
             a.anmeldung.anyid.gefragt.lock().unwrap()[0],
             ("openany".into(), "Hannah".into())
@@ -1102,6 +1289,71 @@ mod tests {
             .await
             .is_err());
         assert!(!a.anmeldung.einsatzbereit().unwrap());
+
+        // Beim naechsten Mal geht es mit demselben Konto weiter.
+        *a.anmeldung.openany.faellt_aus.lock().unwrap() = false;
+        let name = a.anmeldung.konto_fortsetzen().await.unwrap();
+        assert_eq!(name.as_deref(), Some("Hannah"));
+        assert!(a.anmeldung.einsatzbereit().unwrap());
+        assert_eq!(a.anmeldung.konto_fortsetzen().await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn ein_abgerissenes_anlegen_geht_weiter() {
+        let a = aufbauen(FakeAnyid::neu(), FakeOpenany::neu());
+        *a.anmeldung.anyid.reisst_ab.lock().unwrap() = true;
+
+        assert!(a.anmeldung.konto_anlegen("r-1", "AA==").await.is_err());
+        assert!(!a.anmeldung.einsatzbereit().unwrap());
+
+        assert!(a.anmeldung.konto_fortsetzen().await.unwrap().is_some());
+        assert_eq!(
+            a.anmeldung.token().unwrap(),
+            a.anmeldung.anyid.token_gesehen.lock().unwrap()[0]
+        );
+    }
+
+    /// Das Konto entstand nie: Die Vormerkung geht, ein neuer Versuch ist frei.
+    #[tokio::test]
+    async fn ein_nie_entstandenes_konto_blockiert_nichts() {
+        let a = aufbauen(FakeAnyid::neu(), FakeOpenany::neu());
+        *a.anmeldung.anyid.reisst_ab.lock().unwrap() = true;
+        assert!(a.anmeldung.konto_anlegen("r-1", "AA==").await.is_err());
+        *a.anmeldung.anyid.ticket.lock().unwrap() = Ticketantwort::Widerrufen;
+
+        assert_eq!(a.anmeldung.konto_fortsetzen().await.unwrap(), None);
+        assert_eq!(a.anmeldung.vorgemerkt().unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn ein_abgerissener_tausch_laesst_sich_wiederholen() {
+        let a = aufbauen(FakeAnyid::neu(), FakeOpenany::neu());
+        a.anmeldung.ausweis.schreiben("aus-der-sicherung").unwrap();
+        *a.anmeldung.anyid.reisst_ab.lock().unwrap() = true;
+
+        assert!(a.anmeldung.ausweis_tauschen().await.is_err());
+        assert_eq!(a.anmeldung.token().unwrap(), "aus-der-sicherung");
+
+        a.anmeldung.ausweis_tauschen().await.unwrap();
+        assert_eq!(a.anmeldung.token().unwrap().len(), 64);
+        assert!(a.anmeldung.einsatzbereit().unwrap());
+    }
+
+    /// Abgelegt, aber vor dem Aufraeumen beendet: nicht noch einmal tauschen.
+    #[tokio::test]
+    async fn ein_abgelegter_tausch_wird_nicht_wiederholt() {
+        let a = aufbauen(FakeAnyid::neu(), FakeOpenany::neu());
+        a.anmeldung.ausweis.schreiben("neu").unwrap();
+        a.anmeldung
+            .vormerken(&Vormerkung::Tausch {
+                alt: "x".into(),
+                neu: "neu".into(),
+            })
+            .unwrap();
+
+        a.anmeldung.ausweis_tauschen().await.unwrap();
+        assert!(a.anmeldung.anyid.token_gesehen.lock().unwrap().is_empty());
+        assert_eq!(a.anmeldung.token().unwrap(), "neu");
     }
 
     #[tokio::test]
@@ -1115,7 +1367,8 @@ mod tests {
 
         a.anmeldung.ausweis_tauschen().await.unwrap();
 
-        assert_eq!(a.anmeldung.token().unwrap(), "ausweis-getauscht");
+        assert_eq!(a.anmeldung.token().unwrap().len(), 64);
+        assert_eq!(a.anmeldung.vorgemerkt().unwrap(), None);
         assert_eq!(
             a.anmeldung.anyid.token_gesehen.lock().unwrap()[0],
             "anyid-geraetetoken"

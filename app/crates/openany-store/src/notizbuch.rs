@@ -193,78 +193,82 @@ impl Speicher {
     /// Umbenennen: Jede Notiz darin bekommt den neuen Pfad -- und ins
     /// Protokoll, damit der naechste Abgleich die Mappe drueben mitnimmt.
     pub fn mappe_umbenennen(&self, pfad: &str, name: &str) -> Ergebnis<String> {
-        let name = name.trim().replace('/', "-");
-        let neu = match eltern(pfad) {
-            Some(e) => format!("{e}/{name}"),
-            None => name,
-        };
-        if neu == pfad {
-            return Ok(neu);
-        }
-
-        for mut n in self.notizen_mit_papierkorb()? {
-            if liegt_in(n.mappe.as_deref(), pfad) {
-                let rest = &n.mappe.as_deref().unwrap_or("")[pfad.len()..];
-                n.mappe = Some(format!("{neu}{rest}"));
-                n.geaendert_at = String::new();
-                self.notiz_schreiben(&n, Protokoll::Merken)?;
+        self.am_stueck(|| {
+            let name = name.trim().replace('/', "-");
+            let neu = match eltern(pfad) {
+                Some(e) => format!("{e}/{name}"),
+                None => name,
+            };
+            if neu == pfad {
+                return Ok(neu);
             }
-        }
 
-        let alte: Vec<String> = self
-            .leere_mappen()?
-            .into_iter()
-            .filter(|p| liegt_in(Some(p), pfad))
-            .collect();
-        for p in alte {
-            let umbenannt = format!("{neu}{}", &p[pfad.len()..]);
-            self.db()
-                .execute("DELETE FROM mappen WHERE pfad = ?1", [&p])?;
-            self.db().execute(
-                "INSERT OR IGNORE INTO mappen (pfad, angelegt_at) VALUES (?1, ?2)",
-                rusqlite::params![umbenannt, chrono::Utc::now().to_rfc3339()],
-            )?;
-        }
-        // Druckfassung und Quellenliste ziehen mit (mappenangaben.rs), die
-        // Verbindung zu einem Ordner auch (notizordner.rs).
-        self.mappenangaben_umziehen(pfad, &neu)?;
-        self.notizordner_umziehen(pfad, &neu)?;
-        Ok(neu)
+            for mut n in self.notizen_mit_papierkorb()? {
+                if liegt_in(n.mappe.as_deref(), pfad) {
+                    let rest = &n.mappe.as_deref().unwrap_or("")[pfad.len()..];
+                    n.mappe = Some(format!("{neu}{rest}"));
+                    n.geaendert_at = String::new();
+                    self.notiz_schreiben(&n, Protokoll::Merken)?;
+                }
+            }
+
+            let alte: Vec<String> = self
+                .leere_mappen()?
+                .into_iter()
+                .filter(|p| liegt_in(Some(p), pfad))
+                .collect();
+            for p in alte {
+                let umbenannt = format!("{neu}{}", &p[pfad.len()..]);
+                self.db()
+                    .execute("DELETE FROM mappen WHERE pfad = ?1", [&p])?;
+                self.db().execute(
+                    "INSERT OR IGNORE INTO mappen (pfad, angelegt_at) VALUES (?1, ?2)",
+                    rusqlite::params![umbenannt, chrono::Utc::now().to_rfc3339()],
+                )?;
+            }
+            // Druckfassung und Quellenliste ziehen mit (mappenangaben.rs), die
+            // Verbindung zu einem Ordner auch (notizordner.rs).
+            self.mappenangaben_umziehen(pfad, &neu)?;
+            self.notizordner_umziehen(pfad, &neu)?;
+            Ok(neu)
+        })
     }
 
     /// Loeschen, wie drueben: `delete_notes` legt alle Notizen darunter in den
     /// Papierkorb, `move_to_parent` haengt sie eine Stufe hoeher.
     pub fn mappe_loeschen(&self, pfad: &str, notizen_loeschen: bool) -> Ergebnis<()> {
-        let ziel = eltern(pfad).map(str::to_string);
-        // Eine verbundene Mappe darunter wird getrennt; ihre Dateien bleiben.
-        self.notizordner_mappe_fort(pfad)?;
+        self.am_stueck(|| {
+            let ziel = eltern(pfad).map(str::to_string);
+            // Eine verbundene Mappe darunter wird getrennt; ihre Dateien bleiben.
+            self.notizordner_mappe_fort(pfad)?;
 
-        for mut n in self.notizen()? {
-            if !liegt_in(n.mappe.as_deref(), pfad) {
-                continue;
+            for mut n in self.notizen()? {
+                if !liegt_in(n.mappe.as_deref(), pfad) {
+                    continue;
+                }
+                if notizen_loeschen {
+                    self.papierkorb(&Art::Notiz, &n.zk_id, Protokoll::Merken)?;
+                } else {
+                    n.mappe = ziel.clone();
+                    n.geaendert_at = String::new();
+                    self.notiz_schreiben(&n, Protokoll::Merken)?;
+                }
             }
-            if notizen_loeschen {
-                self.papierkorb(&Art::Notiz, &n.zk_id, Protokoll::Merken)?;
-            } else {
-                n.mappe = ziel.clone();
-                n.geaendert_at = String::new();
-                self.notiz_schreiben(&n, Protokoll::Merken)?;
-            }
-        }
 
-        self.db().execute(
-            "DELETE FROM mappen WHERE pfad = ?1 OR pfad LIKE ?2 ESCAPE '\\'",
-            rusqlite::params![
-                pfad,
-                format!(
-                    "{}/%",
-                    pfad.replace('\\', "\\\\")
-                        .replace('%', "\\%")
-                        .replace('_', "\\_")
-                )
-            ],
-        )?;
-        Ok(())
+            self.db().execute(
+                "DELETE FROM mappen WHERE pfad = ?1 OR pfad LIKE ?2 ESCAPE '\\'",
+                rusqlite::params![
+                    pfad,
+                    format!(
+                        "{}/%",
+                        pfad.replace('\\', "\\\\")
+                            .replace('%', "\\%")
+                            .replace('_', "\\_")
+                    )
+                ],
+            )?;
+            Ok(())
+        })
     }
 
     fn notizen_mit_papierkorb(&self) -> Ergebnis<Vec<Notiz>> {

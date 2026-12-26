@@ -26,6 +26,7 @@ let takt = null;
 
 function fehlerText(e) {
     const wort = String(e);
+    if (wort.startsWith('zu_alt:')) return t('help.aktualisierenTitel', { version: wort.slice(7) });
     return te(`app.kontoAnlegen.fehler.${wort}`) ? t(`app.kontoAnlegen.fehler.${wort}`) : wort;
 }
 

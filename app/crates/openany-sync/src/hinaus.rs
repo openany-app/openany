@@ -5,6 +5,7 @@
 //! traegt und in der Auskunft acht, waere die Stelle, an der zwei Geraete
 //! bei jedem Lauf dieselbe Aenderung meldeten und keine anwendeten.
 
+use crate::annehmen::{beiwerk_ursprung, BASIS_BEIWERK};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use chrono::{Local, Utc};
 use openany_client::{notizabdruck, Art, Eintrag, Was};
@@ -28,7 +29,14 @@ pub fn sache_als_eintrag(
         at: String::new(),
         herkunft: None,
     };
-    hinausbringen(speicher, "", "", &aenderung, false)
+    let mut eintrag = hinausbringen(speicher, "", "", &aenderung, false)?;
+    // Der gemeinsame Stand geht nur die beiden an, die sich abgleichen.
+    if let (Art::Datei, Some(e)) = (art, &mut eintrag) {
+        for feld in ["base_hash", BASIS_BEIWERK, "origin"] {
+            e.felder.remove(feld);
+        }
+    }
+    Ok(eintrag)
 }
 
 /// Einen eigenen Protokolleintrag versandfertig machen.
@@ -69,6 +77,7 @@ pub(crate) fn hinausbringen(
 
             let hash = notizabdruck(&notiz.inhalt);
             let ursprung = mitzuschickender_ursprung(speicher, basis, &art, &key)?;
+            let beiwerk = beiwerk_ursprung(speicher, basis, &art, &key)?;
 
             Ok(Some(
                 Eintrag::neu(art, key, Was::Da)
@@ -79,6 +88,7 @@ pub(crate) fn hinausbringen(
                     .mit("size", notiz.inhalt.len() as u64)
                     .mit("updated_at", notiz.geaendert_at)
                     .mit("base_hash", nullbar(ursprung))
+                    .mit(BASIS_BEIWERK, nullbar(beiwerk))
                     .mit("origin", herkunft),
             ))
         }
@@ -94,6 +104,7 @@ pub(crate) fn hinausbringen(
             }
 
             let ursprung = mitzuschickender_ursprung(speicher, basis, &art, &key)?;
+            let beiwerk = beiwerk_ursprung(speicher, basis, &art, &key)?;
             let mut eintrag = Eintrag::neu(art, key, Was::Da);
 
             // Die neun Felder aus EINER Hand -- sie hier von Hand
@@ -107,6 +118,7 @@ pub(crate) fn hinausbringen(
                     .mit("hash", termin.felder.abdruck())
                     .mit("updated_at", termin.geaendert_at)
                     .mit("base_hash", nullbar(ursprung))
+                    .mit(BASIS_BEIWERK, nullbar(beiwerk))
                     .mit("origin", herkunft),
             ))
         }
@@ -206,6 +218,8 @@ pub(crate) fn hinausbringen(
             // Dieselben Namen wie drueben im DeltaFeed, dazu `hash` und
             // `mime_type`: Ein Geraet holt den Inhalt nach Abdruck.
             let auf_server = speicher.auf_server(&key)?;
+            let ursprung = mitzuschickender_ursprung(speicher, basis, &art, &key)?;
+            let beiwerk = beiwerk_ursprung(speicher, basis, &art, &key)?;
             Ok(Some(
                 Eintrag::neu(art, key, Was::Da)
                     .mit("auf_server", auf_server)
@@ -218,7 +232,10 @@ pub(crate) fn hinausbringen(
                     .mit("hash", nullbar(d.abdruck))
                     .mit("thumb_hash", nullbar(d.vorschau))
                     .mit("exif", exif_wert(&d.exif))
-                    .mit("updated_at", d.geaendert_at),
+                    .mit("updated_at", d.geaendert_at)
+                    .mit("base_hash", nullbar(ursprung))
+                    .mit(BASIS_BEIWERK, nullbar(beiwerk))
+                    .mit("origin", herkunft),
             ))
         }
         Art::Notizanhang => {
@@ -288,10 +305,6 @@ fn mitzuschickender_ursprung(
 }
 
 /// Eine Datei aus einem Eintrag -- `None`, wenn Pflichtfelder fehlen.
-///
-/// Das letzte Schreiben gewinnt, wie bei Kalendern: Eine Datei wird in
-/// diesem Programm nicht bearbeitet, sondern neu hochgeladen (neue uuid).
-/// Was sich an einer vorhandenen aendert, sind Name und Ort.
 pub(crate) fn datei_aus_eintrag(eintrag: &Eintrag) -> Option<openany_store::Datei> {
     Some(openany_store::Datei {
         uuid: eintrag.key.clone(),
@@ -321,26 +334,11 @@ pub(crate) fn datei_aus_eintrag(eintrag: &Eintrag) -> Option<openany_store::Date
 }
 
 /// EXIF als Objekt für die Leitung, leer als `null`.
-fn exif_wert(exif: &str) -> Value {
+pub(crate) fn exif_wert(exif: &str) -> Value {
     serde_json::from_str::<Value>(exif)
         .ok()
         .filter(Value::is_object)
         .unwrap_or(Value::Null)
-}
-
-/// Steht dasselbe schon da? Dann nichts schreiben -- sonst liefe es zwischen
-/// drei Geraeten im Kreis (siehe `Protokoll::Von`).
-pub(crate) fn datei_gleich(a: &openany_store::Datei, b: &openany_store::Datei) -> bool {
-    a.zone == b.zone
-        && a.ist_ordner == b.ist_ordner
-        && a.eltern == b.eltern
-        && a.name == b.name
-        && a.groesse == b.groesse
-        && a.mime == b.mime
-        && a.abdruck == b.abdruck
-        && a.vorschau == b.vorschau
-        && exif_wert(&a.exif) == exif_wert(&b.exif)
-        && a.papierkorb_at.is_none()
 }
 
 /// Dateien, auch Bilder und Alben -- was nur zwischen Geraeten reist

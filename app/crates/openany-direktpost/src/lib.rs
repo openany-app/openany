@@ -297,6 +297,41 @@ impl Kontosiegel {
     pub fn geraet_siegeln(&self, age: &str, ed25519: &str) -> String {
         B64.encode(self.0.sign(&geraetesiegel_text(age, ed25519)).to_bytes())
     }
+
+    /// Eine Fassung des Kontoschluessels unterschreiben: ihre Nummer und ihren
+    /// oeffentlichen Teil (openany docs/plan-hubschluessel.md).
+    pub fn konto_unterschreiben(&self, fassung: u32, age: &str) -> String {
+        B64.encode(
+            self.0
+                .sign(&kontounterschrift_text(fassung, age))
+                .to_bytes(),
+        )
+    }
+}
+
+/// Eine eigene Kennung davor: So laesst sich ein Geraetesiegel nicht als
+/// Unterschrift unter einem Kontoschluessel ausgeben.
+fn kontounterschrift_text(fassung: u32, age: &str) -> Vec<u8> {
+    let mut t = b"openany-kontoschluessel-v1\n".to_vec();
+    t.extend_from_slice(&fassung.to_be_bytes());
+    t.extend_from_slice(&(age.len() as u64).to_be_bytes());
+    t.extend_from_slice(age.as_bytes());
+    t
+}
+
+/// Hat das Konto (`kontosiegel`, oeffentlich) genau diese Fassung seines
+/// Schluessels unterschrieben?
+pub fn kontounterschrift_pruefen(
+    kontosiegel: &str,
+    fassung: u32,
+    age: &str,
+    unterschrift: &str,
+) -> Result<(), Fehler> {
+    pruefen(
+        kontosiegel,
+        &kontounterschrift_text(fassung, age),
+        unterschrift,
+    )
 }
 
 fn geraetesiegel_text(age: &str, ed25519: &str) -> Vec<u8> {
@@ -1125,6 +1160,27 @@ mod tests {
         let (anderes_age, anderes_ed) = Schluessel::erzeugen().unwrap().oeffentlich();
         assert!(geraetesiegel_pruefen(&siegel.oeffentlich(), &anderes_age, &ed, &g).is_err());
         assert!(geraetesiegel_pruefen(&siegel.oeffentlich(), &age, &anderes_ed, &g).is_err());
+    }
+
+    /// Die Unterschrift gilt fuer genau eine Fassung und einen Schluessel, und
+    /// ein Geraetesiegel ersetzt sie nicht.
+    #[test]
+    fn die_kontounterschrift_bindet_fassung_und_schluessel() {
+        let siegel = Kontosiegel::erzeugen().unwrap();
+        let k = siegel.oeffentlich();
+        let age = Kontoschluessel::neu().oeffentlich();
+        let u = siegel.konto_unterschreiben(2, &age);
+        assert!(kontounterschrift_pruefen(&k, 2, &age, &u).is_ok());
+
+        assert!(kontounterschrift_pruefen(&k, 1, &age, &u).is_err());
+        let anderer = Kontoschluessel::neu().oeffentlich();
+        assert!(kontounterschrift_pruefen(&k, 2, &anderer, &u).is_err());
+        let fremd = Kontosiegel::erzeugen().unwrap();
+        assert!(kontounterschrift_pruefen(&fremd.oeffentlich(), 2, &age, &u).is_err());
+        let (_, ed) = Schluessel::erzeugen().unwrap().oeffentlich();
+        let geraet = siegel.geraet_siegeln(&age, &ed);
+        assert!(kontounterschrift_pruefen(&k, 2, &age, &geraet).is_err());
+        assert!(kontounterschrift_pruefen(&k, 2, &age, "").is_err());
     }
 
     /// Das Siegel reist im Kontoschluessel -- und ein Text ohne Siegel (alte

@@ -81,6 +81,8 @@ mod projektschalter;
 mod projektwhiteboard;
 mod serverkette;
 mod serverpruefer;
+#[cfg(test)]
+mod serververtrauen;
 // Auf dem Schreibtisch ruft den Auffrischer niemand -- der Weg ist Android.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 mod hintergrund;
@@ -341,6 +343,12 @@ impl Zustand {
         tresor::ablage(self.ordner.join("ausweise").join("openany-schluessel"))
     }
 
+    /// Ein Ausweis, dessen Zusage von anyid noch aussteht (openany-anmeldung,
+    /// `mit_vormerkung`).
+    fn vormerkung(&self) -> Box<dyn Tokenspeicher + Send + Sync> {
+        tresor::ablage(self.ordner.join("ausweise").join("ausweis-vorgemerkt"))
+    }
+
     /// Eine Anmeldung aus dem aktuellen Stand der Einstellungen.
     ///
     /// **Bei jedem Aufruf neu und nicht einmal im Zustand.** Die Adressen
@@ -374,7 +382,8 @@ impl Zustand {
             ),
             self.ausweis(),
             self.schluesselablage(),
-        ))
+        )
+        .mit_vormerkung(self.vormerkung()))
     }
 }
 
@@ -394,9 +403,9 @@ pub struct Lage {
     /// Der Name des verbundenen Kontos; leer, solange er nicht bekannt ist.
     kontoname: String,
     ordner: String,
-    /// Liegen Ausweise und Geraeteschluessel verschlossen (Android-Keystore,
-    /// tresor.rs)? Auf dem Schreibtisch noch nicht.
-    tresor: bool,
+    /// Womit Ausweise und Geraeteschluessel verschlossen sind (tresor.rs):
+    /// `keystore`, `schluesselbund` oder `offen`.
+    tresor: &'static str,
     /// Was der letzte Lauf gemeldet hat -- `None`, wenn er durchlief.
     ///
     /// **Damit bekommt das pulsierende Logo eine Bedeutung.** In der Webapp
@@ -430,9 +439,23 @@ fn schluessel_abgewiesen(fehler: &str) -> bool {
 /// Koppeln ueber ein anderes Geraet an, und ein Koppeln in der Naehe holt
 /// das Konto (kontonah.rs), statt an der toten Datei zu scheitern. Die
 /// Inhalte auf dem Geraet bleiben.
-async fn zurueckgezogen_vergessen(zustand: &Zustand, bericht: &openany_sync::Bericht) {
+///
+/// Vorher fragen, ob der Server einen Abschied dazu hat: Er gibt ihn nur
+/// gegen diesen Schluessel heraus. Kommt keine Antwort, bleibt der
+/// Schluessel bis zum naechsten Lauf.
+async fn zurueckgezogen_vergessen(zustand: &Arc<Zustand>, bericht: &openany_sync::Bericht) {
     if !bericht.fehler.iter().any(|f| schluessel_abgewiesen(f)) {
         return;
+    }
+    if let Some(client) = server_client(zustand).await {
+        let gemerkt = match client.konto_abschied().await {
+            Ok(abschied) => kontoanlage::abschied_merken(&zustand.ordner, abschied.as_ref()),
+            Err(e) => Err(std::io::Error::other(e.to_string())),
+        };
+        if let Err(e) = gemerkt {
+            eprintln!("Abgleich: Abschied nicht gelesen: {e}");
+            return;
+        }
     }
     if let Ok(anmeldung) = zustand.anmeldung().await {
         if let Err(e) = anmeldung.abmelden() {
@@ -526,7 +549,7 @@ async fn lage(zustand: tauri::State<'_, Arc<Zustand>>) -> Result<Lage, String> {
         geraetename_vorgabe: einstellungen::Einstellungen::vorgabe_name(),
         kontoname: e.kontoname.clone(),
         ordner: zustand.ordner.display().to_string(),
-        tresor: cfg!(target_os = "android"),
+        tresor: tresor::womit(),
         zurueckgezogen: !gekoppelt
             && marke
                 .as_ref()
@@ -622,13 +645,14 @@ async fn openany_verbinden(
 async fn app_mindestversion(
     zustand: tauri::State<'_, Arc<Zustand>>,
 ) -> Result<Option<String>, String> {
+    Ok(zu_alt_fuer_openany(&zustand).await)
+}
+
+pub(crate) async fn zu_alt_fuer_openany(zustand: &Zustand) -> Option<String> {
     let ca = zustand.einstellungen.lock().await.ca();
-    let Some(min) =
-        openany_client::mindestversion_der_instanz(einstellungen::OPENANY, ca.as_deref()).await
-    else {
-        return Ok(None);
-    };
-    Ok(openany_client::zu_alt(env!("OPENANY_APP_VERSION"), &min).then_some(min))
+    openany_client::mindestversion_der_instanz(einstellungen::OPENANY, ca.as_deref())
+        .await
+        .filter(|min| openany_client::zu_alt(env!("OPENANY_APP_VERSION"), min))
 }
 
 /// Die feste Adresse setzen und bei der Instanz erfragen, wo ihr anyid liegt
@@ -740,6 +764,11 @@ pub(crate) async fn verbindung_vergessen(zustand: &Zustand) -> Result<(), String
         .schluesselablage()
         .vergessen()
         .map_err(|e| e.to_string())?;
+    zustand
+        .vormerkung()
+        .vergessen()
+        .map_err(|e| e.to_string())?;
+    kontoanlage::abschied_merken(&zustand.ordner, None).map_err(|e| e.to_string())?;
     *zustand.kopplung.lock().await = None;
     // „Verbindung trennen": auch die Adresse fort -- danach ist
     // die App wieder nur auf diesem Geraet. Die Daten hier bleiben.
@@ -889,6 +918,22 @@ pub(crate) async fn server_abgleich(
     } else {
         Vec::new()
     };
+
+    // Einmal alles neu holen, wenn hier etwas geteilt ist: Was ein Mitglied
+    // hineinschrieb, waehrend sich seine Unterschrift nicht pruefen liess, kann
+    // fehlen, obwohl die Marke schon dahinter steht.
+    let nachgelesen = zustand.ordner.join("freigaben-nachgelesen");
+    if mit_schluessel && !nachgelesen.exists() {
+        if !freigaben.is_empty() {
+            zustand
+                .speicher
+                .lock()
+                .await
+                .fremde_marke_setzen(OpenanyClient::basis(&client), 0)
+                .map_err(|err| err.to_string())?;
+        }
+        let _ = std::fs::write(&nachgelesen, b"");
+    }
 
     // Schluessel verschluesselter Inhalte (docs/plan-dateien-e2e.md, 7b):
     // VOR dem Lauf, der Speicher ist waehrenddessen gesperrt.
@@ -1164,8 +1209,17 @@ pub fn starten() {
         // Netz), laeuft das Programm ohne -- und sagt, warum.
         tauri::async_runtime::spawn(nah_starten(zustand.clone()));
         // Eine eben eingespielte Sicherung mit Ausweis: tauschen
-        // (docs/plan-registrierung-app.md, A2).
-        tauri::async_runtime::spawn(kontoanlage::tauschen_falls_faellig(zustand.clone()));
+        // (docs/plan-registrierung-app.md, A2). Oder ein Konto, dessen
+        // Anlegen unterbrochen wurde: zu Ende bringen.
+        tauri::async_runtime::spawn({
+            let zustand = zustand.clone();
+            async move {
+                kontoanlage::tauschen_falls_faellig(zustand.clone()).await;
+                if let Err(e) = kontoanlage::fortsetzen(&zustand).await {
+                    eprintln!("Konto anlegen: noch offen: {e}");
+                }
+            }
+        });
         // Zugaenge reisen nur noch in der Naehe (docs/plan-geheimnisse-laufend.md,
         // K6-5): der Schluessel des Geheimnis-Platzes auf openany.de geht;
         // seine Merkliste raeumt datenordner::verwaistes_wegraeumen weg.

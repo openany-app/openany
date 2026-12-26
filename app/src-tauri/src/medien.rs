@@ -233,8 +233,9 @@ pub(crate) fn gemessen() -> bool {
 /// Ein ohne Kopie übernommenes Original aus seiner Quelle in eine
 /// Zwischendatei neben den Inhalten -- geprüft gegen den Abdruck. Wer sie
 /// bekommt, räumt sie weg (oder übernimmt sie in den Inhaltsspeicher).
-/// `None`, wenn es keine Quelle gibt oder sie nicht mehr dieselbe ist; dann
-/// ist sie auch vergessen.
+/// `None`, wenn es keine Quelle gibt, sie nicht mehr dieselbe ist oder sich
+/// gerade nicht lesen laesst. Vergessen wird sie nur, wenn ihr Inhalt ein
+/// anderer ist: Eine Speicherkarte kommt wieder, eine Erlaubnis auch.
 pub(crate) async fn aussen_zwischenkopie(
     zustand: &Zustand,
     abdruck: &str,
@@ -285,12 +286,14 @@ pub(crate) async fn aussen_zwischenkopie(
         return Ok(Some(ziel));
     }
     let _ = std::fs::remove_file(&ziel);
-    zustand
-        .speicher
-        .lock()
-        .await
-        .aussen_vergessen(abdruck)
-        .map_err(fehler)?;
+    if gelesen.is_some() {
+        zustand
+            .speicher
+            .lock()
+            .await
+            .aussen_vergessen(abdruck)
+            .map_err(fehler)?;
+    }
     Ok(None)
 }
 

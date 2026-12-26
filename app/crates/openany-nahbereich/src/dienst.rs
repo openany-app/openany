@@ -169,6 +169,12 @@ pub trait Gastgeber: Send + Sync + 'static {
     fn server_pruefer(&self) -> Option<Arc<dyn crate::sitzungen::ServerPruefer>> {
         None
     }
+    /// Gehoert die Person `id` nachweislich zum Konto `konto` -- und nennt
+    /// kein anderes Konto dieselbe? Nur dann darf ihr Konto einer schon
+    /// bekannten Person ein weiteres Geraet geben (projektnah.rs).
+    fn person_ist_konto(&self, _id: &str, _konto: &str) -> bool {
+        false
+    }
     /// Eine bekannte Person -- die eigene oder die eines Mitglieds, auch
     /// unter einer frueheren Id.
     fn person_von(&self, id: &str) -> Option<crate::Person> {
@@ -891,9 +897,10 @@ async fn einladung_aufnehmen(
     else {
         return fehler(StatusCode::NOT_FOUND, "No open invitation.");
     };
-    if let Err(e) = crate::einladen::aufnahme_pruefen(&aufnahme, &offen, &person, ich) {
-        return fehler(StatusCode::FORBIDDEN, &e.to_string());
-    }
+    let mitglieder = match crate::einladen::aufnahme_pruefen(&aufnahme, &offen, &person, ich) {
+        Ok(m) => m,
+        Err(e) => return fehler(StatusCode::FORBIDDEN, &e.to_string()),
+    };
     let Ok(liste) = serde_json::to_string(&aufnahme.mitgliederliste) else {
         return fehler(StatusCode::BAD_REQUEST, "unlesbar");
     };
@@ -912,7 +919,13 @@ async fn einladung_aufnehmen(
     {
         return fehler(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
     }
-    gastgeber.person_fremd_merken(aufnahme.eigentuemer);
+    // Nur die Geraete, die von ihrem Anker in der Liste aus tragen.
+    if let Some(m) = mitglieder
+        .iter()
+        .find(|m| m.personen_id == aufnahme.eigentuemer.personen_id)
+    {
+        gastgeber.person_fremd_merken(aufnahme.eigentuemer.nur_gueltige(&[&m.geraet]));
+    }
     if let Ok(mut e) = einladungen.lock() {
         e.entfernen(anrufer);
     }

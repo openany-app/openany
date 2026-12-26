@@ -1,3 +1,5 @@
+import { nurVerbindung } from './verbindungFehler.js';
+
 /*
  * Was ein anderes Gerät beim Abgleich eines lokalen Hubs zurückmeldet, ist
  * englischer Text aus openany-nahbereich. Die bekannten Fälle bekommen einen
@@ -14,7 +16,8 @@ const BEKANNT = [
 export function hubNahFehlerText(lauf, t) {
   const fehler = String(lauf.fehler ?? '');
   const bekannt = BEKANNT.find(([text]) => fehler.includes(text));
-  return bekannt
-    ? t(bekannt[1], { name: lauf.name, mit: lauf.mit })
+  if (bekannt) return t(bekannt[1], { name: lauf.name, mit: lauf.mit });
+  return nurVerbindung(fehler)
+    ? t('app.schale.nichtErreichbar', { name: lauf.mit })
     : t('app.projekte.laufNahFehler', { name: lauf.name, mit: lauf.mit, fehler });
 }

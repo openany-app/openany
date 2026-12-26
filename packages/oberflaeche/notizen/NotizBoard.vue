@@ -43,13 +43,15 @@ async function schreiben(inhalt, sitzung) {
     await sitzung.speichern(props.notiz.title ?? '', boardText(elemente, props.titelVon));
     return;
   }
+  let stand;
   try {
-    const dort = (await (api.getNoteFrisch ?? api.getNote)(props.notiz.id)).data?.content;
-    if (istBoard(dort)) elemente = zusammenfuehren(elemente, boardLesen(dort));
+    const dort = (await (api.getNoteFrisch ?? api.getNote)(props.notiz.id)).data;
+    if (istBoard(dort?.content)) elemente = zusammenfuehren(elemente, boardLesen(dort.content));
+    stand = dort?.stand;
   } catch {
     // Nicht zu lesen: Dann schreibt die eigene Fassung.
   }
-  await api.updateNote(props.notiz.id, { content: boardText(elemente, props.titelVon) });
+  await api.updateNote(props.notiz.id, { content: boardText(elemente, props.titelVon), ...(stand && { stand }) });
 }
 
 const sitzungOeffnen = api.sitzungOeffnen && !nurAnsehen.value

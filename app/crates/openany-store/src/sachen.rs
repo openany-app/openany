@@ -288,24 +288,26 @@ impl Speicher {
     // --- Notizen ---------------------------------------------------------
 
     pub fn notiz_schreiben(&self, notiz: &Notiz, protokoll: Protokoll) -> Ergebnis<()> {
-        self.db().execute(
-            "INSERT INTO notizen (zk_id, titel, inhalt, mappe, papierkorb_at, geaendert_at)
+        self.am_stueck(|| {
+            self.db().execute(
+                "INSERT INTO notizen (zk_id, titel, inhalt, mappe, papierkorb_at, geaendert_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT (zk_id) DO UPDATE SET
                 titel = excluded.titel, inhalt = excluded.inhalt,
                 mappe = excluded.mappe, papierkorb_at = excluded.papierkorb_at,
                 geaendert_at = excluded.geaendert_at",
-            params![
-                notiz.zk_id,
-                notiz.titel,
-                notiz.inhalt,
-                notiz.mappe,
-                notiz.papierkorb_at,
-                jetzt(&notiz.geaendert_at),
-            ],
-        )?;
+                params![
+                    notiz.zk_id,
+                    notiz.titel,
+                    notiz.inhalt,
+                    notiz.mappe,
+                    notiz.papierkorb_at,
+                    jetzt(&notiz.geaendert_at),
+                ],
+            )?;
 
-        self.vielleicht_merken(protokoll, &Art::Notiz, &notiz.zk_id, Was::Da)
+            self.vielleicht_merken(protokoll, &Art::Notiz, &notiz.zk_id, Was::Da)
+        })
     }
 
     pub fn notiz(&self, zk_id: &str) -> Ergebnis<Option<Notiz>> {
@@ -354,6 +356,7 @@ impl Speicher {
     // --- Kalender --------------------------------------------------------
 
     pub fn kalender_schreiben(&self, k: &Kalender, protokoll: Protokoll) -> Ergebnis<()> {
+        self.am_stueck(|| {
         self.db().execute(
             "INSERT INTO kalender (uuid, name, farbe, abo_url, zuletzt_geholt, papierkorb_at, geaendert_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
@@ -375,6 +378,7 @@ impl Speicher {
         )?;
 
         self.vielleicht_merken(protokoll, &Art::Kalender, &k.uuid, Was::Da)
+        })
     }
 
     pub fn kalender(&self, uuid: &str) -> Ergebnis<Option<Kalender>> {
@@ -406,8 +410,9 @@ impl Speicher {
     // --- Termine ---------------------------------------------------------
 
     pub fn termin_schreiben(&self, t: &Termin, protokoll: Protokoll) -> Ergebnis<()> {
-        self.db().execute(
-            "INSERT INTO termine (uuid, kalender_uuid, titel, beschreibung, ort,
+        self.am_stueck(|| {
+            self.db().execute(
+                "INSERT INTO termine (uuid, kalender_uuid, titel, beschreibung, ort,
                                   beginn, ende, ganztags, rrule, rrule_bis, exdates,
                                   papierkorb_at, geaendert_at, erinnerung,
                                   regel, serie, vorkommen)
@@ -423,28 +428,29 @@ impl Speicher {
                 geaendert_at = excluded.geaendert_at, erinnerung = excluded.erinnerung,
                 regel = excluded.regel, serie = excluded.serie,
                 vorkommen = excluded.vorkommen",
-            params![
-                t.uuid,
-                t.kalender_uuid,
-                t.felder.titel,
-                t.felder.beschreibung,
-                t.felder.ort,
-                t.felder.beginn,
-                t.felder.ende,
-                t.felder.ganztags,
-                t.felder.rrule,
-                t.felder.rrule_bis,
-                t.felder.exdates,
-                t.papierkorb_at,
-                jetzt(&t.geaendert_at),
-                t.felder.erinnerung,
-                t.felder.regel,
-                t.felder.serie,
-                t.felder.vorkommen,
-            ],
-        )?;
+                params![
+                    t.uuid,
+                    t.kalender_uuid,
+                    t.felder.titel,
+                    t.felder.beschreibung,
+                    t.felder.ort,
+                    t.felder.beginn,
+                    t.felder.ende,
+                    t.felder.ganztags,
+                    t.felder.rrule,
+                    t.felder.rrule_bis,
+                    t.felder.exdates,
+                    t.papierkorb_at,
+                    jetzt(&t.geaendert_at),
+                    t.felder.erinnerung,
+                    t.felder.regel,
+                    t.felder.serie,
+                    t.felder.vorkommen,
+                ],
+            )?;
 
-        self.vielleicht_merken(protokoll, &Art::Termin, &t.uuid, Was::Da)
+            self.vielleicht_merken(protokoll, &Art::Termin, &t.uuid, Was::Da)
+        })
     }
 
     pub fn termin(&self, uuid: &str) -> Ergebnis<Option<Termin>> {
@@ -513,10 +519,11 @@ impl Speicher {
     // --- Kontakte --------------------------------------------------------
 
     pub fn kontakt_schreiben(&self, k: &Kontakt, protokoll: Protokoll) -> Ergebnis<()> {
-        // `matrix_id`/`meshtastic_id` bleiben als Spalten aus Stand 1 stehen,
-        // werden aber nicht mehr geschrieben: Die Wege tragen die Kennungen.
-        self.db().execute(
-            "INSERT INTO kontakte (uuid, anzeigename, wege, foto_abdruck,
+        self.am_stueck(|| {
+            // `matrix_id`/`meshtastic_id` bleiben als Spalten aus Stand 1 stehen,
+            // werden aber nicht mehr geschrieben: Die Wege tragen die Kennungen.
+            self.db().execute(
+                "INSERT INTO kontakte (uuid, anzeigename, wege, foto_abdruck,
                                    papierkorb_at, geaendert_at, geprueft)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT (uuid) DO UPDATE SET
@@ -525,18 +532,19 @@ impl Speicher {
                 papierkorb_at = excluded.papierkorb_at,
                 geaendert_at = excluded.geaendert_at,
                 geprueft = excluded.geprueft",
-            params![
-                k.uuid,
-                k.anzeigename,
-                serde_json::to_string(&k.wege).unwrap_or_else(|_| "[]".into()),
-                k.foto,
-                k.papierkorb_at,
-                jetzt(&k.geaendert_at),
-                serde_json::to_string(&k.geprueft).unwrap_or_else(|_| "[]".into()),
-            ],
-        )?;
+                params![
+                    k.uuid,
+                    k.anzeigename,
+                    serde_json::to_string(&k.wege).unwrap_or_else(|_| "[]".into()),
+                    k.foto,
+                    k.papierkorb_at,
+                    jetzt(&k.geaendert_at),
+                    serde_json::to_string(&k.geprueft).unwrap_or_else(|_| "[]".into()),
+                ],
+            )?;
 
-        self.vielleicht_merken(protokoll, &Art::Kontakt, &k.uuid, Was::Da)
+            self.vielleicht_merken(protokoll, &Art::Kontakt, &k.uuid, Was::Da)
+        })
     }
 
     pub fn kontakt(&self, uuid: &str) -> Ergebnis<Option<Kontakt>> {
@@ -597,23 +605,25 @@ impl Speicher {
     ///
     /// @return ob es die Sache ueberhaupt gab
     pub fn papierkorb(&self, art: &Art, schluessel: &str, protokoll: Protokoll) -> Ergebnis<bool> {
-        let Some((tabelle, spalte)) = tabelle(art) else {
-            return Ok(false);
-        };
+        self.am_stueck(|| {
+            let Some((tabelle, spalte)) = tabelle(art) else {
+                return Ok(false);
+            };
 
-        let getroffen = self.db().execute(
-            &format!(
-                "UPDATE {tabelle} SET papierkorb_at = ?1, geaendert_at = ?1
+            let getroffen = self.db().execute(
+                &format!(
+                    "UPDATE {tabelle} SET papierkorb_at = ?1, geaendert_at = ?1
                  WHERE {spalte} = ?2 AND papierkorb_at IS NULL"
-            ),
-            params![Utc::now().to_rfc3339(), schluessel],
-        )?;
+                ),
+                params![Utc::now().to_rfc3339(), schluessel],
+            )?;
 
-        if getroffen > 0 {
-            self.vielleicht_merken(protokoll, art, schluessel, Was::Papierkorb)?;
-        }
+            if getroffen > 0 {
+                self.vielleicht_merken(protokoll, art, schluessel, Was::Papierkorb)?;
+            }
 
-        Ok(getroffen > 0)
+            Ok(getroffen > 0)
+        })
     }
 
     /// Aus dem Papierkorb zurueck.
@@ -623,22 +633,24 @@ impl Speicher {
         schluessel: &str,
         protokoll: Protokoll,
     ) -> Ergebnis<bool> {
-        let Some((tabelle, spalte)) = tabelle(art) else {
-            return Ok(false);
-        };
+        self.am_stueck(|| {
+            let Some((tabelle, spalte)) = tabelle(art) else {
+                return Ok(false);
+            };
 
-        let getroffen = self.db().execute(
-            &format!(
+            let getroffen = self.db().execute(
+                &format!(
                 "UPDATE {tabelle} SET papierkorb_at = NULL, geaendert_at = ?1 WHERE {spalte} = ?2"
             ),
-            params![Utc::now().to_rfc3339(), schluessel],
-        )?;
+                params![Utc::now().to_rfc3339(), schluessel],
+            )?;
 
-        if getroffen > 0 {
-            self.vielleicht_merken(protokoll, art, schluessel, Was::Da)?;
-        }
+            if getroffen > 0 {
+                self.vielleicht_merken(protokoll, art, schluessel, Was::Da)?;
+            }
 
-        Ok(getroffen > 0)
+            Ok(getroffen > 0)
+        })
     }
 
     /// Endgueltig fort.
@@ -648,43 +660,45 @@ impl Speicher {
     /// Sache fuer nie dagewesen und spielt sie zurueck. Das ist der eine
     /// Fall, in dem "nichts getroffen" trotzdem etwas zu melden hat.
     pub fn loeschen(&self, art: &Art, schluessel: &str, protokoll: Protokoll) -> Ergebnis<bool> {
-        let getroffen = if matches!(art, Art::Notizanhang) {
-            /*
-             * EIN ANHANG HAT EINEN ZWEITEILIGEN SCHLUESSEL -- Mappe und Pfad.
-             * `tabelle()` liefert Tabelle und EINE Spalte; das passt fuer
-             * alles andere und fuer ihn nicht.
-             *
-             * Ohne diesen Zweig fiele er in `Ok(false)` und liesse sich nie
-             * loeschen: Der Grabstein von drueben kaeme bei jedem Lauf
-             * wieder, und die Zuordnung bliebe stehen -- ein Bild im Text,
-             * das drueben laengst geloest ist.
-             */
-            let Some((mappe, pfad)) = schluessel.split_once('|') else {
-                return Ok(false);
+        self.am_stueck(|| {
+            let getroffen = if matches!(art, Art::Notizanhang) {
+                /*
+                 * EIN ANHANG HAT EINEN ZWEITEILIGEN SCHLUESSEL -- Mappe und Pfad.
+                 * `tabelle()` liefert Tabelle und EINE Spalte; das passt fuer
+                 * alles andere und fuer ihn nicht.
+                 *
+                 * Ohne diesen Zweig fiele er in `Ok(false)` und liesse sich nie
+                 * loeschen: Der Grabstein von drueben kaeme bei jedem Lauf
+                 * wieder, und die Zuordnung bliebe stehen -- ein Bild im Text,
+                 * das drueben laengst geloest ist.
+                 */
+                let Some((mappe, pfad)) = schluessel.split_once('|') else {
+                    return Ok(false);
+                };
+
+                self.db().execute(
+                    "DELETE FROM anhaenge WHERE mappe = ?1 AND pfad = ?2",
+                    params![mappe, pfad],
+                )?
+            } else {
+                let Some((tabelle, spalte)) = tabelle(art) else {
+                    return Ok(false);
+                };
+
+                self.db().execute(
+                    &format!("DELETE FROM {tabelle} WHERE {spalte} = ?1"),
+                    params![schluessel],
+                )?
             };
 
-            self.db().execute(
-                "DELETE FROM anhaenge WHERE mappe = ?1 AND pfad = ?2",
-                params![mappe, pfad],
-            )?
-        } else {
-            let Some((tabelle, spalte)) = tabelle(art) else {
-                return Ok(false);
-            };
+            // Angenommenes nur, wenn es wirklich etwas loeschte -- sonst liefe
+            // ein Grabstein zwischen drei Geraeten ewig im Kreis.
+            if getroffen > 0 || !matches!(protokoll, Protokoll::Von(_)) {
+                self.vielleicht_merken(protokoll, art, schluessel, Was::Fort)?;
+            }
 
-            self.db().execute(
-                &format!("DELETE FROM {tabelle} WHERE {spalte} = ?1"),
-                params![schluessel],
-            )?
-        };
-
-        // Angenommenes nur, wenn es wirklich etwas loeschte -- sonst liefe
-        // ein Grabstein zwischen drei Geraeten ewig im Kreis.
-        if getroffen > 0 || !matches!(protokoll, Protokoll::Von(_)) {
-            self.vielleicht_merken(protokoll, art, schluessel, Was::Fort)?;
-        }
-
-        Ok(getroffen > 0)
+            Ok(getroffen > 0)
+        })
     }
 
     fn vielleicht_merken(

@@ -60,7 +60,7 @@ pub struct ServerGegenstelle {
     adressbuch: Option<Adressbuch>,
     /// uuid → wie das Foto aufgeht, aus dem Ziehen.
     fotos: Mutex<HashMap<String, AnhangInfo>>,
-    /// Verschluesselte Kontakte, die dieses Geraet nicht lesen konnte.
+    /// Verschluesselte Eintraege, fuer die hier der Schluessel fehlt.
     verpasst: AtomicUsize,
     /// Fuer verschluesselte Projektnamen (docs/plan-projektchat-e2e.md, 3c):
     /// Sie gehen mit dem Projektschluessel auf, den projektchat.rs holt.
@@ -144,16 +144,38 @@ impl ServerGegenstelle {
 
     /// Der Geraeteschluessel, der einen Eintrag unterschrieb: ein eigenes
     /// Geraet -- oder das eines Mitglieds, das in eine Freigabe schrieb
-    /// (`von_name`).
-    async fn unterschrift(&self, buch: &Adressbuch, e: &Eintrag) -> Option<String> {
-        let geraet = e.felder.get("geraet").and_then(Value::as_i64)?;
+    /// (`von_name`). `None`: keiner. Ein Fehler: gerade nicht zu erfahren --
+    /// er haelt den Lauf an, denn rueckte die Marke weiter, kaeme der Eintrag
+    /// nie wieder.
+    async fn unterschrift(
+        &self,
+        buch: &Adressbuch,
+        e: &Eintrag,
+        verz: &mut crate::projektchat::Verzeichnisse<'_>,
+    ) -> Result<Option<String>, OpenanyError> {
+        let Some(geraet) = e.felder.get("geraet").and_then(Value::as_i64) else {
+            return Ok(None);
+        };
         if let Some(ed) = buch.geraete.get(&geraet) {
-            return Some(ed.clone());
+            return Ok(Some(ed.clone()));
         }
-        let name = e.text("von_name")?;
-        crate::projektchat::Verzeichnisse::mit(self.hubgeraet(), &self.client)
-            .ed25519(name, geraet)
+        let Some(name) = e.text("von_name") else {
+            return Ok(None);
+        };
+        verz.pruefschluessel(name, geraet)
             .await
+            .map_err(OpenanyError::Unlesbar)
+    }
+
+    /// Wechselte der Schluessel dieser Freigabe, nachdem dieser Lauf sie
+    /// holte? Dann geht der Eintrag erst beim naechsten Lauf auf.
+    fn neuer_als(&self, f: &Freigabe, e: &Eintrag) -> bool {
+        let neuer = crate::projektchat::fassung_von(e.felder.get("version"))
+            > f.schluessel.aktuell_fassung();
+        if neuer {
+            self.verpasst.fetch_add(1, Ordering::Relaxed);
+        }
+        neuer
     }
 
     /// Mit den bekannten Schluesseln verschluesselter Inhalte (7b).
@@ -277,8 +299,8 @@ impl ServerGegenstelle {
         self
     }
 
-    /// Wie viele verschluesselte Kontakte ungelesen blieben, weil hier der
-    /// Konto-Schluessel fehlt.
+    /// Wie viele verschluesselte Eintraege ungelesen blieben, weil hier der
+    /// Schluessel fehlt.
     pub fn verpasst(&self) -> usize {
         self.verpasst.load(Ordering::Relaxed)
     }
@@ -381,6 +403,7 @@ impl Gegenstelle for ServerGegenstelle {
         let mut delta = self.client.delta(seit).await?;
         let mut aus = Vec::with_capacity(delta.eintraege.len());
         let mut karte: Option<HashMap<String, String>> = None;
+        let mut verz = crate::projektchat::Verzeichnisse::mit(self.hubgeraet(), &self.client);
         for mut e in delta.eintraege {
             // Ein Projekt mit verschluesseltem Namen: hier oeffnen. Geht er
             // nicht auf (noch keine Kiste), steht „…" da statt eines leeren Namens.
@@ -445,29 +468,18 @@ impl Gegenstelle for ServerGegenstelle {
                 };
                 let freigabe = e.text("freigabe").map(str::to_string);
                 if let (Art::Notiz, Some(fu)) = (&e.art, freigabe) {
-                    if let Some(f) = self.freigaben.iter().find(|f| f.uuid == fu) {
-                        let von = e.text("von_name").map(str::to_string).or_else(|| {
-                            self.zustand
-                                .as_ref()
-                                .and_then(|z| crate::direktpost::mein_name(z))
-                        });
-                        let geraet = e.felder.get("geraet").and_then(Value::as_i64);
+                    // Eben erst geteilt oder neu verschlossen: beim naechsten Lauf.
+                    let Some(f) = self.freigaben.iter().find(|f| f.uuid == fu) else {
+                        self.verpasst.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    };
+                    if !self.neuer_als(f, &e) {
                         let version = e.felder.get("version").and_then(Value::as_u64);
                         let v = openany_direktpost::Verschluesselt {
                             inhalt: e.text("inhalt").unwrap_or_default().to_string(),
                             signatur: e.text("signatur").unwrap_or_default().to_string(),
                         };
-                        let ed = match (&von, geraet) {
-                            (Some(name), Some(g)) => {
-                                crate::projektchat::Verzeichnisse::mit(
-                                    self.hubgeraet(),
-                                    &self.client,
-                                )
-                                .ed25519(name, g)
-                                .await
-                            }
-                            _ => None,
-                        };
+                        let ed = self.unterschrift(buch, &e, &mut verz).await?;
                         if let (Some(ed), Some(version)) = (ed, version) {
                             if let Some(n) = mappenteilen::notiz_auf(
                                 &f.uuid,
@@ -508,7 +520,13 @@ impl Gegenstelle for ServerGegenstelle {
             }
             let kalender = kalenderschloss::ist_verschluesselt(&e);
             if !kalender && !adressbuch::ist_verschluesselt(&e) {
-                aus.push(e);
+                // Lesbar kommt vom Server nur, was keinen Inhalt traegt:
+                // Loeschungen, Papierkorb und Projekte. Einen lesbaren Kontakt
+                // oder eine lesbare Notiz hat kein eigenes Geraet geschrieben
+                // -- sonst tauschte der Server hier Schluessel und Texte aus.
+                if e.was != Was::Da || matches!(&e.art, Art::Unbekannt(a) if a == "project") {
+                    aus.push(e);
+                }
                 continue;
             }
             let Some(buch) = &self.adressbuch else {
@@ -529,7 +547,8 @@ impl Gegenstelle for ServerGegenstelle {
                         Art::Kalender => buch.kalender_oeffnen(&e),
                         _ => buch.termin_oeffnen(&e),
                     },
-                    Some(f) => match self.unterschrift(buch, &e).await {
+                    Some(f) if self.neuer_als(f, &e) => None,
+                    Some(f) => match self.unterschrift(buch, &e, &mut verz).await? {
                         Some(ed) => match e.art {
                             Art::Kalender => {
                                 kalenderschloss::kalender_oeffnen_mit(&f.schluessel, &ed, &e)
@@ -553,20 +572,26 @@ impl Gegenstelle for ServerGegenstelle {
         if let Some(t) = self.notiztexte.lock().expect("notiztexte").get(zk_id) {
             return Ok(t.clone());
         }
-        self.client.notiztext(zk_id).await
+        // Der Text steht im verschluesselten Eintrag. Einen einzeln geholten
+        // hat niemand unterschrieben.
+        Err(OpenanyError::Unlesbar(
+            "This note did not arrive encrypted.".into(),
+        ))
+    }
+
+    /// Nur mit Konto-Schluessel. Er fehlt, solange dieses Geraet auf Freigabe
+    /// wartet -- oder wenn sich die Geraeteliste gerade nicht holen liess.
+    fn nimmt_an(&self) -> bool {
+        self.adressbuch.is_some()
     }
 
     async fn anwenden(&self, eintraege: &[Eintrag]) -> Result<Vec<Ergebnis>, OpenanyError> {
         let Some(buch) = &self.adressbuch else {
-            // Ohne Konto-Schluessel keine Dateien, Bilder, Alben: Der Server
-            // nimmt sie nur verschluesselt, und unterwegs waeren
-            // ihre Namen lesbar.
-            let ohne: Vec<Eintrag> = eintraege
-                .iter()
-                .filter(|e| !(dateischloss::ist_dateiart(&e.art) && e.was == Was::Da))
-                .cloned()
-                .collect();
-            return self.client.anwenden(&ohne).await;
+            // Ohne Konto-Schluessel waere alles lesbar unterwegs
+            // (`nimmt_an` haelt den Lauf schon vorher ab).
+            return Err(OpenanyError::Unlesbar(
+                "This device has no account key yet.".into(),
+            ));
         };
         let mut aus = Vec::with_capacity(eintraege.len());
         for e in eintraege {
@@ -650,7 +675,11 @@ impl Gegenstelle for ServerGegenstelle {
         match self.foto(uuid) {
             Some(info) => openany_direktpost::anhang_oeffnen(&bytes, &info)
                 .map_err(|e| OpenanyError::Unlesbar(e.to_string())),
-            None => Ok(bytes),
+            // Ohne Schluessel aus dem Kontakt: von wem das Bild ist, weiss
+            // niemand.
+            None => Err(OpenanyError::Unlesbar(
+                "This photo did not arrive encrypted.".into(),
+            )),
         }
     }
 

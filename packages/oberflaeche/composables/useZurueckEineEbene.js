@@ -23,8 +23,13 @@ export function useZurueckEineEbene(tiefe, hoch) {
     // Über den Pfad nach oben gesprungen: die übersprungenen Einträge abräumen.
     if (liegen > soll) {
       const zuviel = liegen - soll;
+      const oben = history.state?.dialog === name(liegen);
       while (liegen > soll) abmelden(name(liegen--));
-      history.go(-zuviel);
+      // Liegt noch ein Dialog darüber (die Mappe wurde darin gelöscht), räumt
+      // er selbst seinen Eintrag ab, und die App springt über die Ebenen
+      // darunter hinweg (App.vue, `lebt`). Beides zusammen mit einem eigenen
+      // Sprung ginge zu weit zurück und verließe die Ansicht.
+      if (oben) history.go(-zuviel);
     }
   };
   const onPopstate = () => {

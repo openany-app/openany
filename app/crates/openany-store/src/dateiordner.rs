@@ -27,14 +27,27 @@
 //! | --           | neu                | neu im Ordner                         |
 //!
 //! Geschrieben wird nie halb: erst in eine Zwischendatei daneben, dann
-//! umbenannt. **Ein fehlender Ordner ist kein leerer** -- ist er nicht da
-//! (Stick ab, umbenannt), wird nichts abgeglichen.
+//! umbenannt. Vorher sieht jeder Schritt nach, ob die Datei im Ordner noch so
+//! aussieht wie beim Lesen; hat inzwischen jemand gespeichert, wartet sie auf
+//! den naechsten Durchlauf.
+//!
+//! **Ein fehlender Ordner ist kein leerer** -- ist er nicht da (Stick ab,
+//! umbenannt) oder nicht lesbar, wird nichts abgeglichen. Dasselbe gilt fuer
+//! einen leeren ohne die Merkdatei [`MERKDATEI`]: So sieht die Stelle aus, an
+//! der sonst ein Laufwerk haengt.
+//!
+//! **Ein Hindernis bei einer Datei haelt die anderen nicht auf.** Sie behaelt
+//! ihren bisherigen Stand und kommt beim naechsten Durchlauf wieder dran.
 
 use crate::{Datei, Ergebnis, Inhalte, Protokoll, Speicher, SpeicherFehler};
 use rusqlite::params;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use unicode_normalization::UnicodeNormalization;
+
+/// Liegt versteckt in jedem verbundenen Ordner und sagt: Das ist er wirklich.
+const MERKDATEI: &str = ".openany-ordner";
 
 /// Ein Ordner auf diesem Computer, verbunden mit einem Bereich.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,6 +103,8 @@ pub struct Bericht {
     pub neue_ordner: Vec<(String, Option<String>)>,
     /// Inhalte, die hier fehlen und erst geholt werden müssen: (Abdruck, Größe).
     pub fehlt: Vec<(String, u64)>,
+    /// Was sich im Ordner nicht schreiben, umbenennen oder lesen liess.
+    pub fehler: Vec<String>,
 }
 
 impl Bericht {
@@ -203,15 +218,33 @@ pub fn scannen(
 
     let mut scan = Scan::default();
     let mut offen = vec![(paar.ordner.clone(), String::new())];
+    let fehlt = || SpeicherFehler::OrdnerFehlt(paar.ordner.to_string_lossy().to_string());
     while let Some((dir, rel)) = offen.pop() {
-        let Ok(eintraege) = std::fs::read_dir(&dir) else {
-            if !rel.is_empty() {
-                scan.beschaeftigt.insert(rel);
+        // Nicht lesbar heisst nicht leer: Sonst gaelte alles darin als
+        // geloescht.
+        let Ok(eintraege) =
+            std::fs::read_dir(&dir).and_then(|e| e.collect::<std::io::Result<Vec<_>>>())
+        else {
+            if rel.is_empty() {
+                return Err(fehlt());
             }
+            scan.beschaeftigt.insert(rel);
             continue;
         };
-        for e in eintraege.flatten() {
+        for e in eintraege {
             let name = e.file_name().to_string_lossy().to_string();
+            // iCloud hat den Inhalt ausgelagert; die Datei selbst gibt es noch.
+            if let Some(n) = name
+                .strip_prefix('.')
+                .and_then(|n| n.strip_suffix(".icloud"))
+            {
+                scan.beschaeftigt.insert(if rel.is_empty() {
+                    n.to_string()
+                } else {
+                    format!("{rel}/{n}")
+                });
+                continue;
+            }
             let relpfad = if rel.is_empty() {
                 name
             } else {
@@ -219,8 +252,14 @@ pub fn scannen(
             };
             // Verknüpfungen nicht folgen: eine auf einen Elternordner liefe
             // im Kreis.
-            let Ok(meta) = std::fs::symlink_metadata(e.path()) else {
-                continue;
+            let meta = match std::fs::symlink_metadata(e.path()) {
+                Ok(m) => m,
+                Err(f) => {
+                    if f.kind() != std::io::ErrorKind::NotFound {
+                        scan.beschaeftigt.insert(relpfad);
+                    }
+                    continue;
+                }
             };
             if meta.is_dir() {
                 if ausnahmen.trifft(&relpfad, true) {
@@ -262,10 +301,50 @@ pub fn scannen(
                     groesse,
                     mtime,
                 });
+            } else if bekannt.contains_key(relpfad.as_str()) {
+                scan.beschaeftigt.insert(relpfad);
             }
         }
     }
+    if !stand.is_empty()
+        && scan.funde.is_empty()
+        && scan.beschaeftigt.is_empty()
+        && !paar.ordner.join(MERKDATEI).exists()
+    {
+        return Err(fehlt());
+    }
     Ok(scan)
+}
+
+/// Ist der Ordner gerade nicht zu gebrauchen: fort, nicht lesbar, oder leer,
+/// obwohl er es nicht sein sollte (siehe [`MERKDATEI`])?
+pub fn ordner_fehlt(paar: &Ordnerpaar, stand: &[Stand]) -> bool {
+    match std::fs::read_dir(&paar.ordner) {
+        Ok(mut e) => !stand.is_empty() && e.next().is_none(),
+        Err(_) => true,
+    }
+}
+
+/// Unter welchem Schluessel zwei Pfade derselbe sind.
+///
+/// Ein „ü“ gibt es in Unicode als ein Zeichen und als „u“ mit Punkten; der
+/// Mac schreibt oft das zweite, Android und Windows das erste. Fuer Menschen
+/// (und fuer das Dateisystem des Macs) ist es derselbe Name. Unter macOS und
+/// Windows zaehlt auch Gross/klein nicht.
+fn schluessel(relpfad: &str) -> String {
+    let n: String = relpfad.nfc().collect();
+    if cfg!(any(target_os = "macos", windows)) {
+        n.to_lowercase()
+    } else {
+        n
+    }
+}
+
+fn mit_nummer(name: &str, n: usize) -> String {
+    match name.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => format!("{s} ({n}).{e}"),
+        _ => format!("{name} ({n})"),
+    }
 }
 
 /// `Rechnung.pdf` → `Rechnung (Konflikt, Mac, 2026-11-10 21-30).pdf`
@@ -302,10 +381,28 @@ fn pfadteil_fuer(name: &str, windows: bool) -> String {
         .chars()
         .map(|c| match c {
             '/' | '\0' => '_',
-            '\\' | ':' if windows => '_',
+            '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*' if windows => '_',
+            c if windows && c.is_control() => '_',
             c => c,
         })
         .collect();
+    // Windows schneidet Punkte und Leerzeichen am Ende ab und haelt ein paar
+    // Namen fuer Geraete.
+    let teil = if windows && !matches!(teil.as_str(), "" | "." | "..") {
+        let kurz = teil.trim_end_matches(['.', ' ']);
+        let stamm = kurz.split('.').next().unwrap_or("").to_ascii_uppercase();
+        let geraet = matches!(stamm.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+            || (stamm.len() == 4
+                && (stamm.starts_with("COM") || stamm.starts_with("LPT"))
+                && stamm.ends_with(|c: char| c.is_ascii_digit()));
+        if geraet {
+            format!("_{kurz}")
+        } else {
+            kurz.to_string()
+        }
+    } else {
+        teil
+    };
     match teil.as_str() {
         "" => "_".into(),
         "." | ".." => format!("_{teil}"),
@@ -325,9 +422,52 @@ struct Lauf<'a> {
     /// relpfad → uuid der Ordner in openany.
     ordner: HashMap<String, Option<String>>,
     neu_stand: BTreeMap<String, Stand>,
+    /// Die Dateien im Ordner, wie sie beim Lesen waren -- und wie dieser
+    /// Durchlauf sie seither selbst veraendert hat: Groesse und Zeit.
+    platte: HashMap<String, (u64, i64)>,
+    /// Umbenennungen, deren Ziel noch belegt war.
+    nachholen: Vec<(String, String)>,
+}
+
+/// Was unter diesem Pfad liegt; `None`: nichts. Was keine Datei ist, gleicht
+/// nie einer gelesenen.
+fn jetzt_dort(pfad: &Path) -> std::io::Result<Option<(u64, i64)>> {
+    match std::fs::symlink_metadata(pfad) {
+        Ok(m) if m.is_file() => Ok(Some((m.len(), mtime_ms(&m)))),
+        Ok(_) => Ok(Some((0, i64::MIN))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 impl Lauf<'_> {
+    /// Liegt im Ordner noch, was beim Lesen dort lag (oder nichts)?
+    fn wie_gelesen(&self, relpfad: &str) -> std::io::Result<bool> {
+        Ok(jetzt_dort(&self.ziel(relpfad))? == self.platte.get(relpfad).copied())
+    }
+
+    /// Geschrieben oder umbenannt: So liegt es jetzt dort.
+    fn platte_neu(&mut self, relpfad: &str) -> (u64, i64) {
+        let da = jetzt_dort(&self.ziel(relpfad))
+            .ok()
+            .flatten()
+            .unwrap_or((0, 0));
+        self.platte.insert(relpfad.to_string(), da);
+        da
+    }
+
+    /// Ein Hindernis im Dateisystem vermerken statt abzubrechen. `false`: Der
+    /// Schritt gelang nicht.
+    fn nachsichtig(&mut self, relpfad: &str, e: Ergebnis<bool>) -> Ergebnis<bool> {
+        match e {
+            Err(SpeicherFehler::Datei(f)) => {
+                self.bericht.fehler.push(format!("{relpfad}: {f}"));
+                Ok(false)
+            }
+            e => e,
+        }
+    }
+
     fn ziel(&self, relpfad: &str) -> PathBuf {
         relpfad
             .split('/')
@@ -345,7 +485,7 @@ impl Lauf<'_> {
             .speicher
             .dateien_im_ordner(&self.paar.zone, eltern.as_deref())?
             .into_iter()
-            .find(|d| d.ist_ordner && d.name.to_lowercase() == name.to_lowercase());
+            .find(|d| d.ist_ordner && schluessel(&d.name) == schluessel(name));
         let uuid = match vorhanden {
             Some(d) => d.uuid,
             None => {
@@ -381,18 +521,20 @@ impl Lauf<'_> {
         Ok(Some(uuid))
     }
 
-    /// Ein freier Name in openany neben `relpfad`.
-    fn freier_name(&self, eltern: Option<&str>, name: &str) -> Ergebnis<String> {
+    /// Ein freier Name in openany neben `relpfad`; `ausser` darf ihn haben.
+    fn freier_name(
+        &self,
+        eltern: Option<&str>,
+        name: &str,
+        ausser: Option<&str>,
+    ) -> Ergebnis<String> {
         let mut kandidat = name.to_string();
         let mut n = 2;
         while self
             .speicher
-            .dateiname_vergeben(&self.paar.zone, eltern, &kandidat, None)?
+            .dateiname_vergeben(&self.paar.zone, eltern, &kandidat, ausser)?
         {
-            kandidat = match name.rsplit_once('.') {
-                Some((s, e)) if !s.is_empty() => format!("{s} ({n}).{e}"),
-                _ => format!("{name} ({n})"),
-            };
+            kandidat = mit_nummer(name, n);
             n += 1;
         }
         Ok(kandidat)
@@ -436,22 +578,44 @@ impl Lauf<'_> {
     }
 
     /// Den Inhalt einer Datei aus openany in den Ordner schreiben -- erst
-    /// daneben, dann umbenannt. Fehlt der Inhalt hier, steht er im Bericht.
-    fn hinaus(&mut self, d: &Datei, relpfad: &str) -> Ergebnis<()> {
+    /// daneben, dann umbenannt. `false`: noch nicht -- der Inhalt fehlt hier
+    /// (dann steht er im Bericht), oder am Ziel liegt etwas anderes. Nur mit
+    /// `ersetzen` darf dort die gelesene Fassung derselben Datei liegen.
+    fn hinaus(&mut self, d: &Datei, relpfad: &str, ersetzen: bool) -> Ergebnis<bool> {
+        if !ersetzen && self.platte.contains_key(relpfad) {
+            return Ok(false);
+        }
         let abdruck = d.abdruck.clone().unwrap_or_default();
         let quelle = self.inhalte.pfad(&abdruck).filter(|p| p.is_file());
         let Some(quelle) = quelle else {
             self.bericht.fehlt.push((abdruck, d.groesse));
-            return Ok(());
+            return Ok(false);
         };
         let ziel = self.ziel(relpfad);
         let dir = ziel.parent().expect("below the folder").to_path_buf();
         std::fs::create_dir_all(&dir)?;
-        let zwischen = dir.join(format!(".{}.openany-tmp", name_von(relpfad)));
-        let _ = std::fs::remove_file(&zwischen);
-        reflink_copy::reflink_or_copy(&quelle, &zwischen)?;
-        std::fs::rename(&zwischen, &ziel)?;
-        let meta = std::fs::metadata(&ziel)?;
+        // Kurz und ohne den Namen der Datei: Der darf so lang sein, wie das
+        // Dateisystem es erlaubt.
+        let zwischen = dir.join(format!(".{}.openany-tmp", uuid::Uuid::new_v4().simple()));
+        let geschrieben = reflink_copy::reflink_or_copy(&quelle, &zwischen)
+            .map(|_| ())
+            .and_then(|()| {
+                // Unmittelbar vor dem Umbenennen: Das Schreiben kann gedauert haben.
+                if !self.wie_gelesen(relpfad)? {
+                    std::fs::remove_file(&zwischen)?;
+                    return Ok(false);
+                }
+                std::fs::rename(&zwischen, &ziel).map(|()| true)
+            });
+        match geschrieben {
+            Ok(true) => {}
+            Ok(false) => return Ok(false),
+            Err(e) => {
+                let _ = std::fs::remove_file(&zwischen);
+                return Err(e.into());
+            }
+        }
+        let (groesse, mtime) = self.platte_neu(relpfad);
         self.bericht.hinaus += 1;
         self.neu_stand.insert(
             relpfad.to_string(),
@@ -460,48 +624,178 @@ impl Lauf<'_> {
                 uuid: d.uuid.clone(),
                 ist_ordner: false,
                 abdruck,
-                groesse: meta.len(),
-                mtime: mtime_ms(&meta),
+                groesse,
+                mtime,
             },
         );
-        Ok(())
+        Ok(true)
     }
 
-    fn umbenennen(&mut self, von: &str, nach: &str) -> Ergebnis<()> {
+    /// Im Ordner umbenennen. `false`: noch nicht -- am Ziel liegt etwas, oder
+    /// die Datei hat sich eben veraendert.
+    fn umbenennen(&mut self, von: &str, nach: &str) -> Ergebnis<bool> {
         let ziel = self.ziel(nach);
+        let selbst = schluessel(von) == schluessel(nach);
+        if !self.wie_gelesen(von)? || (!selbst && jetzt_dort(&ziel)?.is_some()) {
+            return Ok(false);
+        }
         std::fs::create_dir_all(ziel.parent().expect("below the folder"))?;
         std::fs::rename(self.ziel(von), &ziel)?;
+        self.platte.remove(von);
+        self.platte_neu(nach);
         self.bericht.hinaus += 1;
-        Ok(())
+        Ok(true)
     }
 
     /// Im Ordner in den Papierkorb des Systems.
-    fn weg(&mut self, relpfad: &str) {
-        if (self.wegwerfen)(&self.ziel(relpfad)).is_ok() {
-            self.bericht.hinaus += 1;
+    fn weg(&mut self, relpfad: &str) -> Ergebnis<bool> {
+        if !self.wie_gelesen(relpfad)? {
+            return Ok(false);
         }
+        (self.wegwerfen)(&self.ziel(relpfad))?;
+        self.platte.remove(relpfad);
+        self.bericht.hinaus += 1;
+        Ok(true)
     }
 
     /// Die Fassung aus dem Ordner als Konfliktkopie: im Ordner umbenannt und
     /// als eigene Datei in openany.
-    fn konflikt(&mut self, f: &Fund) -> Ergebnis<()> {
-        let name = konfliktname(name_von(&f.relpfad), self.geraet, chrono::Local::now());
+    fn konflikt(&mut self, f: &Fund) -> Ergebnis<bool> {
+        let name = pfadteil(&konfliktname(
+            name_von(&f.relpfad),
+            self.geraet,
+            chrono::Local::now(),
+        ));
         let eltern = eltern_von(&f.relpfad);
         let eltern_uuid = self.app_ordner(eltern)?;
-        let name = self.freier_name(eltern_uuid.as_deref(), &name)?;
+        let name = self.freier_name(eltern_uuid.as_deref(), &name, None)?;
         let neu = if eltern.is_empty() {
             name
         } else {
             format!("{eltern}/{name}")
         };
-        self.umbenennen(&f.relpfad, &neu)?;
-        let kopie = Fund {
+        if !self.umbenennen(&f.relpfad, &neu)? {
+            return Ok(false);
+        }
+        let mtime = self.platte[&neu].1;
+        self.neu_herein(&Fund {
             relpfad: neu,
+            mtime,
             ..f.clone()
-        };
-        self.neu_herein(&kopie)?;
+        })?;
         self.bericht.konflikte += 1;
+        Ok(true)
+    }
+
+    /// Im Ordner und in openany derselbe Inhalt: merken -- und die Datei im
+    /// Ordner nachziehen, wenn sie in openany woanders liegt.
+    fn gleichauf(&mut self, d: &Fund, a: &Datei, r: &str) -> Ergebnis<()> {
+        if r != d.relpfad {
+            let e = self.umbenennen(&d.relpfad, r);
+            if self.nachsichtig(r, e)? {
+                let mtime = self.platte[r].1;
+                self.merken(
+                    &Fund {
+                        relpfad: r.to_string(),
+                        mtime,
+                        ..d.clone()
+                    },
+                    &a.uuid,
+                );
+                return Ok(());
+            }
+        }
+        self.merken(d, &a.uuid);
+        if r != d.relpfad {
+            self.nachholen.push((d.relpfad.clone(), r.to_string()));
+        }
         Ok(())
+    }
+
+    /// Umbenennen, was vorhin nicht ging, weil am Ziel noch die Datei lag, die
+    /// selbst erst umziehen musste. Tauschen zwei ihre Namen, bleiben im
+    /// Ordner die alten; der Inhalt gleicht sich trotzdem ab.
+    fn nachholen(&mut self) -> Ergebnis<()> {
+        loop {
+            let offen = std::mem::take(&mut self.nachholen);
+            let vorher = offen.len();
+            for (von, nach) in offen {
+                let e = self.umbenennen(&von, &nach);
+                if !self.nachsichtig(&nach, e)? {
+                    self.nachholen.push((von, nach));
+                } else if let Some(mut s) = self.neu_stand.remove(&von) {
+                    s.mtime = self.platte[&nach].1;
+                    s.relpfad = nach.clone();
+                    self.neu_stand.insert(nach, s);
+                }
+            }
+            if self.nachholen.is_empty() || self.nachholen.len() == vorher {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Einen leeren Ordner entfernen. Was das System selbst hineinlegt, zaehlt
+    /// nicht als Inhalt.
+    fn ordner_weg(&self, relpfad: &str) -> bool {
+        const NEBENSACHEN: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
+        let dir = self.ziel(relpfad);
+        let Ok(Ok(namen)) = std::fs::read_dir(&dir).map(|e| {
+            e.map(|e| Ok(e?.file_name()))
+                .collect::<std::io::Result<Vec<_>>>()
+        }) else {
+            return false;
+        };
+        if !namen.iter().all(|n| NEBENSACHEN.iter().any(|x| n == x)) {
+            return false;
+        }
+        for n in namen {
+            let _ = std::fs::remove_file(dir.join(n));
+        }
+        std::fs::remove_dir(dir).is_ok()
+    }
+
+    /// Eine Datei, die beim letzten Mal auf beiden Seiten gleich war und es
+    /// im Ordner noch gibt. `false`: Es bleibt beim bisherigen Stand.
+    fn bekannte(&mut self, s: &Stand, d: &Fund, a: Option<(&str, &Datei)>) -> Ergebnis<bool> {
+        let disk_neu = d.abdruck != s.abdruck;
+        let Some((r, a)) = a else {
+            if disk_neu {
+                self.neu_herein(d)?;
+                return Ok(true);
+            }
+            return self.weg(&s.relpfad);
+        };
+        if a.abdruck.as_deref() == Some(d.abdruck.as_str()) {
+            self.gleichauf(d, a, r)?;
+            return Ok(true);
+        }
+        let app_neu = a.abdruck.as_deref() != Some(s.abdruck.as_str());
+        if disk_neu && app_neu {
+            return Ok(self.konflikt(d)? && self.hinaus(a, r, false)?);
+        }
+        if disk_neu {
+            let mut neu = a.clone();
+            neu.abdruck = Some(d.abdruck.clone());
+            neu.groesse = d.groesse;
+            neu.geaendert_at = String::new();
+            self.speicher.datei_schreiben(&neu, Protokoll::Merken)?;
+            self.bericht.herein += 1;
+            self.gleichauf(d, a, r)?;
+            return Ok(true);
+        }
+        if !self.hinaus(a, &s.relpfad, true)? {
+            return Ok(false);
+        }
+        let (groesse, mtime) = self.platte[&s.relpfad];
+        let jetzt = Fund {
+            abdruck: a.abdruck.clone().unwrap_or_default(),
+            groesse,
+            mtime,
+            ..d.clone()
+        };
+        self.gleichauf(&jetzt, a, r)?;
+        Ok(true)
     }
 }
 
@@ -552,6 +846,9 @@ impl Speicher {
 
     /// Trennen. Dateien bleiben, wo sie sind -- im Ordner und in openany.
     pub fn dateiordner_trennen(&self, id: i64) -> Ergebnis<()> {
+        if let Some(p) = self.dateiordner()?.into_iter().find(|p| p.id == id) {
+            let _ = std::fs::remove_file(p.ordner.join(MERKDATEI));
+        }
         self.db()
             .execute("DELETE FROM dateiordner WHERE id = ?1", params![id])?;
         self.db()
@@ -580,30 +877,101 @@ impl Speicher {
         Ok(liste)
     }
 
-    /// Was in openany im Bereich liegt, nach Pfad vom Bereich an -- ohne
-    /// Papierkorb und ohne, was unter eine Ausnahme fällt.
+    /// Was in openany im Bereich liegt, nach dem Pfad, den es im Ordner hat
+    /// -- ohne Papierkorb und ohne, was unter eine Ausnahme fällt.
+    ///
+    /// Liegt es dort schon in anderer Schreibweise ([`schluessel`]), gilt die
+    /// des Ordners. Nur Gross/klein einer bekannten Datei nicht: Das hat
+    /// jemand in openany umbenannt, und der Ordner zieht nach. Tragen zwei
+    /// Dateien denselben Namen (auf zwei Geraeten angelegt), bekommt die
+    /// zweite im Ordner eine Nummer.
     fn bereich(
         &self,
         paar: &Ordnerpaar,
         ausnahmen: &Ausnahmen,
+        stand: &[Stand],
+        funde: &[Fund],
     ) -> Ergebnis<BTreeMap<String, Datei>> {
+        let vorher: HashMap<&str, &str> = stand
+            .iter()
+            .map(|s| (s.uuid.as_str(), s.relpfad.as_str()))
+            .collect();
+        let genau: BTreeSet<&str> = funde.iter().map(|f| f.relpfad.as_str()).collect();
+        let aehnlich: HashMap<String, &str> = funde
+            .iter()
+            .map(|f| (schluessel(&f.relpfad), f.relpfad.as_str()))
+            .collect();
+        let im_ordner = |pfad: String, d: &Datei| -> String {
+            if genau.contains(pfad.as_str()) {
+                return pfad;
+            }
+            match aehnlich.get(&schluessel(&pfad)) {
+                Some(da)
+                    if d.ist_ordner
+                        || !vorher.contains_key(d.uuid.as_str())
+                        || pfad.nfc().eq(da.nfc()) =>
+                {
+                    da.to_string()
+                }
+                _ => pfad,
+            }
+        };
+
         let mut alle = BTreeMap::new();
-        let mut offen = vec![(paar.wurzel.clone(), String::new())];
-        while let Some((eltern, rel)) = offen.pop() {
-            for d in self.dateien_im_ordner(&paar.zone, eltern.as_deref())? {
-                let teil = pfadteil(&d.name);
-                let relpfad = if rel.is_empty() {
-                    teil
+        // Je Pfad alle Ordner, die dort liegen: Zwei gleichen Namens sind im
+        // Ordner einer.
+        let mut offen = BTreeMap::from([(String::new(), vec![paar.wurzel.clone()])]);
+        while let Some((rel, eltern)) = offen.pop_first() {
+            let unter = |teil: &str| {
+                if rel.is_empty() {
+                    teil.to_string()
                 } else {
                     format!("{rel}/{teil}")
-                };
-                if ausnahmen.trifft(&relpfad, d.ist_ordner) {
+                }
+            };
+            let mut inhalt = Vec::new();
+            for e in &eltern {
+                inhalt.extend(self.dateien_im_ordner(&paar.zone, e.as_deref())?);
+            }
+            let mut hier: Vec<(String, Datei)> = inhalt
+                .into_iter()
+                .map(|d| (im_ordner(unter(&pfadteil(&d.name)), &d), d))
+                .filter(|(r, d)| !ausnahmen.trifft(r, d.ist_ordner))
+                .collect();
+            // Den Namen behaelt, wer ihn im Ordner schon hat.
+            hier.sort_by_key(|(r, d)| {
+                (
+                    !d.ist_ordner,
+                    vorher.get(d.uuid.as_str()) != Some(&r.as_str()),
+                    d.uuid.clone(),
+                )
+            });
+            let namen: BTreeSet<String> = hier.iter().map(|(r, _)| schluessel(r)).collect();
+            let mut vergeben: BTreeSet<String> = BTreeSet::new();
+            for (mut r, d) in hier {
+                if d.ist_ordner {
+                    offen
+                        .entry(r.clone())
+                        .or_default()
+                        .push(Some(d.uuid.clone()));
+                    vergeben.insert(schluessel(&r));
+                    alle.entry(r).or_insert(d);
                     continue;
                 }
-                if d.ist_ordner {
-                    offen.push((Some(d.uuid.clone()), relpfad.clone()));
+                if vergeben.contains(&schluessel(&r)) {
+                    let name = name_von(&r).to_string();
+                    let mut n = 2;
+                    r = loop {
+                        let k = unter(&mit_nummer(&name, n));
+                        let s = schluessel(&k);
+                        if !namen.contains(&s) && !vergeben.contains(&s) {
+                            break im_ordner(k, &d);
+                        }
+                        n += 1;
+                    };
                 }
-                alle.insert(relpfad, d);
+                vergeben.insert(schluessel(&r));
+                alle.insert(r, d);
             }
         }
         Ok(alle)
@@ -638,7 +1006,7 @@ impl Speicher {
         }
         let ausnahmen = Ausnahmen::lesen(&paar.ordner);
         let stand = self.dateiordner_stand(paar.id)?;
-        let app = self.bereich(paar, &ausnahmen)?;
+        let app = self.bereich(paar, &ausnahmen, &stand, &scan.funde)?;
         let app_uuid: HashMap<&str, (&str, &Datei)> = app
             .iter()
             .map(|(r, d)| (d.uuid.as_str(), (r.as_str(), d)))
@@ -656,6 +1024,13 @@ impl Speicher {
             bericht: Bericht::default(),
             ordner: HashMap::from([(String::new(), paar.wurzel.clone())]),
             neu_stand: BTreeMap::new(),
+            platte: scan
+                .funde
+                .iter()
+                .filter(|f| !f.ist_ordner)
+                .map(|f| (f.relpfad.clone(), (f.groesse, f.mtime)))
+                .collect(),
+            nachholen: Vec::new(),
         };
         for (r, d) in &app {
             if d.ist_ordner {
@@ -665,6 +1040,7 @@ impl Speicher {
         // Was dieser Durchlauf schon erledigt hat -- auf beiden Seiten.
         let mut disk_erledigt: BTreeSet<String> = BTreeSet::new();
         let mut app_erledigt: BTreeSet<String> = BTreeSet::new();
+        let mut schon_dort: BTreeSet<String> = BTreeSet::new();
         // Im Ordner verschwunden, in openany unverändert: vielleicht nur
         // umbenannt (dann taucht der Abdruck anderswo neu auf).
         let mut verschwunden: Vec<&Stand> = Vec::new();
@@ -687,8 +1063,13 @@ impl Speicher {
             if let Some(a) = app.get(&f.relpfad) {
                 if !a.ist_ordner && bekannte.contains(a.uuid.as_str()) {
                     disk_erledigt.insert(f.relpfad.clone());
-                    if a.abdruck.as_deref() != Some(f.abdruck.as_str()) {
-                        lauf.konflikt(f)?;
+                    if a.abdruck.as_deref() == Some(f.abdruck.as_str()) {
+                        // Auf beiden Seiten dorthin umbenannt.
+                        lauf.merken(f, &a.uuid);
+                        schon_dort.insert(a.uuid.clone());
+                    } else {
+                        let e = lauf.konflikt(f);
+                        lauf.nachsichtig(&f.relpfad, e)?;
                     }
                 }
             }
@@ -696,86 +1077,52 @@ impl Speicher {
 
         // 1. Dateien, die beim letzten Mal auf beiden Seiten gleich waren.
         for s in stand.iter().filter(|s| !s.ist_ordner) {
+            if schon_dort.contains(&s.uuid) {
+                app_erledigt.insert(s.uuid.clone());
+                // Dort inzwischen veraendert? Dann ist es eine neue Datei.
+                if !beschaeftigt(&s.relpfad)
+                    && disk
+                        .get(s.relpfad.as_str())
+                        .is_some_and(|f| f.abdruck == s.abdruck)
+                {
+                    disk_erledigt.insert(s.relpfad.clone());
+                    let e = lauf.weg(&s.relpfad);
+                    lauf.nachsichtig(&s.relpfad, e)?;
+                }
+                continue;
+            }
             if beschaeftigt(&s.relpfad) {
                 lauf.neu_stand.insert(s.relpfad.clone(), s.clone());
                 disk_erledigt.insert(s.relpfad.clone());
                 app_erledigt.insert(s.uuid.clone());
                 continue;
             }
-            let d = disk.get(s.relpfad.as_str()).copied();
             let a = app_uuid.get(s.uuid.as_str()).copied();
-            if d.is_some() {
-                disk_erledigt.insert(s.relpfad.clone());
-            }
             if a.is_some() {
                 app_erledigt.insert(s.uuid.clone());
             }
-            let disk_neu = d.is_some_and(|d| d.abdruck != s.abdruck);
-            let app_neu = a.is_some_and(|(_, a)| a.abdruck.as_deref() != Some(s.abdruck.as_str()));
-            let verschoben = a.is_some_and(|(r, _)| r != s.relpfad);
-            match (d, a) {
-                (None, None) => {}
+            let e = match (disk.get(s.relpfad.as_str()).copied(), a) {
+                (None, None) => continue,
                 (None, Some((r, a))) => {
-                    if app_neu {
-                        lauf.hinaus(a, r)?;
-                    } else {
+                    if a.abdruck.as_deref() == Some(s.abdruck.as_str()) {
                         verschwunden.push(s);
+                        continue;
                     }
+                    lauf.hinaus(a, r, false)
                 }
-                (Some(d), None) => {
-                    if disk_neu {
-                        lauf.neu_herein(d)?;
-                    } else {
-                        lauf.weg(&s.relpfad);
-                    }
+                (Some(d), a) => {
+                    disk_erledigt.insert(s.relpfad.clone());
+                    lauf.bekannte(s, d, a)
                 }
-                (Some(d), Some((r, a))) => {
-                    if disk_neu && app_neu {
-                        lauf.konflikt(d)?;
-                        lauf.hinaus(a, r)?;
-                    } else if disk_neu {
-                        let mut neu = a.clone();
-                        neu.abdruck = Some(d.abdruck.clone());
-                        neu.groesse = d.groesse;
-                        neu.geaendert_at = String::new();
-                        self.datei_schreiben(&neu, Protokoll::Merken)?;
-                        lauf.bericht.herein += 1;
-                        if verschoben {
-                            lauf.umbenennen(&s.relpfad, r)?;
-                            let meta = std::fs::metadata(lauf.ziel(r))?;
-                            lauf.merken(
-                                &Fund {
-                                    relpfad: r.to_string(),
-                                    mtime: mtime_ms(&meta),
-                                    ..d.clone()
-                                },
-                                &a.uuid,
-                            );
-                        } else {
-                            lauf.merken(d, &a.uuid);
-                        }
-                    } else if app_neu {
-                        if verschoben {
-                            lauf.weg(&s.relpfad);
-                        }
-                        lauf.hinaus(a, r)?;
-                    } else if verschoben {
-                        lauf.umbenennen(&s.relpfad, r)?;
-                        let meta = std::fs::metadata(lauf.ziel(r))?;
-                        lauf.merken(
-                            &Fund {
-                                relpfad: r.to_string(),
-                                mtime: mtime_ms(&meta),
-                                ..d.clone()
-                            },
-                            &a.uuid,
-                        );
-                    } else {
-                        lauf.merken(d, &a.uuid);
-                    }
-                }
+            };
+            if !lauf.nachsichtig(&s.relpfad, e)? {
+                lauf.neu_stand
+                    .entry(s.relpfad.clone())
+                    .or_insert_with(|| s.clone());
             }
         }
+
+        lauf.nachholen()?;
 
         // 2. Neu im Ordner.
         for f in scan.funde.iter().filter(|f| !f.ist_ordner) {
@@ -790,8 +1137,10 @@ impl Speicher {
                     if a.abdruck.as_deref() == Some(f.abdruck.as_str()) {
                         lauf.merken(f, &a.uuid);
                     } else {
-                        lauf.konflikt(f)?;
-                        lauf.hinaus(a, &f.relpfad)?;
+                        let e = lauf
+                            .konflikt(f)
+                            .and_then(|ok| Ok(ok && lauf.hinaus(a, &f.relpfad, false)?));
+                        lauf.nachsichtig(&f.relpfad, e)?;
                     }
                     continue;
                 }
@@ -802,7 +1151,8 @@ impl Speicher {
                 let (_, a) = app_uuid[s.uuid.as_str()];
                 let mut neu = a.clone();
                 neu.eltern = lauf.app_ordner(eltern_von(&f.relpfad))?;
-                neu.name = lauf.freier_name(neu.eltern.as_deref(), name_von(&f.relpfad))?;
+                neu.name =
+                    lauf.freier_name(neu.eltern.as_deref(), name_von(&f.relpfad), Some(&a.uuid))?;
                 neu.geaendert_at = String::new();
                 self.datei_schreiben(&neu, Protokoll::Merken)?;
                 lauf.bericht.herein += 1;
@@ -814,6 +1164,11 @@ impl Speicher {
 
         // 3. Im Ordner gelöscht, in openany unverändert: Papierkorb.
         for s in verschwunden {
+            // Seit dem Lesen wieder da: beim nächsten Durchlauf ansehen.
+            if !matches!(jetzt_dort(&lauf.ziel(&s.relpfad)), Ok(None)) {
+                lauf.neu_stand.insert(s.relpfad.clone(), s.clone());
+                continue;
+            }
             if self.datei_papierkorb(&s.uuid, Protokoll::Merken)? {
                 lauf.bericht.herein += 1;
             }
@@ -824,20 +1179,60 @@ impl Speicher {
             if a.ist_ordner || app_erledigt.contains(&a.uuid) || beschaeftigt(r) {
                 continue;
             }
-            lauf.hinaus(a, r)?;
+            let e = lauf.hinaus(a, r, false);
+            lauf.nachsichtig(r, e)?;
         }
 
-        // 5. Ordner. Neue im Ordner kommen nach openany, neue in openany in
-        // den Ordner. Verschwundene: in openany in den Papierkorb, wenn nichts
-        // mehr darin liegt; im Ordner entfernt, wenn er leer ist.
+        // 5. Ordner, die tiefsten zuerst. In openany geloescht oder umbenannt:
+        // Ihr Inhalt ist oben schon weg oder umgezogen, der leere Ordner geht.
+        // Im Ordner geloescht: in openany in den Papierkorb, wenn nichts mehr
+        // darin liegt. Danach kommen neue herein und hinaus.
+        let mut alte_ordner: Vec<&Stand> = stand.iter().filter(|s| s.ist_ordner).collect();
+        alte_ordner.sort_by_key(|s| std::cmp::Reverse(s.relpfad.matches('/').count()));
+        let mut erledigt: BTreeSet<&str> = BTreeSet::new();
+        for s in alte_ordner {
+            let rel = s.relpfad.as_str();
+            if beschaeftigt(rel) {
+                lauf.neu_stand.insert(s.relpfad.clone(), s.clone());
+                continue;
+            }
+            match (disk.contains_key(rel), app.get(rel)) {
+                // Kam oben etwas Neues hinein, steht er wieder in `ordner`.
+                (true, None) if !lauf.ordner.contains_key(rel) => {
+                    erledigt.insert(rel);
+                    if lauf.ordner_weg(rel) {
+                        lauf.bericht.hinaus += 1;
+                    } else {
+                        lauf.neu_stand.insert(s.relpfad.clone(), s.clone());
+                    }
+                }
+                (false, Some(a))
+                    if a.uuid == s.uuid
+                        && self
+                            .dateien_im_ordner(&paar.zone, Some(&s.uuid))?
+                            .is_empty() =>
+                {
+                    erledigt.insert(rel);
+                    self.datei_papierkorb(&s.uuid, Protokoll::Merken)?;
+                    lauf.bericht.herein += 1;
+                    lauf.neu_stand.remove(rel);
+                }
+                _ => {}
+            }
+        }
         for f in scan.funde.iter().filter(|f| f.ist_ordner) {
-            if !beschaeftigt(&f.relpfad) {
+            if !erledigt.contains(f.relpfad.as_str()) && !beschaeftigt(&f.relpfad) {
                 lauf.app_ordner(&f.relpfad)?;
             }
         }
         for (r, a) in &app {
-            if a.ist_ordner && !beschaeftigt(r) {
-                std::fs::create_dir_all(lauf.ziel(r))?;
+            if !a.ist_ordner || erledigt.contains(r.as_str()) || beschaeftigt(r) {
+                continue;
+            }
+            let e = std::fs::create_dir_all(lauf.ziel(r))
+                .map(|()| true)
+                .map_err(Into::into);
+            if lauf.nachsichtig(r, e)? {
                 lauf.neu_stand.entry(r.clone()).or_insert_with(|| Stand {
                     relpfad: r.clone(),
                     uuid: a.uuid.clone(),
@@ -846,29 +1241,6 @@ impl Speicher {
                     groesse: 0,
                     mtime: 0,
                 });
-            }
-        }
-        let mut alte_ordner: Vec<&Stand> = stand.iter().filter(|s| s.ist_ordner).collect();
-        alte_ordner.sort_by_key(|s| std::cmp::Reverse(s.relpfad.matches('/').count()));
-        for s in alte_ordner {
-            if beschaeftigt(&s.relpfad) {
-                lauf.neu_stand.insert(s.relpfad.clone(), s.clone());
-                continue;
-            }
-            let auf_platte = disk.contains_key(s.relpfad.as_str());
-            let in_app = app_uuid.contains_key(s.uuid.as_str());
-            if !auf_platte
-                && in_app
-                && self
-                    .dateien_im_ordner(&paar.zone, Some(&s.uuid))?
-                    .is_empty()
-            {
-                self.datei_papierkorb(&s.uuid, Protokoll::Merken)?;
-                lauf.bericht.herein += 1;
-                lauf.neu_stand.remove(&s.relpfad);
-            } else if auf_platte && !in_app && std::fs::remove_dir(lauf.ziel(&s.relpfad)).is_ok() {
-                lauf.bericht.hinaus += 1;
-                lauf.neu_stand.remove(&s.relpfad);
             }
         }
 
@@ -891,6 +1263,10 @@ impl Speicher {
                     s.mtime
                 ],
             )?;
+        }
+        let merkdatei = paar.ordner.join(MERKDATEI);
+        if !merkdatei.exists() {
+            let _ = std::fs::write(&merkdatei, b"");
         }
         Ok(lauf.bericht)
     }
@@ -975,7 +1351,7 @@ mod tests {
         fn app(&self) -> BTreeMap<String, String> {
             let a = self
                 .speicher
-                .bereich(&self.paar, &Ausnahmen::aus(std::iter::empty()))
+                .bereich(&self.paar, &Ausnahmen::aus(std::iter::empty()), &[], &[])
                 .unwrap();
             a.into_iter()
                 .filter(|(_, d)| !d.ist_ordner)
@@ -1013,7 +1389,7 @@ mod tests {
 
         fn app_datei(&self, rel: &str) -> Datei {
             self.speicher
-                .bereich(&self.paar, &Ausnahmen::aus(std::iter::empty()))
+                .bereich(&self.paar, &Ausnahmen::aus(std::iter::empty()), &[], &[])
                 .unwrap()
                 .remove(rel)
                 .unwrap()
@@ -1314,5 +1690,305 @@ mod tests {
         let n = konfliktname("Rechnung.pdf", "Mac", t);
         assert!(n.starts_with("Rechnung (Konflikt, Mac, ") && n.ends_with(").pdf"));
         assert!(konfliktname("LIESMICH", "Mac", t).starts_with("LIESMICH (Konflikt"));
+    }
+
+    /// Ein Durchlauf, der mit dem Lesen scheitern darf.
+    fn liest(p: &Probe) -> Ergebnis<Scan> {
+        let stand = p.speicher.dateiordner_stand(p.paar.id).unwrap();
+        scannen(&p.paar, &stand, &p.inhalte, Duration::ZERO)
+    }
+
+    fn gleiche_ab(p: &Probe, scan: &Scan) -> Bericht {
+        p.speicher
+            .dateiordner_abgleichen(
+                &p.paar,
+                scan,
+                &p.inhalte,
+                &|x| fs::remove_file(x),
+                &|_| "application/pdf".into(),
+                "Mac",
+            )
+            .unwrap()
+    }
+
+    fn umbenannt(p: &Probe, uuid: &str, name: &str) {
+        let mut d = p.speicher.datei(uuid).unwrap().unwrap();
+        d.name = name.into();
+        p.speicher.datei_schreiben(&d, Protokoll::Merken).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ein_unlesbarer_ordner_loescht_nichts() {
+        use std::os::unix::fs::PermissionsExt;
+        let p = Probe::neu();
+        p.schreiben("a.pdf", "eins");
+        p.schreiben("Akte/b.pdf", "zwei");
+        p.lauf();
+        let vorher = p.app();
+        let sperren = |rel: &str, modus: u32| {
+            fs::set_permissions(p.ordner.join(rel), fs::Permissions::from_mode(modus)).unwrap()
+        };
+
+        sperren("", 0o000);
+        let ganz = liest(&p);
+        sperren("", 0o755);
+        assert!(matches!(ganz, Err(SpeicherFehler::OrdnerFehlt(_))));
+
+        sperren("Akte", 0o000);
+        p.lauf();
+        sperren("Akte", 0o755);
+        assert_eq!(p.app(), vorher);
+        assert!(!p.lauf().etwas_getan());
+    }
+
+    /// Das Laufwerk ist ab, an seiner Stelle liegt ein leerer Ordner.
+    #[test]
+    fn ein_leerer_ordner_ohne_merkdatei_loescht_nichts() {
+        let p = Probe::neu();
+        p.schreiben("a.pdf", "eins");
+        p.lauf();
+        fs::remove_dir_all(&p.ordner).unwrap();
+        fs::create_dir(&p.ordner).unwrap();
+        assert!(matches!(liest(&p), Err(SpeicherFehler::OrdnerFehlt(_))));
+        assert!(ordner_fehlt(
+            &p.paar,
+            &p.speicher.dateiordner_stand(p.paar.id).unwrap()
+        ));
+        assert_eq!(p.app().len(), 1);
+    }
+
+    /// Selbst geleert: Das ist wirklich geloescht.
+    #[test]
+    fn die_letzte_datei_laesst_sich_im_ordner_loeschen() {
+        let p = Probe::neu();
+        p.schreiben("a.pdf", "eins");
+        p.lauf();
+        fs::remove_file(p.ordner.join("a.pdf")).unwrap();
+        p.lauf();
+        assert!(p.app().is_empty());
+    }
+
+    #[test]
+    fn was_waehrend_des_abgleichs_gespeichert_wird_bleibt() {
+        let p = Probe::neu();
+        p.schreiben("a.pdf", "eins");
+        p.schreiben("b.pdf", "zwei");
+        p.lauf();
+        p.app_inhalt(&p.app_datei("a.pdf").uuid, "vom Tablet");
+        p.speicher
+            .datei_papierkorb(&p.app_datei("b.pdf").uuid, Protokoll::Merken)
+            .unwrap();
+        let scan = liest(&p).unwrap();
+        p.schreiben("a.pdf", "eben hier gespeichert");
+        p.schreiben("b.pdf", "auch eben gespeichert");
+        gleiche_ab(&p, &scan);
+        assert_eq!(p.platte()["a.pdf"], "eben hier gespeichert");
+        assert_eq!(p.platte()["b.pdf"], "auch eben gespeichert");
+
+        // Beim naechsten Mal: beide Fassungen.
+        assert_eq!(p.lauf().konflikte, 1);
+        let app = p.app();
+        assert_eq!(app["a.pdf"], "vom Tablet");
+        assert_eq!(app["b.pdf"], "auch eben gespeichert");
+        assert!(app.values().any(|t| t == "eben hier gespeichert"));
+        assert_eq!(p.platte(), app);
+    }
+
+    #[test]
+    fn umlaute_sind_in_jeder_schreibweise_derselbe_name() {
+        let p = Probe::neu();
+        p.schreiben("U\u{308}bung/A\u{308}pfel.pdf", "vom Mac");
+        let ordner = uuid::Uuid::new_v4().to_string();
+        p.speicher
+            .datei_schreiben(
+                &Datei {
+                    uuid: ordner.clone(),
+                    zone: "documents".into(),
+                    ist_ordner: true,
+                    name: "\u{dc}bung".into(),
+                    ..Default::default()
+                },
+                Protokoll::Merken,
+            )
+            .unwrap();
+        p.app_neu(Some(&ordner), "\u{c4}pfel.pdf", "vom Tablet");
+        assert_eq!(p.lauf().konflikte, 1);
+        for _ in 0..3 {
+            assert!(!p.lauf().etwas_getan());
+        }
+        let texte: BTreeSet<String> = p.platte().into_values().collect();
+        assert_eq!(
+            texte,
+            BTreeSet::from(["vom Mac".to_string(), "vom Tablet".to_string()])
+        );
+        assert_eq!(p.app().len(), 2);
+        // Kein zweiter Ordner.
+        assert_eq!(
+            p.speicher
+                .dateien_im_ordner("documents", None)
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn gross_und_klein_umbenannt_zieht_im_ordner_nach() {
+        let p = Probe::neu();
+        p.schreiben("brief.pdf", "eins");
+        p.lauf();
+        umbenannt(&p, &p.app_datei("brief.pdf").uuid, "Brief.pdf");
+        p.lauf();
+        assert_eq!(p.platte(), karte(&[("Brief.pdf", "eins")]));
+        assert_eq!(p.app(), karte(&[("Brief.pdf", "eins")]));
+        assert!(!p.lauf().etwas_getan());
+    }
+
+    #[test]
+    fn zwei_dateien_gleichen_namens_liegen_beide_im_ordner() {
+        let p = Probe::neu();
+        p.app_neu(None, "a.pdf", "vom Tablet");
+        p.app_neu(None, "a.pdf", "vom Telefon");
+        p.lauf();
+        let platte = p.platte();
+        assert_eq!(
+            platte.keys().collect::<Vec<_>>(),
+            vec!["a (2).pdf", "a.pdf"]
+        );
+        assert_ne!(platte["a.pdf"], platte["a (2).pdf"]);
+        assert!(!p.lauf().etwas_getan());
+
+        // Auch, wenn schon zwei Ordner gleich heissen.
+        for name in ["von A", "von B"] {
+            let o = uuid::Uuid::new_v4().to_string();
+            p.speicher
+                .datei_schreiben(
+                    &Datei {
+                        uuid: o.clone(),
+                        zone: "documents".into(),
+                        ist_ordner: true,
+                        name: "Akte".into(),
+                        ..Default::default()
+                    },
+                    Protokoll::Merken,
+                )
+                .unwrap();
+            p.app_neu(Some(&o), "b.pdf", name);
+        }
+        p.lauf();
+        assert_eq!(p.platte().len(), 4);
+        assert!(!p.lauf().etwas_getan());
+        assert_eq!(p.platte().len(), 4);
+    }
+
+    /// Ein Name, den das Dateisystem nicht nimmt, haelt die anderen nicht auf.
+    #[test]
+    fn ein_hindernis_haelt_die_anderen_nicht_auf() {
+        let p = Probe::neu();
+        p.schreiben("a.pdf", "eins");
+        p.lauf();
+        p.app_neu(None, &"x".repeat(300), "zu langer Name");
+        p.app_inhalt(&p.app_datei("a.pdf").uuid, "in openany");
+        p.schreiben("a.pdf", "im Ordner");
+        let b = p.lauf();
+        assert_eq!((b.konflikte, b.fehler.len()), (1, 1));
+        for _ in 0..3 {
+            let b = p.lauf();
+            assert_eq!((b.konflikte, b.fehler.len()), (0, 1));
+        }
+        assert_eq!(p.platte().len(), 2);
+    }
+
+    #[test]
+    fn beide_seiten_gleich_geaendert_ist_kein_konflikt() {
+        let p = Probe::neu();
+        p.schreiben("a.pdf", "eins");
+        p.lauf();
+        p.schreiben("a.pdf", "zwei");
+        p.app_inhalt(&p.app_datei("a.pdf").uuid, "zwei");
+        assert!(!p.lauf().etwas_getan());
+        assert_eq!(p.platte(), karte(&[("a.pdf", "zwei")]));
+    }
+
+    /// a → b → c in einem Zug, und a und b getauscht: Nichts ueberschreibt
+    /// etwas anderes.
+    #[test]
+    fn umbenennen_im_kreis_verliert_nichts() {
+        let p = Probe::neu();
+        p.schreiben("a.pdf", "A");
+        p.schreiben("b.pdf", "B");
+        p.lauf();
+        let (a, b) = (p.app_datei("a.pdf").uuid, p.app_datei("b.pdf").uuid);
+        umbenannt(&p, &b, "c.pdf");
+        umbenannt(&p, &a, "b.pdf");
+        p.lauf();
+        assert_eq!(p.platte(), karte(&[("b.pdf", "A"), ("c.pdf", "B")]));
+
+        umbenannt(&p, &a, "c.pdf");
+        umbenannt(&p, &b, "b.pdf");
+        p.app_inhalt(&a, "A, vom Tablet");
+        p.schreiben("c.pdf", "B, im Ordner");
+        for _ in 0..3 {
+            p.lauf();
+        }
+        assert_eq!(
+            p.app(),
+            karte(&[("c.pdf", "A, vom Tablet"), ("b.pdf", "B, im Ordner")])
+        );
+        assert_eq!(
+            p.platte(),
+            karte(&[("b.pdf", "A, vom Tablet"), ("c.pdf", "B, im Ordner")])
+        );
+    }
+
+    #[test]
+    fn verschoben_und_am_alten_platz_neu_geschrieben() {
+        let p = Probe::neu();
+        p.schreiben("a.pdf", "eins");
+        p.lauf();
+        umbenannt(&p, &p.app_datei("a.pdf").uuid, "b.pdf");
+        fs::rename(p.ordner.join("a.pdf"), p.ordner.join("b.pdf")).unwrap();
+        p.schreiben("a.pdf", "ganz neu");
+        p.lauf();
+        let alles = karte(&[("a.pdf", "ganz neu"), ("b.pdf", "eins")]);
+        assert_eq!(p.app(), alles);
+        assert_eq!(p.platte(), alles);
+    }
+
+    #[test]
+    fn ordner_umbenennen_und_loeschen_in_beide_richtungen() {
+        let p = Probe::neu();
+        for o in ["Umbenannt", "In openany weg", "Im Ordner weg"] {
+            p.schreiben(&format!("{o}/x.pdf"), o);
+        }
+        p.lauf();
+        fs::write(p.ordner.join("Umbenannt/.DS_Store"), "x").unwrap();
+        umbenannt(&p, &p.app_datei("Umbenannt").uuid, "Neu");
+        p.speicher
+            .datei_papierkorb(&p.app_datei("In openany weg").uuid, Protokoll::Merken)
+            .unwrap();
+        fs::remove_dir_all(p.ordner.join("Im Ordner weg")).unwrap();
+        p.lauf();
+        for _ in 0..2 {
+            assert_eq!(p.app(), karte(&[("Neu/x.pdf", "Umbenannt")]));
+            assert_eq!(p.platte(), p.app());
+            let hier = p.speicher.dateien_im_ordner("documents", None).unwrap();
+            assert_eq!(hier.len(), 1, "{hier:?}");
+            for o in ["Umbenannt", "In openany weg", "Im Ordner weg"] {
+                assert!(!p.ordner.join(o).exists(), "{o}");
+            }
+            assert!(!p.lauf().etwas_getan());
+        }
+    }
+
+    #[test]
+    fn windows_namen() {
+        assert_eq!(pfadteil_fuer("a<b>\"c|d?*.pdf", true), "a_b__c_d__.pdf");
+        assert_eq!(pfadteil_fuer("Ende. ", true), "Ende");
+        assert_eq!(pfadteil_fuer("con.txt", true), "_con.txt");
+        assert_eq!(pfadteil_fuer("COM1", true), "_COM1");
+        assert_eq!(pfadteil_fuer("Conrad.pdf", true), "Conrad.pdf");
+        assert_eq!(pfadteil_fuer("...", true), "_");
     }
 }

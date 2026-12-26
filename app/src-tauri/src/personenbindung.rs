@@ -18,7 +18,9 @@ pub(crate) async fn pruefen(
     client: &OpenanyClient,
     name: &str,
 ) -> Result<Option<FernePerson>, String> {
-    openany_konto::personenbindung::pruefen(zustand, client, name).await
+    openany_konto::personenbindung::pruefen(zustand, client, name)
+        .await
+        .map_err(crate::fehler)
 }
 
 /// Nach dem Abgleich: die Personen-Id an die der eigenen Geraete angleichen

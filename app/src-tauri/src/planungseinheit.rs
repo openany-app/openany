@@ -21,7 +21,7 @@ use openany_nahbereich::{projektnah, Gastgeber, Mitglied};
 use serde_json::{json, Value};
 
 use crate::fehler;
-use crate::projektmerker::{auf_server, merken, merker};
+use crate::projektmerker::{auf_server, lesemarke, lesemarke_merken, merken, merker};
 use crate::{direktpost, projektchat, Zustand};
 
 /// Wer ich in diesem Projekt bin, und wer dabei ist.
@@ -168,7 +168,7 @@ fn als_hochgeladen(
     )
 }
 
-fn feld(id: &str) -> String {
+pub(crate) fn feld(id: &str) -> String {
     format!("planung:{id}")
 }
 
@@ -222,22 +222,54 @@ async fn hochladen_eine(
     als_hochgeladen(&*zustand.speicher.lock().await, projekt, &[e])
 }
 
+/// Einen Eintrag vom Server oeffnen. `None`: Er geht nicht auf, und spaeter
+/// auch nicht. Ein Fehler: Es laesst sich gerade nicht pruefen, wer schrieb.
+async fn eintrag_oeffnen(
+    p: &openany_direktpost::Kontoschluessel,
+    projekt: &str,
+    verz: &mut projektchat::Verzeichnisse<'_>,
+    w: &Value,
+) -> Result<Option<Eintrag>, String> {
+    let text = |k: &str| w.get(k).and_then(Value::as_str);
+    let (Some(kennung), Some(von), Some(geraet)) = (
+        text("kennung"),
+        text("von_name"),
+        w.get("geraet").and_then(Value::as_i64),
+    ) else {
+        return Ok(None);
+    };
+    let Some(ed) = verz.pruefschluessel(von, geraet).await? else {
+        return Ok(None);
+    };
+    let v = openany_direktpost::Verschluesselt {
+        inhalt: text("inhalt").unwrap_or_default().to_string(),
+        signatur: text("signatur").unwrap_or_default().to_string(),
+    };
+    Ok(openany_direktpost::projektfeld_oeffnen(
+        p,
+        projekt,
+        &feld(kennung),
+        projektchat::fassung(w),
+        &v,
+        &ed,
+    )
+    .ok()
+    .and_then(|roh| serde_json::from_str::<Eintrag>(&roh).ok())
+    .filter(|e| e.id == kennung))
+}
+
 /// Holen, was dort neu ist; dann hochladen, was dort fehlt oder aelter ist.
 pub(crate) async fn abgleichen(
     zustand: &Arc<Zustand>,
     client: &OpenanyClient,
     projekt: &str,
 ) -> Result<(), String> {
-    let Some(zeug) = schreibzeug(zustand, client, projekt).await? else {
+    let Some(mut zeug) = schreibzeug(zustand, client, projekt).await? else {
         return Ok(());
     };
-    let p = &zeug.p;
 
-    let mut marke = merker(&*zustand.speicher.lock().await, projekt, MARKE)
-        .get("folge")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
-    let mut verz = projektchat::Verzeichnisse::fuer_hub(zustand.as_ref(), client, projekt);
+    let mut marke = lesemarke(&*zustand.speicher.lock().await, projekt, MARKE, "folge");
+    let mut geholt = false;
     loop {
         let antwort = client
             .projekt_json(
@@ -254,79 +286,64 @@ pub(crate) async fn abgleichen(
         if seite.is_empty() {
             break;
         }
-        let mut gekommen = Vec::new();
+        // Wie im Chat: je Seite neu, und vor dem stehen bleiben, was sich nur
+        // gerade nicht lesen laesst (projektchat.rs).
+        let mut verz = projektchat::Verzeichnisse::fuer_hub(zustand.as_ref(), client, projekt);
+        let mut warten = false;
+        // Was aufging, mit der Marke davor.
+        let mut gekommen: Vec<(i64, Eintrag)> = Vec::new();
         for w in &seite {
-            marke = marke.max(w.get("folge").and_then(Value::as_i64).unwrap_or(0));
-            let (Some(kennung), Some(von), Some(geraet), Some(version)) = (
-                w.get("kennung").and_then(Value::as_str),
-                w.get("von_name").and_then(Value::as_str),
-                w.get("geraet").and_then(Value::as_i64),
-                w.get("version").and_then(Value::as_u64),
-            ) else {
-                continue;
-            };
-            let Some(ed) = verz.ed25519(von, geraet).await else {
-                continue;
-            };
-            let v = openany_direktpost::Verschluesselt {
-                inhalt: w
-                    .get("inhalt")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_string(),
-                signatur: w
-                    .get("signatur")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_string(),
-            };
-            let Ok(roh) = openany_direktpost::projektfeld_oeffnen(
-                p,
+            if !projektchat::traegt_fassung(
+                zustand,
+                client,
                 projekt,
-                &feld(kennung),
-                version as u32,
-                &v,
-                &ed,
-            ) else {
-                continue;
-            };
-            if let Ok(e) = serde_json::from_str::<Eintrag>(&roh) {
-                if e.id == kennung {
-                    gekommen.push(e);
+                &mut zeug.p,
+                &mut geholt,
+                projektchat::fassung(w),
+            )
+            .await
+            {
+                eprintln!("Board {projekt}: wartet auf den neuen Hub-Schluessel");
+                warten = true;
+                break;
+            }
+            match eintrag_oeffnen(&zeug.p, projekt, &mut verz, w).await {
+                Ok(e) => gekommen.extend(e.map(|e| (marke, e))),
+                Err(e) => {
+                    eprintln!("Board {projekt}: wartet: {e}");
+                    warten = true;
+                    break;
                 }
             }
+            marke = marke.max(w.get("folge").and_then(Value::as_i64).unwrap_or(0));
         }
         // Wie im Chat: Traegt die Liste einen Eintrag nicht, erst den Buergen
         // fragen (docs/plan-buergen.md).
-        let liste_offen = {
-            let speicher = zustand.speicher.lock().await;
-            let g = zustand.gastgeber.as_ref();
-            projektnah::lesen(&speicher, projekt)
-                .ok()
-                .and_then(|(_, liste, _)| {
-                    let person = |id: &str| g.person_von(id);
-                    gekommen
-                        .iter()
-                        .any(|e| !e.gilt(projekt, &liste, &person))
-                        .then_some(liste)
-                })
+        let g = zustand.gastgeber.as_ref();
+        let person = |id: &str| g.person_von(id);
+        let offen = |liste: &openany_nahbereich::Mitgliederliste| {
+            gekommen
+                .iter()
+                .position(|(_, e)| !e.gilt(projekt, liste, &person))
         };
-        if let Some(liste) = liste_offen {
-            crate::buergen::nachfragen(zustand, client, &liste).await;
+        let liste = projektnah::lesen(&*zustand.speicher.lock().await, projekt)?.1;
+        if offen(&liste).is_some() && !crate::buergen::nachfragen(zustand, client, &liste).await {
+            if let Some(n) = offen(&liste) {
+                eprintln!("Board {projekt}: wartet auf das Verzeichnis eines Mitglieds");
+                marke = gekommen[n].0;
+                gekommen.truncate(n);
+                warten = true;
+            }
         }
+        let gekommen: Vec<Eintrag> = gekommen.into_iter().map(|(_, e)| e).collect();
         {
             let speicher = zustand.speicher.lock().await;
-            projektnah::planung_eintraege_aufnehmen(
-                &speicher,
-                zustand.gastgeber.as_ref(),
-                projekt,
-                &gekommen,
-            )?;
+            projektnah::planung_eintraege_aufnehmen(&speicher, g, projekt, &gekommen)?;
             // Was vom Server kam, liegt dort -- in dieser Fassung.
             als_hochgeladen(&speicher, projekt, &gekommen.iter().collect::<Vec<_>>())?;
-            merken(&speicher, projekt, MARKE, json!({ "folge": marke }))?;
+            lesemarke_merken(&speicher, projekt, MARKE, "folge", marke)?;
         }
-        if seite.len() < 200 {
+        if warten || seite.len() < 200 {
             break;
         }
     }

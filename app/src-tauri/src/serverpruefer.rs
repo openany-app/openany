@@ -22,7 +22,10 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use openany_nahbereich::sitzungen::{ist_whiteboard, Ausweis, ServerAnfrage, ServerPruefer};
+use openany_client::OpenanyError;
+use openany_nahbereich::sitzungen::{
+    ist_whiteboard, Ausweis, Herkunft, ServerAnfrage, ServerPruefer,
+};
 use serde_json::Value;
 
 use crate::projektchat;
@@ -39,24 +42,85 @@ const MAPPE_GILT: Duration = Duration::from_secs(60);
 type Merker = HashMap<(String, String), (Instant, Option<String>)>;
 static GEMERKT: Mutex<Option<Merker>> = Mutex::new(None);
 
+/// (Projekt, Konto, Geraet) → (wann gefragt, darf noch mitschreiben).
+type Dabei = HashMap<(String, String, i64), (Instant, bool)>;
+static DABEI: Mutex<Option<Dabei>> = Mutex::new(None);
+
+/// Sagt der Server damit Nein -- oder war er nur nicht zu erreichen?
+fn abgelehnt(e: &OpenanyError) -> bool {
+    match e {
+        OpenanyError::NichtErlaubt(_) => true,
+        OpenanyError::Abgelehnt { status, .. } => status.is_client_error(),
+        _ => false,
+    }
+}
+
+/// Steht das Konto noch in der Mitgliederliste, und ist sein Geraet nicht
+/// zurueckgezogen? `None`: gerade nicht zu erfahren.
+async fn mitglied_und_geraet(h: &Herkunft) -> Option<bool> {
+    let zustand = GETEILT.get().cloned()?;
+    let client = projektchat::verbunden(&zustand).await.ok()?;
+    let p = match client
+        .projekt_json(&format!("/projects/{}", h.projekt), &[])
+        .await
+    {
+        Ok(p) => p,
+        Err(e) => return abgelehnt(&e).then_some(false),
+    };
+    if !ist_mitglied(&p, &h.konto) {
+        return Some(false);
+    }
+    let v = match direktpost::verzeichnis_vertraut(&zustand, &client, &h.konto).await {
+        Ok(v) => v,
+        Err(e) => return abgelehnt(&e).then_some(false),
+    };
+    Some(
+        v.geraete
+            .iter()
+            .any(|g| g.geraet == h.konto_geraet && g.aktiv && !g.abgelehnt),
+    )
+}
+
+fn ist_mitglied(projekt: &Value, name: &str) -> bool {
+    projekt
+        .get("members")
+        .and_then(Value::as_array)
+        .is_some_and(|l| {
+            l.iter()
+                .any(|m| m.get("name").and_then(Value::as_str) == Some(name))
+        })
+}
+
 /// Der Pfad einer eigenen Mappe, die in `projekt` zum Bearbeiten geteilt ist.
+/// Ist der Server nicht zu erreichen, gilt die letzte Antwort weiter.
 async fn geteilte_mappe(projekt: &str, freigabe: &str) -> Option<String> {
     let schluessel = (projekt.to_string(), freigabe.to_string());
-    if let Some((wann, pfad)) = GEMERKT
+    let gemerkt = GEMERKT
         .lock()
         .ok()
-        .and_then(|m| m.as_ref().and_then(|m| m.get(&schluessel).cloned()))
-    {
+        .and_then(|m| m.as_ref().and_then(|m| m.get(&schluessel).cloned()));
+    if let Some((wann, pfad)) = &gemerkt {
         if wann.elapsed() < MAPPE_GILT {
-            return pfad;
+            return pfad.clone();
         }
     }
-    let pfad = async {
-        let zustand = GETEILT.get().cloned()?;
-        let client = projektchat::verbunden(&zustand).await.ok()?;
-        let roh = client.projekt_json("/mappen-freigaben", &[]).await.ok()?;
-        let zum_bearbeiten = roh
-            .get("freigaben")?
+    let pfad = mappe_erfragen(projekt, freigabe)
+        .await
+        .unwrap_or_else(|| gemerkt.and_then(|(_, pfad)| pfad));
+    if let Ok(mut m) = GEMERKT.lock() {
+        m.get_or_insert_with(HashMap::new)
+            .insert(schluessel, (Instant::now(), pfad.clone()));
+    }
+    pfad
+}
+
+/// `None`: gerade nicht zu erfahren. `Some(None)`: nicht (mehr) geteilt.
+async fn mappe_erfragen(projekt: &str, freigabe: &str) -> Option<Option<String>> {
+    let zustand = GETEILT.get().cloned()?;
+    let client = projektchat::verbunden(&zustand).await.ok()?;
+    let roh = client.projekt_json("/mappen-freigaben", &[]).await.ok()?;
+    let geteilt = || {
+        roh.get("freigaben")?
             .as_array()?
             .iter()
             .find(|f| f.get("uuid").and_then(Value::as_str) == Some(freigabe))?
@@ -66,23 +130,19 @@ async fn geteilte_mappe(projekt: &str, freigabe: &str) -> Option<String> {
             .any(|p| {
                 p.get("projekt").and_then(Value::as_str) == Some(projekt)
                     && p.get("stufe").and_then(Value::as_str) == Some("edit")
-            });
-        if !zum_bearbeiten {
-            return None;
-        }
-        mappenteilen::eigene(&zustand, &client)
-            .await
-            .ok()?
+            })
+            .then_some(())
+    };
+    if geteilt().is_none() {
+        return Some(None);
+    }
+    let eigene = mappenteilen::eigene(&zustand, &client).await.ok()?;
+    Some(
+        eigene
             .into_iter()
             .find(|f| f.uuid == freigabe && f.art == "mappe")
-            .map(|f| f.pfad)
-    }
-    .await;
-    if let Ok(mut m) = GEMERKT.lock() {
-        m.get_or_insert_with(HashMap::new)
-            .insert(schluessel, (Instant::now(), pfad.clone()));
-    }
-    pfad
+            .map(|f| f.pfad),
+    )
 }
 
 /// Liegt die Notiz in dieser Mappe (oder darunter)?
@@ -118,6 +178,31 @@ impl ServerPruefer for ServerPruefen {
         }
     }
 
+    async fn noch_dabei(&self, notiz: &str, h: &Herkunft) -> bool {
+        if ist_whiteboard(notiz).is_none() && !self.hat(&h.projekt, &h.freigabe, notiz).await {
+            return false;
+        }
+        let schluessel = (h.projekt.clone(), h.konto.clone(), h.konto_geraet);
+        let gemerkt = DABEI
+            .lock()
+            .ok()
+            .and_then(|m| m.as_ref().and_then(|m| m.get(&schluessel).copied()));
+        if let Some((wann, ja)) = gemerkt {
+            if wann.elapsed() < MAPPE_GILT {
+                return ja;
+            }
+        }
+        // Nicht zu erfahren: die letzte Antwort, sonst die vom Beitritt.
+        let ja = mitglied_und_geraet(h)
+            .await
+            .unwrap_or_else(|| gemerkt.is_none_or(|(_, ja)| ja));
+        if let Ok(mut m) = DABEI.lock() {
+            m.get_or_insert_with(HashMap::new)
+                .insert(schluessel, (Instant::now(), ja));
+        }
+        ja
+    }
+
     async fn pruefen(&self, a: ServerAnfrage) -> Result<(String, String), String> {
         let w = &a.ausweis;
         if !zeit_gilt(w, jetzt_sekunden()) {
@@ -144,11 +229,7 @@ impl ServerPruefer for ServerPruefen {
             .projekt_json(&format!("/projects/{}", a.projekt), &[])
             .await
             .map_err(|e| e.to_string())?;
-        let mitglied = p.get("members").and_then(Value::as_array).is_some_and(|l| {
-            l.iter()
-                .any(|m| m.get("name").and_then(Value::as_str) == Some(w.name.as_str()))
-        });
-        if !mitglied {
+        if !ist_mitglied(&p, &w.name) {
             return Err("Not a member of this project.".into());
         }
         let ed = direktpost::aktives_geraet(&zustand, &client, &w.name, w.geraet)
@@ -165,6 +246,13 @@ impl ServerPruefer for ServerPruefen {
             &w.signatur,
         )
         .map_err(|_| "The identification does not match.".to_string())?;
+        // Frisch geprueft: Ein frueheres Nein gilt fuer die neue Sitzung nicht.
+        if let Ok(mut m) = DABEI.lock() {
+            m.get_or_insert_with(HashMap::new).insert(
+                (a.projekt.clone(), w.name.clone(), w.geraet),
+                (Instant::now(), true),
+            );
+        }
         Ok((format!("konto:{}", w.name), w.name.clone()))
     }
 

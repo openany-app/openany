@@ -340,6 +340,7 @@ pub(crate) async fn adresse_zum_abgleichen(zustand: &Zustand, fp: &str) -> Resul
         .await
         .as_ref()
         .and_then(|n| n.letzte_adresse(fp))
+        // Die Oberflaeche erkennt diesen Satz (shared/verbindungFehler.js).
         .ok_or_else(|| "Not found. Is openany open there and the device unlocked?".to_string())
 }
 

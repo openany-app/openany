@@ -80,12 +80,14 @@ pub trait Ausweisstelle: Send + Sync {
         raetsel: &str,
         loesung: &str,
         geraetename: &str,
+        ausweis: &str,
     ) -> Result<Angelegt, AnyidError>;
 
     async fn ausweis_tauschen(
         &self,
         geraetetoken: &str,
         geraetename: &str,
+        neu: &str,
     ) -> Result<Getauscht, AnyidError>;
 }
 
@@ -173,16 +175,18 @@ impl Ausweisstelle for AnyidClient {
         raetsel: &str,
         loesung: &str,
         geraetename: &str,
+        ausweis: &str,
     ) -> Result<Angelegt, AnyidError> {
-        AnyidClient::konto_anlegen(self, raetsel, loesung, geraetename).await
+        AnyidClient::konto_anlegen(self, raetsel, loesung, geraetename, ausweis).await
     }
 
     async fn ausweis_tauschen(
         &self,
         geraetetoken: &str,
         geraetename: &str,
+        neu: &str,
     ) -> Result<Getauscht, AnyidError> {
-        AnyidClient::ausweis_tauschen(self, geraetetoken, geraetename).await
+        AnyidClient::ausweis_tauschen(self, geraetetoken, geraetename, neu).await
     }
 }
 

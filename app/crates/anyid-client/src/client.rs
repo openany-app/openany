@@ -343,44 +343,67 @@ impl AnyidClient {
         Ok(pruefen(antwort).await?.json().await?)
     }
 
-    /// Mit geloestem Raetsel anlegen. Der Ausweis in der Antwort ist genau
-    /// einmal zu sehen.
+    /// Mit geloestem Raetsel anlegen. `ausweis` hat das Geraet selbst erzeugt
+    /// ([`crate::ausweis_erzeugen`]) und schon abgelegt; hinaus geht nur der
+    /// Abdruck. Es gilt der Ausweis in der Antwort.
     pub async fn konto_anlegen(
         &self,
         raetsel: &str,
         loesung: &str,
         geraetename: &str,
+        ausweis: &str,
     ) -> Result<Angelegt, AnyidError> {
         let antwort = self
             .http
             .post(self.url("/konto"))
             .header("Accept", "application/json")
-            .json(&serde_json::json!({ "raetsel": raetsel, "loesung": loesung, "geraet": geraetename }))
+            .json(&serde_json::json!({
+                "raetsel": raetsel,
+                "loesung": loesung,
+                "geraet": geraetename,
+                "token_hash": crate::ausweis_abdruck(ausweis),
+            }))
             .send()
             .await?;
 
-        Ok(pruefen(antwort).await?.json().await?)
+        let mut angelegt: Angelegt = pruefen(antwort).await?.json().await?;
+        if angelegt.token.is_empty() {
+            angelegt.token = ausweis.to_string();
+        }
+        Ok(angelegt)
     }
 
     /// Den Ausweis gegen einen neuen tauschen; der alte gilt danach nicht
-    /// mehr. Fuer eine eingespielte Sicherungsdatei.
+    /// mehr. Fuer eine eingespielte Sicherungsdatei. `neu` wie bei
+    /// [`Self::konto_anlegen`]; mit demselben Paar laesst sich der Tausch
+    /// wiederholen, wenn die Antwort nicht ankam.
     pub async fn ausweis_tauschen(
         &self,
         token: &str,
         geraetename: &str,
+        neu: &str,
     ) -> Result<Getauscht, AnyidError> {
         let antwort = self
             .http
             .post(self.url("/ausweis/tauschen"))
             .header("Accept", "application/json")
             .header("Authorization", format!("Geraet {token}"))
-            .json(&serde_json::json!({ "geraet": geraetename }))
+            .json(&serde_json::json!({
+                "geraet": geraetename,
+                "token_hash": crate::ausweis_abdruck(neu),
+            }))
             .send()
             .await?;
 
         match antwort.status() {
             StatusCode::UNAUTHORIZED => Err(AnyidError::GeraetWiderrufen),
-            _ => Ok(pruefen(antwort).await?.json().await?),
+            _ => {
+                let mut getauscht: Getauscht = pruefen(antwort).await?.json().await?;
+                if getauscht.token.is_empty() {
+                    getauscht.token = neu.to_string();
+                }
+                Ok(getauscht)
+            }
         }
     }
 }

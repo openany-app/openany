@@ -6,10 +6,10 @@ Built and signed – no need to compile anything yourself.
 
 | Platform | Download | |
 |---|---|---|
-| **Android** 7+ (64-bit ARM) | [⬇ APK](../../releases/download/android-v1.2.8/openany-android-1.2.8.apk) | [all files](../../releases/tag/android-v1.2.8) |
-| **Windows** 10/11 (64-bit) | [⬇ Installer](../../releases/download/windows-v1.2.8/openany-windows-1.2.8-setup.exe) | [all files](../../releases/tag/windows-v1.2.8) |
-| **macOS** 11+ (Intel and Apple silicon) | [⬇ DMG](../../releases/download/macos-v1.2.8/openany-macos-1.2.8-universal.dmg) | [all files](../../releases/tag/macos-v1.2.8) |
-| **Linux** (x86-64) | [⬇ AppImage](../../releases/download/linux-v1.2.8/openany-linux-1.2.8-x86_64.AppImage) | [all files](../../releases/tag/linux-v1.2.8) (also `.deb`) |
+| **Android** 7+ (64-bit ARM) | [⬇ APK](../../releases/download/android-v1.2.9/openany-android-1.2.9.apk) | [all files](../../releases/tag/android-v1.2.9) |
+| **Windows** 10/11 (64-bit) | [⬇ Installer](../../releases/download/windows-v1.2.9/openany-windows-1.2.9-setup.exe) | [all files](../../releases/tag/windows-v1.2.9) |
+| **macOS** 11+ (Intel and Apple silicon) | [⬇ DMG](../../releases/download/macos-v1.2.9/openany-macos-1.2.9-universal.dmg) | [all files](../../releases/tag/macos-v1.2.9) |
+| **Linux** (x86-64) | [⬇ AppImage](../../releases/download/linux-v1.2.9/openany-linux-1.2.9-x86_64.AppImage) | [all files](../../releases/tag/linux-v1.2.9) (also `.deb`) |
 
 Notes, calendar, files, photos, contacts, messages and hubs – **on your
 device, without an account and without a server.** Your own devices sync

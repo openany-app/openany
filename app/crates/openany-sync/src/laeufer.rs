@@ -16,19 +16,19 @@
 //! abreisst, ist das der Unterschied zwischen einem Erstabgleich, der
 //! irgendwann fertig wird, und einem, der nie fertig wird.
 
-use crate::entscheidung::{entscheiden, ursprung_waehlen, Entscheidung};
+use crate::annehmen::{
+    beiwerk_von, schon_drueben, stand_merken, stand_nach_fortnehmen, ueberlebt_loeschung,
+    Angenommen, Annahme,
+};
 use crate::gegenstelle::Gegenstelle;
 use crate::hinaus::{
-    anhang_aus_eintrag, auf_server_uebernehmen, ausserhalb_behaelter, datei_aus_eintrag,
-    datei_gleich, freie_zk_id, geprueft_von, hinausbringen, ist_speicherart, konflikttitel,
-    mappenangaben_aus_eintrag, mappenangaben_gleich, wege_von,
+    anhang_aus_eintrag, auf_server_uebernehmen, ausserhalb_behaelter, freie_zk_id, geprueft_von,
+    hinausbringen, ist_speicherart, konflikttitel, mappenangaben_aus_eintrag, mappenangaben_gleich,
+    wege_von,
 };
 use crate::zugang::Speicherzugang;
-use openany_client::{
-    abdruck_von_eintrag, notizabdruck, Art, Eintrag, OpenanyError, Speicherstand, Terminfelder,
-    Was, MAX_EINTRAEGE,
-};
-use openany_store::{Kalender, Kontakt, Notiz, Protokoll, Speicher, SpeicherFehler, Termin};
+use openany_client::{Art, Eintrag, OpenanyError, Speicherstand, Was, MAX_EINTRAEGE};
+use openany_store::{Kalender, Kontakt, Protokoll, Speicher, SpeicherFehler};
 use std::collections::BTreeMap;
 
 /// Was ein Lauf getan hat.
@@ -127,13 +127,28 @@ pub struct Laeufer<'a, Z: Speicherzugang, G: Gegenstelle> {
 /// Was ein Eintrag aus dem Netz braucht, BEVOR der Speicher gesperrt wird.
 #[derive(Default)]
 struct Vorab {
-    /// Der Text einer Notiz; `None`, wenn er sich nicht holen liess.
+    /// Der Text einer Notiz; `None`, wenn es ihn drueben nicht mehr gibt.
     notiztext: Option<String>,
     /// Das Foto eines Kontakts, wenn es neu geholt werden musste.
     foto: Option<Vec<u8>>,
     /// Grabstein eines Hubs, den die Mitgliederliste NICHT belegt
     /// (docs/plan-hub-aufloesen.md).
     unbelegt: bool,
+}
+
+/// Etwas einzeln Geholtes: da, drueben nicht zu haben (`None`) -- oder gerade
+/// nicht erreichbar.
+///
+/// **Das Letzte haelt den Lauf an.** Rueckte die Marke trotzdem weiter, kaeme
+/// der Eintrag nie wieder, und die Notiz fehlte hier fuer immer. Was sich
+/// auch beim naechsten Mal nicht holen laesst, wird dagegen uebergangen:
+/// Sonst bliebe der Abgleich an dieser Stelle stehen.
+fn geholt<T>(antwort: Result<T, OpenanyError>) -> Result<Option<T>, OpenanyError> {
+    match antwort {
+        Ok(wert) => Ok(Some(wert)),
+        Err(e) if e.voruebergehend() => Err(e),
+        Err(_) => Ok(None),
+    }
 }
 
 impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
@@ -200,7 +215,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 // Zwischen Lesen und Schreiben aendert niemand etwas.
                 let vorab = self.vorab_holen(eintrag).await?;
                 self.speicher
-                    .mit(|s| self.einziehen(s, eintrag, vorab, bericht))
+                    .mit(|s| s.am_stueck(|| self.einziehen(s, eintrag, vorab, bericht)))
                     .await?;
             }
 
@@ -262,7 +277,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         match &eintrag.art {
             // Der Text reist nicht mit; er kommt einzeln.
             Art::Notiz => Ok(Vorab {
-                notiztext: self.gegenstelle.notiztext(&eintrag.key).await.ok(),
+                notiztext: geholt(self.gegenstelle.notiztext(&eintrag.key).await)?,
                 ..Vorab::default()
             }),
             // Das Foto nur, wenn es sich geaendert hat und hier keines
@@ -288,7 +303,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                     })
                     .await?;
                 let foto = match noetig {
-                    true => self.gegenstelle.kontaktfoto(&eintrag.key).await.ok(),
+                    true => geholt(self.gegenstelle.kontaktfoto(&eintrag.key).await)?,
                     false => None,
                 };
                 Ok(Vorab {
@@ -313,11 +328,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         }
         auf_server_uebernehmen(s, eintrag, Protokoll::Von(self.basis()))?;
         match eintrag.was {
-            // **Der Ursprung wird vergessen.** Ein Ursprung zu etwas, das es
-            // nicht mehr gibt, behauptete beim naechsten Auftauchen eine
-            // Uebereinstimmung, die es nie gab.
-            //
-            // Und **`Protokoll::Von(self.basis())`**: Was von drueben kam, ist keine
+            // **`Protokoll::Von(self.basis())`**: Was von drueben kam, ist keine
             // hiesige Aenderung. Der Grabstein steht drueben; ihn hier noch
             // einmal zu setzen hiesse, ihn beim naechsten Lauf
             // zurueckzuschieben.
@@ -357,6 +368,11 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
 
                 Ok(())
             }
+            Was::Fort if ueberlebt_loeschung(s, eintrag)? => {
+                stand_nach_fortnehmen(s, self.basis(), eintrag)?;
+                bericht.ueberspringen("deletion: something written here has not been sent yet");
+                Ok(())
+            }
             Was::Papierkorb | Was::Fort => {
                 let getan = if eintrag.was == Was::Papierkorb {
                     s.papierkorb(&eintrag.art, &eintrag.key, Protokoll::Von(self.basis()))?
@@ -364,7 +380,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                     s.loeschen(&eintrag.art, &eintrag.key, Protokoll::Von(self.basis()))?
                 };
 
-                s.ursprung_vergessen(self.basis(), &eintrag.art, &eintrag.key)?;
+                stand_nach_fortnehmen(s, self.basis(), eintrag)?;
 
                 if getan {
                     bericht.gezogen += 1;
@@ -386,12 +402,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 // Ohne dreiseitige Entscheidung: Eine hiesige Aenderung, die
                 // noch hinaus muss, gewinnt -- sie geht gleich im Schieben
                 // hinueber (`Speicher::steht_aus`).
-                //
-                // Dateien (auch Bilder) ebenso: Ein Upload kommt beim
-                // naechsten Lauf als Aenderung vom Server zurueck. Liegt die
-                // Datei bis dahin schon im Papierkorb, holte dieses Echo sie
-                // sonst heraus, bevor der Papierkorb hinausgeht.
-                Art::Kalender | Art::Kontakt | Art::Datei
+                Art::Kalender | Art::Kontakt
                     if s.steht_aus(self.basis(), &eintrag.art, &eintrag.key)? =>
                 {
                     Ok(())
@@ -476,7 +487,17 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         Ok(())
     }
 
-    /// Eine Notiz -- dreiseitig entschieden ueber den Hash ihres Textes.
+    /// Notiz, Termin und Datei -- die Regeln stehen in `annehmen.rs`.
+    fn annahme<'s>(&'s self, s: &'s Speicher) -> Annahme<'s> {
+        Annahme {
+            s,
+            basis: self.basis(),
+            wer: self.gegenstelle.name(),
+            ich: &self.herkunft,
+            geschickt: false,
+        }
+    }
+
     fn notiz_ziehen(
         &self,
         s: &Speicher,
@@ -484,176 +505,38 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         text: Option<String>,
         bericht: &mut Bericht,
     ) -> Result<(), Lauffehler> {
-        // Der Text reist nicht mit; er kam einzeln (`vorab_holen`). Fiel das
-        // aus -- eine drueben inzwischen geloeschte Notiz etwa --, wird
-        // uebergangen statt eine leere Notiz anzulegen.
+        // Der Text reist nicht mit; er kam einzeln (`vorab_holen`). Gibt es
+        // ihn drueben nicht mehr, wird uebergangen statt eine leere Notiz
+        // anzulegen.
         let Some(text) = text else {
             bericht.ueberspringen("note: the text could not be fetched from the other side");
-
             return Ok(());
         };
-
-        let drueben = notizabdruck(&text);
-        let hiesige = s.notiz(&eintrag.key)?;
-        let hier = hiesige.as_ref().map(|n| notizabdruck(&n.inhalt));
-        let ursprung = self.ursprung(s, eintrag, hier.as_deref(), &drueben)?;
-
-        let entscheidung = entscheiden(ursprung.as_deref(), hier.as_deref(), &drueben);
-
-        match entscheidung {
-            Entscheidung::Unveraendert | Entscheidung::HierBleibt => {}
-            Entscheidung::Anlegen | Entscheidung::Uebernehmen => {
-                bericht.gezogen += 1;
-                s.notiz_schreiben(
-                    &Notiz {
-                        zk_id: eintrag.key.clone(),
-                        titel: eintrag.text("title").unwrap_or_default().to_string(),
-                        inhalt: text,
-                        mappe: eintrag.text("folder").map(str::to_string),
-                        papierkorb_at: None,
-                        geaendert_at: eintrag.text("updated_at").unwrap_or_default().to_string(),
-                    },
-                    Protokoll::Von(self.basis()),
-                )?;
-            }
-            // Ein Board (board.rs) wird je Element zusammengefuehrt -- dort
-            // gibt es nichts zu raten. Das Ergebnis ist neu fuer beide
-            // Seiten, also MERKEN: Es geht beim naechsten Schieben hinaus.
-            Entscheidung::Konflikt
-                if hiesige
-                    .as_ref()
-                    .is_some_and(|n| crate::board::ist_board(&n.inhalt))
-                    && crate::board::ist_board(&text) =>
-            {
-                let n = hiesige.clone().expect("eben geprueft");
-                let titel = |id: &str| s.notiz(id).ok().flatten().map(|n| n.titel);
-                match crate::board::zusammenfuehren(&n.inhalt, &text, &titel) {
-                    Some(inhalt) => {
-                        s.notiz_schreiben(&Notiz { inhalt, ..n }, Protokoll::Merken)?;
-                        bericht.gezogen += 1;
-                    }
-                    None => self.notiz_als_kopie(s, eintrag, text, bericht)?,
-                }
-            }
-            // **Der hiesige Stand bleibt unangetastet** -- die fremde Fassung
-            // kommt als eigene Notiz daneben, mit EIGENER zk_id.
-            // Zusammenfuehren hiesse raten, und geratener Text ist verlorener
-            // Text.
-            Entscheidung::Konflikt => self.notiz_als_kopie(s, eintrag, text, bericht)?,
-        }
-
-        // **Der Ursprung wird IMMER auf den fremden Stand gesetzt**, auch
-        // nach einem Konflikt: Damit ist der Streit als beigelegt vermerkt,
-        // und der naechste Lauf schiebt die hiesige Fassung als die neuere
-        // hinueber, statt denselben Konflikt noch einmal zu finden.
-        s.ursprung_merken(self.basis(), &Art::Notiz, &eintrag.key, &drueben)?;
-
+        let getan = self.annahme(s).notiz(eintrag, text)?;
+        self.gezogen(getan, bericht);
         Ok(())
     }
 
-    /// Die fremde Fassung einer Notiz als eigene Notiz daneben -- mit
-    /// EIGENER zk_id und im Protokoll (MERKEN, anders als sonst beim Ziehen):
-    /// Diese Notiz kennt drueben niemand. Ohne Protokolleintrag bliebe sie
-    /// fuer immer nur auf diesem Geraet.
-    fn notiz_als_kopie(
-        &self,
-        s: &Speicher,
-        eintrag: &Eintrag,
-        text: String,
-        bericht: &mut Bericht,
-    ) -> Result<(), Lauffehler> {
-        s.notiz_schreiben(
-            &Notiz {
-                zk_id: freie_zk_id(s)?,
-                titel: konflikttitel(
-                    eintrag.text("title").unwrap_or_default(),
-                    &self.gegenstelle.name(),
-                ),
-                inhalt: text,
-                mappe: eintrag.text("folder").map(str::to_string),
-                papierkorb_at: None,
-                geaendert_at: String::new(),
-            },
-            Protokoll::Merken,
-        )?;
-        bericht.gezogen += 1;
-        bericht.konflikte += 1;
-        Ok(())
-    }
-
-    /// Ein Termin -- dreiseitig wie eine Notiz, nur ueber den Abdruck der
-    /// neun Felder statt ueber den Text.
     fn termin_ziehen(
         &self,
         s: &Speicher,
         eintrag: &Eintrag,
         bericht: &mut Bericht,
     ) -> Result<(), Lauffehler> {
-        let Some(kalender_uuid) = eintrag.text("calendar").map(str::to_string) else {
-            // Ohne Kalender-uuid ist er nicht zuzuordnen -- das waere ein
-            // kaputter Eintrag, kein fehlender Kalender.
-            bericht.ueberspringen("event without calendar");
-
-            return Ok(());
-        };
-
-        let drueben = abdruck_von_eintrag(&eintrag.felder);
-        let hiesiger = s.termin(&eintrag.key)?;
-        let hier = hiesiger.as_ref().map(Termin::abdruck);
-        let ursprung = self.ursprung(s, eintrag, hier.as_deref(), &drueben)?;
-
-        let felder = Terminfelder::aus_eintrag(&eintrag.felder);
-
-        match entscheiden(ursprung.as_deref(), hier.as_deref(), &drueben) {
-            Entscheidung::Unveraendert | Entscheidung::HierBleibt => {}
-            Entscheidung::Anlegen | Entscheidung::Uebernehmen => {
-                bericht.gezogen += 1;
-                // **HIER WEICHT DIESES PROGRAMM VOM SERVER AB, und zwar
-                // bewusst.** openanys `SyncApply` uebergeht einen Termin,
-                // dessen Kalender es dort nicht gibt -- zu Recht, denn ihn in
-                // irgendeinen zu legen hiesse raten. Hier wird er
-                // aufgenommen, MIT seiner echten Kalender-uuid: Das ist kein
-                // Raten, sondern ein Verweis auf etwas, das noch nicht da
-                // ist. Er taucht auf, sobald der Kalender kommt -- statt
-                // verloren zu sein, weil die Marke inzwischen vorbei ist.
-                s.termin_schreiben(
-                    &Termin {
-                        uuid: eintrag.key.clone(),
-                        kalender_uuid,
-                        felder,
-                        papierkorb_at: None,
-                        geaendert_at: eintrag.text("updated_at").unwrap_or_default().to_string(),
-                    },
-                    Protokoll::Von(self.basis()),
-                )?;
-            }
-            Entscheidung::Konflikt => {
-                let mut kopie = felder;
-                kopie.titel = konflikttitel(&kopie.titel, &self.gegenstelle.name());
-
-                s.termin_schreiben(
-                    &Termin {
-                        // EIGENE uuid. Die des Originals waere der teure
-                        // Fehler: zwei Zeilen mit derselben Identitaet, und
-                        // der naechste Abgleich faende nicht mehr heraus,
-                        // welche gemeint ist.
-                        uuid: uuid::Uuid::new_v4().to_string(),
-                        kalender_uuid,
-                        felder: kopie,
-                        papierkorb_at: None,
-                        geaendert_at: String::new(),
-                    },
-                    Protokoll::Merken,
-                )?;
-
-                bericht.gezogen += 1;
-                bericht.konflikte += 1;
-            }
+        match self.annahme(s).termin(eintrag)? {
+            Some(getan) => self.gezogen(getan, bericht),
+            None => bericht.ueberspringen("event without calendar"),
         }
-
-        s.ursprung_merken(self.basis(), &Art::Termin, &eintrag.key, &drueben)?;
-
         Ok(())
+    }
+
+    fn gezogen(&self, getan: Angenommen, bericht: &mut Bericht) {
+        if getan != Angenommen::Gleich {
+            bericht.gezogen += 1;
+        }
+        if getan == Angenommen::Konflikt {
+            bericht.konflikte += 1;
+        }
     }
 
     /// Eine Datei oder ein Ordner -- nur, WAS es gibt. Der Inhalt kommt
@@ -664,17 +547,10 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         eintrag: &Eintrag,
         bericht: &mut Bericht,
     ) -> Result<(), Lauffehler> {
-        let Some(neu) = datei_aus_eintrag(eintrag) else {
-            bericht.ueberspringen("file without required fields");
-            return Ok(());
-        };
-        if let Some(da) = s.datei(&eintrag.key)? {
-            if datei_gleich(&da, &neu) {
-                return Ok(());
-            }
+        match self.annahme(s).datei(eintrag)? {
+            Some(getan) => self.gezogen(getan, bericht),
+            None => bericht.ueberspringen("file without required fields"),
         }
-        s.datei_schreiben(&neu, Protokoll::Von(self.basis()))?;
-        bericht.gezogen += 1;
         Ok(())
     }
 
@@ -919,57 +795,16 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         Ok(true)
     }
 
-    /// Der gemeinsame Stand -- aus dem eigenen Gedaechtnis und dem
-    /// `base_hash` im Eintrag gewaehlt ([`ursprung_waehlen`]).
-    ///
-    /// **Ein Server schickt keinen `base_hash`, ein Geraet schon.** Hat das
-    /// Tablet eine Notiz vom Telefon geholt und dann geaendert, kennt das
-    /// Telefon keinen Ursprung dafuer -- es hat ja nur ausgeliefert. Tippt
-    /// jetzt das Telefon auf "abgleichen", saehe es sonst zwei verschiedene
-    /// Staende ohne gemeinsamen und legte eine Konfliktkopie an, obwohl nur
-    /// eine Seite geschrieben hat.
-    fn ursprung(
-        &self,
-        s: &Speicher,
-        eintrag: &Eintrag,
-        hier: Option<&str>,
-        drueben: &str,
-    ) -> Result<Option<String>, Lauffehler> {
-        let eigener = s.ursprung(self.basis(), &eintrag.art, &eintrag.key)?;
-        let genannt = eintrag.text("base_hash").map(str::to_string);
-
-        Ok(ursprung_waehlen(&[eigener, genannt], hier, drueben))
-    }
-
     // --- Schieben --------------------------------------------------------
 
     async fn schieben(&self, bericht: &mut Bericht) -> Result<(), Lauffehler> {
-        let mut ohne_platz = Vec::new();
-        let ergebnis = self.seiten_schieben(bericht, &mut ohne_platz).await;
-        // Abgelehnt, weil das Kontingent voll ist: wieder vormerken, damit es
-        // beim naechsten Lauf noch einmal hinausgeht. Erst nach dem Lauf --
-        // mitten drin landete es hinter der Marke und kaeme in derselben
-        // Runde wieder, Seite um Seite. Auch nach einem Fehler: Die Marke
-        // steht dann schon hinter den Seiten, die durch sind.
-        if !ohne_platz.is_empty() {
-            bericht.ohne_platz += ohne_platz.len();
-            self.speicher
-                .mit(|s| -> Result<(), Lauffehler> {
-                    for (art, key, was) in &ohne_platz {
-                        s.merken(art, key, *was)?;
-                    }
-                    Ok(())
-                })
-                .await?;
+        if !self.gegenstelle.nimmt_an() {
+            return Ok(());
         }
-        ergebnis
-    }
-
-    async fn seiten_schieben(
-        &self,
-        bericht: &mut Bericht,
-        ohne_platz: &mut Vec<(Art, String, Was)>,
-    ) -> Result<(), Lauffehler> {
+        // Nur, was beim Beginn schon im Protokoll stand. Was der Lauf selbst
+        // wieder vormerkt (volles Kontingent, Anhang ohne Ziel), kaeme sonst
+        // Seite um Seite wieder.
+        let ende = self.speicher.mit(|s| s.eigene_marke_jetzt()).await?;
         loop {
             // Lesen und in Form bringen am Stueck. Was danach hier
             // geschrieben wird, steht im Protokoll hinter `marke_danach` und
@@ -978,7 +813,12 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 .speicher
                 .mit(|s| -> Result<_, Lauffehler> {
                     let marke = s.marke(self.basis())?.eigene;
-                    let (aenderungen, marke_danach, mehr) = s.aenderungen_seit(marke)?;
+                    let (mut aenderungen, marke_danach, mehr) = s.aenderungen_seit(marke)?;
+                    // Wurde etwas seither noch einmal geaendert, geht es beim
+                    // naechsten Mal hinaus: Sein Eintrag liegt hinter `ende`.
+                    aenderungen.retain(|a| a.id <= ende);
+                    let mehr = mehr && marke_danach < ende;
+                    let marke_danach = marke_danach.min(ende).max(marke);
 
                     let mut stapel = Vec::new();
 
@@ -1000,6 +840,10 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                             aenderung,
                             self.gegenstelle.fotos_mitschicken(),
                         )? {
+                            // Weitergereichtes, das drueben schon so steht.
+                            Some(eintrag)
+                                if aenderung.herkunft.is_some()
+                                    && schon_drueben(s, self.basis(), &eintrag)? => {}
                             Some(eintrag) => stapel.push(eintrag),
                             None => bericht.ueberspringen(format!(
                                 "outgoing: \"{}\" cannot be sent",
@@ -1017,6 +861,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
             // zweier Konstanten in zwei Repos. Hier wird trotzdem geteilt,
             // damit aus dem Zufall keine 422 wird, sobald eine der beiden
             // Zahlen sich aendert.
+            let mut ohne_platz = Vec::new();
             for teil in stapel.chunks(MAX_EINTRAEGE) {
                 let ergebnisse = self.gegenstelle.anwenden(teil).await?;
                 // Was drueben schon so dastand, ist nicht geschoben worden --
@@ -1038,7 +883,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 self.speicher
                     .mit(|s| -> Result<(), Lauffehler> {
                         for eintrag in teil {
-                            self.ursprung_nach_dem_schieben(s, eintrag)?;
+                            self.ursprung_nach_dem_schieben(s, eintrag, &ergebnisse)?;
                             self.nachreichen_wenn_uebergangen(s, eintrag, &ergebnisse, bericht)?;
                             self.kopie_wenn_abgelehnt(s, eintrag, &ergebnisse, bericht)?;
                         }
@@ -1047,8 +892,19 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                     .await?;
             }
 
+            // Abgelehnt, weil das Kontingent voll ist: wieder vormerken, in
+            // einem Zug mit der Marke. Endet das Programm hier, ist der
+            // Eintrag entweder noch vor der Marke oder schon wieder dahinter.
+            bericht.ohne_platz += ohne_platz.len();
             self.speicher
-                .mit(|s| s.eigene_marke_setzen(self.basis(), marke_danach))
+                .mit(|s| {
+                    s.am_stueck(|| -> Result<(), SpeicherFehler> {
+                        for (art, key, was) in &ohne_platz {
+                            s.merken(art, key, *was)?;
+                        }
+                        s.eigene_marke_setzen(self.basis(), marke_danach)
+                    })
+                })
                 .await?;
 
             if !mehr {
@@ -1161,34 +1017,57 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         Ok(())
     }
 
-    /// Nach dem Schieben ist der geschobene Stand der beidseitig bekannte.
+    /// Nach dem Schieben ist der geschobene Stand der beidseitig bekannte --
+    /// wenn er drueben ankam.
     ///
-    /// **Nur fuer die beiden Arten, die dreiseitig entschieden werden.** Ein
-    /// Ursprung fuer einen Kalender waere eine Zahl, die niemand liest.
+    /// **Abgelehntes zaehlt nicht** (volles Kontingent, uebergangen): Hielte
+    /// dieses Geraet es fuer bekannt, saehe die naechste fremde Aenderung so
+    /// aus, als haette hier niemand geschrieben, und ueberschriebe es.
+    ///
+    /// Ein `conflict` zaehlt: Der hiesige Stand liegt dann als Kopie daneben,
+    /// und das Original bekommt beim naechsten Ziehen den von drueben.
     fn ursprung_nach_dem_schieben(
         &self,
         s: &Speicher,
         eintrag: &Eintrag,
+        ergebnisse: &[openany_client::Ergebnis],
     ) -> Result<(), Lauffehler> {
+        let abgelehnt = ergebnisse.iter().any(|e| {
+            e.key == eintrag.key
+                && e.art == eintrag.art.ueber_die_leitung()
+                && matches!(
+                    e.action.as_str(),
+                    "over_quota" | "rejected" | "ignored" | "skipped"
+                )
+        });
+        if abgelehnt {
+            return Ok(());
+        }
+
         // Kein Ursprung, aber auch ein "ist drueben": Das Foto muss nicht noch
         // einmal hinaus.
         if eintrag.art == Art::Kontakt && eintrag.felder.contains_key("photo_bytes") {
             s.kontaktfoto_hinaus_erledigt(&eintrag.key)?;
         }
 
-        match (&eintrag.art, eintrag.was) {
-            (Art::Notiz | Art::Termin, Was::Papierkorb | Was::Fort) => {
-                s.ursprung_vergessen(self.basis(), &eintrag.art, &eintrag.key)?
-            }
-            (Art::Notiz | Art::Termin, Was::Da) => {
-                // Der Abdruck steht schon im Eintrag -- ihn hier neu zu
-                // rechnen waere dieselbe Rechnung zweimal, und die zweite
-                // koennte anders ausfallen.
-                if let Some(hash) = eintrag.text("hash") {
-                    s.ursprung_merken(self.basis(), &eintrag.art, &eintrag.key, hash)?;
-                }
-            }
-            _ => {}
+        // Nur fuer die Arten, die dreiseitig entschieden werden.
+        if !matches!(eintrag.art, Art::Notiz | Art::Termin | Art::Datei) {
+            return Ok(());
+        }
+        // Eine Datei, deren Inhalt noch nicht drueben ist, laesst die
+        // Gegenstelle im Stapel aus -- dann gibt es auch kein Ergebnis. Sie
+        // gilt erst nach dem Hochladen als bekannt ([`crate::datei_liegt_dort`]).
+        if eintrag.art == Art::Datei && !ergebnisse.iter().any(|e| e.key == eintrag.key) {
+            return Ok(());
+        }
+        if eintrag.was != Was::Da {
+            stand_nach_fortnehmen(s, self.basis(), eintrag)?;
+        } else if eintrag.art == Art::Datei {
+            crate::datei_liegt_dort(s, self.basis(), eintrag)?;
+        } else if let (Some(hash), Some(beiwerk)) = (eintrag.text("hash"), beiwerk_von(eintrag)) {
+            // Der Abdruck steht schon im Eintrag -- ihn hier neu zu rechnen
+            // waere dieselbe Rechnung zweimal.
+            stand_merken(s, self.basis(), &eintrag.art, &eintrag.key, hash, &beiwerk)?;
         }
 
         Ok(())
@@ -1199,8 +1078,8 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
 mod tests {
     use super::*;
     use async_trait::async_trait;
-    use openany_client::{Delta, Ergebnis};
-    use openany_store::Weg;
+    use openany_client::{notizabdruck, Delta, Ergebnis, Terminfelder};
+    use openany_store::{Notiz, Termin, Weg};
     use serde_json::Value;
     use std::collections::{HashMap, VecDeque};
     use std::sync::Mutex;
@@ -2708,6 +2587,7 @@ mod waehrend_des_laufs {
     use super::*;
     use async_trait::async_trait;
     use openany_client::{Delta, Ergebnis};
+    use openany_store::Notiz;
     use std::sync::Arc;
     use std::time::Duration;
     use tokio::sync::Mutex;

@@ -504,9 +504,23 @@ async fn auffrischen_projekt(
             .remove(projekt)
             .unwrap_or_default();
         for m in freigaben {
-            if let Some(g) = eine_lesen(client, projekt, &p, &m, &mut verz, &vorher).await {
+            let Some(freigabe) = m.get("uuid").and_then(Value::as_str) else {
+                continue;
+            };
+            let pfad = format!("/projects/{projekt}/mappen/{freigabe}/kalender");
+            let voll = match client.projekt_json(&pfad, &[]).await {
+                Ok(v) => v,
+                Err(e) if e.voruebergehend() => return Err(fehler(e)),
+                Err(_) => continue,
+            };
+            if let Some(g) = eine_lesen(&voll, projekt, &p, &m, &mut verz, &vorher).await {
                 neu.push(g);
             }
+        }
+        // Liess sich gerade nicht pruefen, wer etwas schrieb, fehlt es in
+        // `neu` zu Unrecht: Dann bleibt, was zuletzt gelesen war.
+        if let Some(e) = verz.ungewiss() {
+            return Err(e.to_string());
         }
     }
     let mut ablage = ablage_lesen(zustand);
@@ -524,10 +538,11 @@ async fn auffrischen_projekt(
     Ok(())
 }
 
-/// Eine Kalender-Freigabe lesen: Schluessel aus der Kiste des Projekts,
-/// dann Kalender und Termine. Was nicht aufgeht, fehlt.
+/// Eine Kalender-Freigabe lesen (`voll`: die Antwort des Servers): Schluessel
+/// aus der Kiste des Projekts, dann Kalender und Termine. Was nicht aufgeht,
+/// fehlt.
 async fn eine_lesen(
-    client: &OpenanyClient,
+    voll: &Value,
     projekt: &str,
     p: &openany_direktpost::Kontoschluessel,
     m: &Value,
@@ -545,13 +560,6 @@ async fn eine_lesen(
         verz,
     )
     .await?;
-    let voll = client
-        .projekt_json(
-            &format!("/projects/{projekt}/mappen/{freigabe}/kalender"),
-            &[],
-        )
-        .await
-        .ok()?;
     let k = voll.get("kalender")?;
     let kal_uuid = k.get("uuid")?.as_str()?.to_string();
     let kal_eintrag = eintrag(Art::Kalender, &kal_uuid, k);

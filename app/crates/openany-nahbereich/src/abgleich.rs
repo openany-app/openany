@@ -350,13 +350,17 @@ impl Gegenstelle for NahGegenstelle {
     }
 
     async fn notiztext(&self, zk_id: &str) -> Result<String, OpenanyError> {
-        let roh = self
-            .json(
-                self.http
-                    .get(self.adresse("notiz"))
-                    .query(&[("key", zk_id)]),
-            )
+        let antwort = self
+            .http
+            .get(self.adresse("notiz"))
+            .query(&[("key", zk_id)])
+            .send()
             .await?;
+        // Erst die Bytes, dann lesen: So ist eine abgerissene Verbindung ein
+        // Netzfehler (nochmal versuchen) und keine unlesbare Notiz.
+        let bytes = Self::pruefen(antwort).await?.bytes().await?;
+        let roh: Value =
+            serde_json::from_slice(&bytes).map_err(|e| OpenanyError::Unlesbar(e.to_string()))?;
         roh["content"]
             .as_str()
             .map(str::to_string)

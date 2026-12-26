@@ -27,7 +27,7 @@
 
 use std::collections::BTreeMap;
 
-use openany_client::OpenanyClient;
+use openany_client::{OpenanyClient, OpenanyError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -135,14 +135,9 @@ pub async fn pruefen(
     g: &dyn Geraet,
     client: &OpenanyClient,
     name: &str,
-) -> Result<Option<FernePerson>, String> {
-    let verzeichnis = crate::verzeichnis_vertraut(g, client, name)
-        .await
-        .map_err(|e| e.to_string())?;
-    let antwort = client
-        .personen_bindungen(name)
-        .await
-        .map_err(|e| e.to_string())?;
+) -> Result<Option<FernePerson>, OpenanyError> {
+    let verzeichnis = crate::verzeichnis_vertraut(g, client, name).await?;
+    let antwort = client.personen_bindungen(name).await?;
     let bindungen = bindungen_aus(&antwort);
     Ok(person_aus(&gueltige(
         name,
@@ -214,8 +209,8 @@ pub fn ersatz_id(eigene: &[&Bindung], geraet: i64, abgewiesen: &str) -> String {
 
 /// Hat der Server die Meldung abgewiesen, weil die Id einem anderen Konto
 /// gehoert?
-fn fremd_abgewiesen(e: &openany_client::OpenanyError) -> bool {
-    matches!(e, openany_client::OpenanyError::Abgelehnt { status, .. } if status.as_u16() == 409)
+fn fremd_abgewiesen(e: &OpenanyError) -> bool {
+    matches!(e, OpenanyError::Abgelehnt { status, .. } if status.as_u16() == 409)
 }
 
 /// Was [`melden`] beim Nachsehen erfahren hat.
@@ -253,7 +248,7 @@ async fn setzen(
     name: &str,
     geraet: i64,
     jetzt: &Gemeldet,
-) -> Result<Value, openany_client::OpenanyError> {
+) -> Result<Value, OpenanyError> {
     let signatur = openany_direktpost::personenbindung_unterschreiben(
         schluessel,
         name,

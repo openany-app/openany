@@ -1,4 +1,4 @@
-import { ref, watch, onMounted, onUnmounted } from 'vue';
+import { ref, toRaw, watch, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { debounce } from '@oberflaeche/shared/debounce';
@@ -66,11 +66,29 @@ export function useNoteAutosave({ api, openNote, noteReadOnly, applySaved, reope
   const externalChange = ref(false);
   const pendingSave = ref(false);
 
+  // Von welchem Stand die offene Notiz ausgeht, wenn die Quelle einen nennt
+  // (`stand`): beim Öffnen der geladene, danach der zuletzt gespeicherte.
+  // Daran erkennt sie, ob inzwischen jemand anders geschrieben hat. Außerhalb
+  // von `openNote` gehalten, sonst löste jedes Speichern das nächste aus.
+  const staende = new WeakMap();
+
+  // Nacheinander: Ein zweites Speichern mit dem alten Stand hielte das erste
+  // für eine fremde Änderung.
+  let laufend = null;
+
   const saveNote = async (noteObj) => {
     if (!noteObj || !noteObj.id) return;
     saveStatus.value = 'saving';
+    const vorher = laufend;
+    let fertig;
+    const meins = new Promise((r) => { fertig = r; });
+    laufend = meins;
     try {
-      const res = await api.updateNote(noteObj.id, { title: noteObj.title, content: noteObj.content });
+      if (vorher) await vorher;
+      const roh = toRaw(noteObj);
+      const stand = staende.get(roh) ?? roh.stand;
+      const res = await api.updateNote(noteObj.id, { title: noteObj.title, content: noteObj.content, ...(stand && { stand }) });
+      if (res.data?.stand) staende.set(roh, res.data.stand);
       applySaved(res.data);
       saveStatus.value = 'saved';
       saveError.value = '';
@@ -80,6 +98,9 @@ export function useNoteAutosave({ api, openNote, noteReadOnly, applySaved, reope
       if (external) externalChange.value = true;
       saveError.value = message;
       saveStatus.value = 'error';
+    } finally {
+      if (laufend === meins) laufend = null;
+      fertig();
     }
   };
 

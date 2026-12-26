@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::fehler;
-use crate::projektmerker::{auf_server, merken, merker};
+use crate::projektmerker::{auf_server, lesemarke, lesemarke_merken, merken, merker};
 use crate::{direktpost, projektchat, Zustand};
 
 /* ── Was die Ansicht bekommt ────────────────────────────────────────────── */
@@ -226,7 +226,7 @@ pub async fn projekt_chat_senden(
         if let Some(client) = crate::server_client(&zustand).await {
             // Diese mit dem Hinweis, falls gewuenscht; den Rest bringt der
             // Abgleich -- mit demselben Schluessel.
-            if let Ok(Some(zeug)) = schreibzeug(&zustand, &client, &projekt).await {
+            if let Ok(Some(mut zeug)) = schreibzeug(&zustand, &client, &projekt).await {
                 let _ = hochladen_eine(
                     &zustand,
                     &client,
@@ -236,7 +236,7 @@ pub async fn projekt_chat_senden(
                     benachrichtigen.unwrap_or(false),
                 )
                 .await;
-                let _ = abgleichen_mit(&zustand, &client, &projekt, &zeug).await;
+                let _ = abgleichen_mit(&zustand, &client, &projekt, &mut zeug).await;
             }
         }
     }
@@ -308,6 +308,18 @@ impl Inhalt {
         match self {
             Inhalt::Nachricht(n) => &n.id,
             Inhalt::Aktion(a) => &a.id,
+        }
+    }
+
+    fn gilt(
+        &self,
+        projekt: &str,
+        liste: &openany_nahbereich::Mitgliederliste,
+        person: &dyn Fn(&str) -> Option<openany_nahbereich::Person>,
+    ) -> bool {
+        match self {
+            Inhalt::Nachricht(n) => n.gilt(projekt, liste, person),
+            Inhalt::Aktion(a) => a.gilt(projekt, liste, person),
         }
     }
 }
@@ -405,28 +417,23 @@ pub(crate) async fn server_abgleichen(
     client: &OpenanyClient,
     projekt: &str,
 ) -> Result<(), String> {
-    let Some(zeug) = schreibzeug(zustand, client, projekt).await? else {
+    let Some(mut zeug) = schreibzeug(zustand, client, projekt).await? else {
         // Ohne Schluessel (wartet auf seine Kiste) laesst sich nichts lesen
         // und nichts schreiben.
         return Ok(());
     };
-    abgleichen_mit(zustand, client, projekt, &zeug).await
+    abgleichen_mit(zustand, client, projekt, &mut zeug).await
 }
 
 async fn abgleichen_mit(
     zustand: &Arc<Zustand>,
     client: &OpenanyClient,
     projekt: &str,
-    zeug: &Schreibzeug,
+    zeug: &mut Schreibzeug,
 ) -> Result<(), String> {
-    let p = &zeug.p;
-
     // 1. Holen, seit der Marke -- seitenweise.
-    let mut marke = merker(&*zustand.speicher.lock().await, projekt, MARKE)
-        .get("id")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
-    let mut verz = projektchat::Verzeichnisse::fuer_hub(zustand.as_ref(), client, projekt);
+    let mut marke = lesemarke(&*zustand.speicher.lock().await, projekt, MARKE, "id");
+    let mut geholt = false;
     loop {
         let antwort = client
             .projekt_json(
@@ -443,41 +450,70 @@ async fn abgleichen_mit(
         if seite.is_empty() {
             break;
         }
-        let mut nachrichten = Vec::new();
-        let mut aktionen = Vec::new();
-        for mut m in seite.iter().cloned() {
-            marke = marke.max(m.get("id").and_then(Value::as_i64).unwrap_or(0));
-            projektchat::oeffnen(Some(p), projekt, &mut verz, &mut m).await;
-            let body = m.get("body").and_then(Value::as_str).unwrap_or_default();
-            // Alte Nachrichten (nur Text) sind kein JSON in dieser Form: fort.
-            match serde_json::from_str::<Inhalt>(body) {
-                Ok(Inhalt::Nachricht(n)) => nachrichten.push(n),
-                Ok(Inhalt::Aktion(a)) => aktionen.push(a),
-                Err(_) => {}
+        // Je Seite neu: Ein „gehoert nicht dazu“ darf nicht aelter sein als sie.
+        let mut verz = projektchat::Verzeichnisse::fuer_hub(zustand.as_ref(), client, projekt);
+        let mut warten = false;
+        // Was aufging, mit der Marke davor.
+        let mut gekommen: Vec<(i64, Inhalt)> = Vec::new();
+        for m in &seite {
+            if !projektchat::traegt_fassung(
+                zustand,
+                client,
+                projekt,
+                &mut zeug.p,
+                &mut geholt,
+                projektchat::fassung(m),
+            )
+            .await
+            {
+                eprintln!("Hub-Chat {projekt}: wartet auf den neuen Hub-Schluessel");
+                warten = true;
+                break;
             }
+            match projektchat::oeffnen(&zeug.p, projekt, &mut verz, m).await {
+                // Alte Nachrichten (nur Text) sind kein JSON in dieser Form: fort.
+                Ok(text) => {
+                    if let Some(i) = text.and_then(|t| serde_json::from_str(&t).ok()) {
+                        gekommen.push((marke, i));
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Hub-Chat {projekt}: wartet: {e}");
+                    warten = true;
+                    break;
+                }
+            }
+            marke = marke.max(m.get("id").and_then(Value::as_i64).unwrap_or(0));
         }
         // Traegt die Liste einen Eintrag nicht, vielleicht ein neues Geraet
-        // eines Mitglieds: erst den Buergen fragen.
-        let liste_offen = {
-            let speicher = zustand.speicher.lock().await;
-            let g = zustand.gastgeber.as_ref();
-            projektnah::lesen(&speicher, projekt)
-                .ok()
-                .and_then(|(_, liste, _)| {
-                    let person = |id: &str| g.person_von(id);
-                    let offen = nachrichten
-                        .iter()
-                        .any(|n| !n.gilt(projekt, &liste, &person))
-                        || aktionen.iter().any(|a| !a.gilt(projekt, &liste, &person));
-                    offen.then_some(liste)
-                })
+        // eines Mitglieds: erst den Buergen fragen. Laesst der sich gerade
+        // nicht fragen, wartet der Eintrag.
+        let g = zustand.gastgeber.as_ref();
+        let person = |id: &str| g.person_von(id);
+        let offen = |liste: &openany_nahbereich::Mitgliederliste| {
+            gekommen
+                .iter()
+                .position(|(_, i)| !i.gilt(projekt, liste, &person))
         };
-        if let Some(liste) = liste_offen {
-            crate::buergen::nachfragen(zustand, client, &liste).await;
+        let liste = projektnah::lesen(&*zustand.speicher.lock().await, projekt)?.1;
+        if offen(&liste).is_some() && !crate::buergen::nachfragen(zustand, client, &liste).await {
+            if let Some(n) = offen(&liste) {
+                eprintln!("Hub-Chat {projekt}: wartet auf das Verzeichnis eines Mitglieds");
+                marke = gekommen[n].0;
+                gekommen.truncate(n);
+                warten = true;
+            }
+        }
+        let mut nachrichten = Vec::new();
+        let mut aktionen = Vec::new();
+        for (_, i) in gekommen {
+            match i {
+                Inhalt::Nachricht(n) => nachrichten.push(n),
+                Inhalt::Aktion(a) => aktionen.push(a),
+            }
         }
         let neu = {
             let speicher = zustand.speicher.lock().await;
-            let g = zustand.gastgeber.as_ref();
             let neu = projektnah::chat_aufnehmen(&speicher, g, projekt, &nachrichten)?
                 + projektnah::aktionen_aufnehmen(&speicher, g, projekt, &aktionen)?;
             // Was vom Server kam, liegt dort -- nicht noch einmal hochladen.
@@ -487,7 +523,7 @@ async fn abgleichen_mit(
                 .chain(aktionen.iter().map(|a| a.id.clone()))
                 .collect();
             als_hochgeladen(&speicher, projekt, &dort)?;
-            merken(&speicher, projekt, MARKE, json!({ "id": marke }))?;
+            lesemarke_merken(&speicher, projekt, MARKE, "id", marke)?;
             neu
         };
         if neu > 0 {
@@ -495,7 +531,7 @@ async fn abgleichen_mit(
             // Was vom Server kam, gleich an Mitglieder vor Ort (die Bruecke).
             vor_ort_senden(zustand, projekt, nachrichten, aktionen).await;
         }
-        if seite.len() < 200 {
+        if warten || seite.len() < 200 {
             break;
         }
     }

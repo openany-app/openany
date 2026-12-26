@@ -68,6 +68,15 @@ pub trait Gegenstelle: Send + Sync {
         true
     }
 
+    /// Darf gerade geschoben werden?
+    ///
+    /// Nein, solange der Schluessel fehlt, mit dem fuer diese Gegenstelle
+    /// verschluesselt wird. Dann wird nur gezogen, und alles Hiesige bleibt
+    /// vorgemerkt.
+    fn nimmt_an(&self) -> bool {
+        true
+    }
+
     /// Gleicht diese Gegenstelle Dateien und Ordner ab?
     ///
     /// **Ein Server (noch) nicht:** Dort gehoeren zu einer Datei Bytes, die

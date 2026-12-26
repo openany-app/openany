@@ -11,7 +11,7 @@
 use crate::{Ergebnis, Speicher};
 use chrono::Utc;
 use openany_client::{Art, Was};
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use std::collections::BTreeMap;
 
 /// Soll diese Aenderung ins Protokoll?
@@ -60,6 +60,10 @@ pub struct Aenderung {
 /// Wie viele Rohzeilen eine Seite hoechstens liest -- dieselbe Zahl wie
 /// drueben in `ChangeLog::PAGE`.
 pub const SEITE: usize = 500;
+
+/// Haengt an der Herkunft, wenn die Gegenstelle seither neu angefangen hat
+/// ([`Speicher::herkunft_ist_frueher`]).
+pub const FRUEHER: &str = "#frueher";
 
 impl Speicher {
     /// Eine Aenderung festhalten.
@@ -111,6 +115,54 @@ impl Speicher {
             params![seit, art.ueber_die_leitung(), schluessel, gegenstelle],
             |z| z.get(0),
         )?)
+    }
+
+    /// Wurde an dieser Sache HIER etwas geschrieben, das noch keine
+    /// Gegenstelle hat?
+    ///
+    /// Fuer die Frage, ob eine Loeschung von drueben etwas mitnaehme, das es
+    /// nur hier gibt. **Gefragt sind alle Gegenstellen, nicht nur die, von der
+    /// die Loeschung kommt**: Ein Geraet, das man selten trifft, kennt das
+    /// meiste ueber den Server. Zaehlte nur seine Marke, kaeme laengst
+    /// Verteiltes und dann Geloeschtes bei jedem Treffen wieder.
+    pub fn nur_hier_bekannt(&self, art: &Art, schluessel: &str) -> Ergebnis<bool> {
+        Ok(self.db().query_row(
+            "SELECT EXISTS(SELECT 1 FROM aenderungen
+               WHERE projekt IS NULL AND art = ?1 AND schluessel = ?2 AND herkunft IS NULL
+                 AND id > (SELECT COALESCE(MAX(eigene_marke), 0) FROM marken
+                           WHERE instr(gegenstelle, '#projekt:') = 0))",
+            params![art.ueber_die_leitung(), schluessel],
+            |z| z.get(0),
+        )?)
+    }
+
+    /// Eine Gegenstelle hat eine aeltere Sicherung eingespielt
+    /// ([`crate::EINGESPIELT`]). Dann fehlt ihr auch, was sie selbst einmal
+    /// geschickt hat -- es bekommt eine Herkunft, die nicht mehr
+    /// ihre ist ([`FRUEHER`]) und wird mitgeliefert.
+    pub fn herkunft_ist_frueher(&self, gegenstelle: &str) -> Ergebnis<()> {
+        self.db().execute(
+            "UPDATE aenderungen SET herkunft = ?2 WHERE herkunft = ?1 AND projekt IS NULL",
+            params![gegenstelle, format!("{gegenstelle}{FRUEHER}")],
+        )?;
+        Ok(())
+    }
+
+    /// Von welcher Gegenstelle die juengste Aenderung dieser Sache kam;
+    /// `None` = hier entstanden.
+    pub fn letzte_herkunft(&self, art: &Art, schluessel: &str) -> Ergebnis<Option<String>> {
+        Ok(self
+            .db()
+            .query_row(
+                "SELECT herkunft FROM aenderungen
+                 WHERE projekt IS NULL AND art = ?1 AND schluessel = ?2
+                 ORDER BY id DESC LIMIT 1",
+                params![art.ueber_die_leitung(), schluessel],
+                |z| z.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten()
+            .map(|h| h.trim_end_matches(FRUEHER).to_string()))
     }
 
     /// Die eigene Marke, ohne etwas zu holen.
@@ -291,6 +343,27 @@ mod tests {
             s.notiz("zk-1").unwrap().is_some(),
             "gespeichert wurde sie trotzdem"
         );
+    }
+
+    #[test]
+    fn nur_hier_bekannt_heisst_bei_keiner_gegenstelle() {
+        let s = speicher();
+        s.notiz_schreiben(&Notiz::mit_id("zk-1"), Protokoll::Merken)
+            .unwrap();
+        s.notiz_schreiben(&Notiz::mit_id("zk-2"), Protokoll::Von("nah:b"))
+            .unwrap();
+        let hier = |k: &str| s.nur_hier_bekannt(&Art::Notiz, k).unwrap();
+        assert!(hier("zk-1"));
+        assert!(!hier("zk-2"), "kam von einem anderen Geraet");
+
+        // Der Strom eines Hubs zaehlt weiter, traegt aber keine Notizen.
+        s.eigene_marke_setzen(&crate::Projekt::gegenstelle("https://openany.de", "p"), 9)
+            .unwrap();
+        assert!(hier("zk-1"));
+
+        s.marke("nah:selten").unwrap();
+        s.eigene_marke_setzen("https://openany.de", 1).unwrap();
+        assert!(!hier("zk-1"));
     }
 
     #[test]

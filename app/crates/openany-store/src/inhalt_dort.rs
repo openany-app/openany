@@ -233,23 +233,25 @@ impl Speicher {
         an: bool,
         protokoll: crate::Protokoll,
     ) -> Ergebnis<()> {
-        if self.auf_server(uuid)? == an {
-            return Ok(());
-        }
-        if an {
-            self.db()
-                .execute("INSERT INTO auf_server (uuid) VALUES (?1)", params![uuid])?;
-        } else {
-            self.db()
-                .execute("DELETE FROM auf_server WHERE uuid = ?1", params![uuid])?;
-        }
-        match protokoll {
-            crate::Protokoll::Merken => self.merken(art, uuid, openany_client::Was::Da),
-            crate::Protokoll::Von(basis) => {
-                self.merken_von(art, uuid, openany_client::Was::Da, Some(basis))
+        self.am_stueck(|| {
+            if self.auf_server(uuid)? == an {
+                return Ok(());
             }
-            crate::Protokoll::Still => Ok(()),
-        }
+            if an {
+                self.db()
+                    .execute("INSERT INTO auf_server (uuid) VALUES (?1)", params![uuid])?;
+            } else {
+                self.db()
+                    .execute("DELETE FROM auf_server WHERE uuid = ?1", params![uuid])?;
+            }
+            match protokoll {
+                crate::Protokoll::Merken => self.merken(art, uuid, openany_client::Was::Da),
+                crate::Protokoll::Von(basis) => {
+                    self.merken_von(art, uuid, openany_client::Was::Da, Some(basis))
+                }
+                crate::Protokoll::Still => Ok(()),
+            }
+        })
     }
 
     /// Alle Vermerke fuer diese Gegenstelle: uuid → Abdruck.

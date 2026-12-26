@@ -180,14 +180,19 @@ pub async fn eigene(g: &dyn Hubgeraet, client: &OpenanyClient) -> Result<Vec<Fre
         .projekt_json("/mappen-freigaben", &[])
         .await
         .map_err(text)?;
-    let mut verz = Verzeichnisse::neu(g, client);
-    let mut aus = Vec::new();
-    for f in antwort
+    let freigaben = antwort
         .get("freigaben")
         .and_then(Value::as_array)
         .cloned()
-        .unwrap_or_default()
-    {
+        .unwrap_or_default();
+    let mut verz = Verzeichnisse::neu(g, client);
+    if !freigaben.is_empty() {
+        // Ohne das eigene Verzeichnis ginge unten keine auf, und das saehe
+        // aus, als gaebe es keine.
+        verz.holen(&name).await?;
+    }
+    let mut aus = Vec::new();
+    for f in freigaben {
         let Some(uuid) = f.get("uuid").and_then(Value::as_str).map(str::to_string) else {
             continue;
         };

@@ -352,6 +352,10 @@ pub(crate) async fn anhang_laden(client: &OpenanyClient, id: i64) -> Result<Vec<
 /// Empfaengers und den eigenen. Hat der Empfaenger noch keinen, ein Fehler:
 /// Er muss die App erst einmal oeffnen. Ein Anhang wird mit eigenem
 /// Schluessel verschluesselt; der steht im Inhalt.
+///
+/// Hat sich die verglichene Sicherheitsnummer des Empfaengers geaendert, geht
+/// nichts hinaus ([`nummer_geaendert`]): Der neue Schluessel kommt vom Server,
+/// und eine Warnung nach dem Senden kaeme zu spaet.
 pub(crate) async fn senden(
     zustand: &Arc<Zustand>,
     client: &OpenanyClient,
@@ -364,11 +368,17 @@ pub(crate) async fn senden(
     let Some((_, an_age)) = empfaenger.konto else {
         return Err(OpenanyError::OhneSchluessel(an.to_string()));
     };
+    let siegel_neu = siegel_gewechselt(zustand, an, empfaenger.kontosiegel.as_deref());
+    if stand_aus(&pruefungen(zustand).await, an, Some(&an_age), siegel_neu) == Some("geaendert") {
+        return Err(OpenanyError::Unlesbar(NUMMER_GEAENDERT.into()));
+    }
     let mut ziele = vec![an_age];
-    // Der eigene Konto-Schluessel -- der oeffentliche Teil steht im
-    // Verzeichnis, auch solange dieses Geraet noch auf Freigabe wartet.
-    if let Some((_, eigen)) = verzeichnis(client, &ich.name).await?.konto {
-        ziele.push(eigen);
+    // Der eigene Konto-Schluessel -- der von hier, nie der aus dem
+    // Verzeichnis: Den nennt der Server, und mit seinem laese er mit. Wartet
+    // dieses Geraet noch auf Freigabe, kennt es keinen; dann bleibt die
+    // eigene Zeile spaeter unlesbar.
+    if let Some(eigen) = konto(zustand) {
+        ziele.push(eigen.oeffentlich());
     }
 
     let s = schluessel(zustand).map_err(unlesbar)?;
@@ -630,7 +640,10 @@ pub async fn nachrichtenschluessel_zurueckziehen(
 }
 
 /// Den Konto-Schluessel wechseln: neue Fassung, Kisten fuer alle aktiven,
-/// freigegebenen Geraete. Alte Fassungen bleiben -- der Verlauf bleibt lesbar.
+/// freigegebenen Geraete mit gueltigem Siegel. Die Geraeteliste kommt vom
+/// Server, und in der Kiste liegt auch das geheime Kontosiegel -- ein
+/// Geraet, das er dazuschreibt, bekaeme sonst das ganze Konto. Alte Fassungen
+/// bleiben -- der Verlauf bleibt lesbar.
 #[tauri::command]
 pub async fn nachrichtenschluessel_wechseln(
     zustand: tauri::State<'_, Arc<Zustand>>,
@@ -639,22 +652,30 @@ pub async fn nachrichtenschluessel_wechseln(
     wechseln(&zustand, &client).await
 }
 
-async fn wechseln(zustand: &Arc<Zustand>, client: &OpenanyClient) -> Result<Lage, String> {
+pub(crate) async fn wechseln(
+    zustand: &Arc<Zustand>,
+    client: &OpenanyClient,
+) -> Result<Lage, String> {
     let (ich, _) = bereit(zustand, client).await.map_err(|e| e.to_string())?;
     let mut k = konto(zustand).ok_or("This device does not have the message key yet.")?;
     let v = verzeichnis(client, &ich.name)
         .await
         .map_err(|e| e.to_string())?;
     let s = schluessel(zustand)?;
+    let siegel = vertrautes_siegel(zustand.as_ref(), Some(&k));
     k.wechseln();
 
     let mut kisten = Vec::new();
-    for g in v
-        .geraete
-        .iter()
-        .filter(|g| g.aktiv && (g.freigegeben || g.geraet == ich.geraet))
-    {
-        let Some(age) = &g.age else { continue };
+    let eigen = s.oeffentlich().0;
+    for g in v.geraete.iter().filter(|g| g.aktiv) {
+        let age = if g.geraet == ich.geraet {
+            &eigen
+        } else {
+            match (&g.age, &siegel) {
+                (Some(age), Some(k)) if g.freigegeben && g.gesiegelt(k) => age,
+                _ => continue,
+            }
+        };
         let (c, sig) =
             openany_direktpost::kiste_packen(&s, &k, g.geraet, age).map_err(|e| e.to_string())?;
         kisten.push((g.geraet, c, sig));
@@ -718,6 +739,11 @@ fn dieselbe_nummer(verglichen: &str, jetzt: Option<&str>) -> bool {
 /// Oberflaeche erkennt den Wortlaut und zeigt ihren eigenen Satz
 /// (`SicherheitsnummerDialog.vue`).
 const NUMMER_GEAENDERT: &str = "The safety number has changed -- compare it again.";
+
+/// Blieb eine Nachricht liegen, weil die Nummer neu zu vergleichen ist?
+pub(crate) fn nummer_geaendert(fehler: &str) -> bool {
+    fehler.contains(NUMMER_GEAENDERT)
+}
 
 /// Der erste Kontakt mit diesem openany-Namen.
 fn kontakt_mit_namen(

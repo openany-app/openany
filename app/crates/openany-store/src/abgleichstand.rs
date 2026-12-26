@@ -30,6 +30,10 @@ pub struct Marke {
     pub letzter_fehler: Option<String>,
 }
 
+/// Die fremde Marke nach dem Einspielen einer Sicherung: noch nichts gelesen,
+/// und auch das selbst Geschickte fehlt wieder.
+pub const EINGESPIELT: i64 = -1;
+
 impl Speicher {
     /// Den Stand holen -- und anlegen, falls es ihn noch nicht gibt.
     pub fn marke(&self, gegenstelle: &str) -> Ergebnis<Marke> {
@@ -82,15 +86,40 @@ impl Speicher {
         Ok(())
     }
 
-    /// Nach dem Einspielen einer Sicherung: Jede Gegenstelle
-    /// liefert beim naechsten Lauf ihren ganzen Bestand. Die Sicherung ist
-    /// aelter als das, was drueben inzwischen geschah; ein Bestand fuehrt das
-    /// zusammen, ohne etwas zu loeschen (siehe `bestand_neu_holen`). Die
-    /// eigene Marke bleibt -- was von hier schon hinaus ist, ist hinaus.
-    pub fn fremde_marken_vergessen(&self) -> Ergebnis<()> {
-        self.db()
-            .execute("UPDATE marken SET fremde_marke = 0", [])?;
-        Ok(())
+    /// Nach dem Einspielen einer Sicherung.
+    ///
+    /// * Jede Gegenstelle liefert beim naechsten Lauf ihren ganzen Bestand --
+    ///   auch, was sie einmal von hier bekam: Das sagt ihr die Marke
+    ///   [`EINGESPIELT`].
+    ///   Die Sicherung ist aelter als das, was drueben inzwischen geschah; ein
+    ///   Bestand fuehrt das zusammen, ohne etwas zu loeschen (siehe
+    ///   `bestand_neu_holen`). Die eigene Marke bleibt -- was von hier schon
+    ///   hinaus ist, ist hinaus.
+    /// * Das eigene Protokoll zaehlt weit oberhalb von allem weiter, was es je
+    ///   vergeben hat. Die anderen Geraete haben es schon weiter gelesen, als
+    ///   die Sicherung reicht; mit den alten Nummern uebergingen sie das
+    ///   Naechste, was hier entsteht. Die Uhr in Millisekunden ist auch beim
+    ///   zweiten Einspielen derselben Sicherung hoeher als beim ersten.
+    pub fn eingespielt(&self) -> Ergebnis<()> {
+        self.am_stueck(|| {
+            self.db().execute(
+                "UPDATE marken SET fremde_marke =
+                    CASE WHEN instr(gegenstelle, '#projekt:') = 0 THEN ?1 ELSE 0 END",
+                params![EINGESPIELT],
+            )?;
+            let ab = Utc::now().timestamp_millis();
+            let da = self.db().execute(
+                "UPDATE sqlite_sequence SET seq = MAX(seq + 1, ?1) WHERE name = 'aenderungen'",
+                params![ab],
+            )?;
+            if da == 0 {
+                self.db().execute(
+                    "INSERT INTO sqlite_sequence (name, seq) VALUES ('aenderungen', ?1)",
+                    params![ab],
+                )?;
+            }
+            Ok(())
+        })
     }
 
     pub fn eigene_marke_setzen(&self, gegenstelle: &str, wert: i64) -> Ergebnis<()> {
@@ -251,11 +280,22 @@ mod tests {
         s.eigene_marke_setzen("https://openany.de", 9).unwrap();
         s.fremde_marke_setzen("nah:geraet", 5).unwrap();
 
-        s.fremde_marken_vergessen().unwrap();
+        s.merken(&Art::Notiz, "alt", openany_client::Was::Da)
+            .unwrap();
+        s.eingespielt().unwrap();
+        s.merken(&Art::Notiz, "neu", openany_client::Was::Da)
+            .unwrap();
+        let einmal = s.eigene_marke_jetzt().unwrap();
+        assert!(einmal > 1_000_000_000_000);
+        assert_eq!(s.aenderungen_seit(1).unwrap().0.len(), 1);
+        s.eingespielt().unwrap();
+        s.merken(&Art::Notiz, "neu", openany_client::Was::Da)
+            .unwrap();
+        assert!(s.eigene_marke_jetzt().unwrap() > einmal);
 
-        assert_eq!(s.marke("https://openany.de").unwrap().fremde, 0);
+        assert_eq!(s.marke("https://openany.de").unwrap().fremde, EINGESPIELT);
         assert_eq!(s.marke("https://openany.de").unwrap().eigene, 9);
-        assert_eq!(s.marke("nah:geraet").unwrap().fremde, 0);
+        assert_eq!(s.marke("nah:geraet").unwrap().fremde, EINGESPIELT);
     }
 
     #[test]

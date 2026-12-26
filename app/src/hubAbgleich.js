@@ -10,8 +10,9 @@
  */
 import { projekteQuelle as quelle } from './quellen/projekte';
 import { hubNahFehlerText } from '@oberflaeche/shared/hubFehler';
+import { einmalMelden, nurVerbindung } from '@oberflaeche/shared/verbindungFehler';
 
-export async function hubsAbgleichen({ t, toast, gekoppelt }) {
+export async function hubsAbgleichen({ t, toast, gekoppelt, melden = einmalMelden(toast) }) {
     let geaendert = false;
     const projekte = await quelle.liste().catch(() => []);
     if (!projekte.length) return false;
@@ -20,7 +21,9 @@ export async function hubsAbgleichen({ t, toast, gekoppelt }) {
         try {
             for (const lauf of await quelle.abgleichen()) {
                 if (lauf.fehler?.length) {
-                    toast.error(t('app.projekte.laufFehler', { name: lauf.name, fehler: lauf.fehler[0] }));
+                    melden(nurVerbindung(lauf.fehler[0])
+                        ? t('app.schale.ohneVerbindung')
+                        : t('app.projekte.laufFehler', { name: lauf.name, fehler: lauf.fehler[0] }));
                 } else if (lauf.gezogen || lauf.geschoben) {
                     geaendert ||= Boolean(lauf.gezogen);
                     toast.success(t('app.projekte.laufServer', { name: lauf.name, geholt: lauf.gezogen, geschickt: lauf.geschoben }));
@@ -34,7 +37,7 @@ export async function hubsAbgleichen({ t, toast, gekoppelt }) {
     if (projekte.some((p) => p.lokal)) {
         for (const l of await quelle.nahAbgleichen().catch(() => [])) {
             if (l.fehler) {
-                toast.error(hubNahFehlerText(l, t));
+                melden(hubNahFehlerText(l, t));
             } else if (l.entfernt) {
                 geaendert = true;
                 toast.info(t('app.projekte.laufEntfernt', { name: l.name }));

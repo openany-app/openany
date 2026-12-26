@@ -97,6 +97,9 @@ pub(crate) struct Hinauf<'a> {
     pub schluessel: Option<Inhaltsschluessel>,
 }
 
+/// Der Inhalt laesst sich hier gerade nicht lesen (etwa: Speicherkarte fort).
+pub(crate) const NICHT_HIER: &str = "The content is not on this device.";
+
 /// Verschluesseln, hochladen, die Vorschau hinterher. Gibt die gemerkten
 /// Schluessel (Inhalt, Vorschau) zurueck.
 pub(crate) async fn hochladen(
@@ -119,7 +122,7 @@ pub(crate) async fn hochladen(
         .clone()
         .or_else(|| zustand.inhalte.pfad(h.abdruck).filter(|p| p.is_file()))
     else {
-        return Err(fehler("The content is not on this device.".into()));
+        return Err(fehler(NICHT_HIER.into()));
     };
     let schluessel = h
         .schluessel

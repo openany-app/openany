@@ -16,6 +16,7 @@ import { meldeadresse } from '@oberflaeche/support/meldeadressen';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { personenbezug } from '@oberflaeche/support/personenbezug';
+import { nummerGeaendert } from '@oberflaeche/sicherheit/nummerGeaendert';
 
 const emit = defineEmits(['ueber']);
 const { t, locale } = useI18n();
@@ -38,7 +39,7 @@ async function senden() {
         toast.success(t('support.gesendet'));
     } catch (e) {
         const s = String(e);
-        fehler.value = s === 'grund:kein_verwalter' ? t('support.keinVerwalter') : s;
+        fehler.value = s === 'grund:kein_verwalter' ? t('support.keinVerwalter') : nummerGeaendert(s) ? t('app.sicherheit.supportNichtGesendet') : s;
     } finally {
         sendet.value = false;
     }

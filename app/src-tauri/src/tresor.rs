@@ -142,6 +142,18 @@ pub fn ohne_schluesselbund() -> bool {
     }
 }
 
+/// Womit die Ausweise hier verschlossen sind -- fuer die Anzeige unter
+/// „Abgleich".
+pub fn womit() -> &'static str {
+    if cfg!(target_os = "android") {
+        "keystore"
+    } else if ohne_schluesselbund() {
+        "offen"
+    } else {
+        "schluesselbund"
+    }
+}
+
 /// Die Ablage fuer einen Ausweis -- je nach Plattform.
 pub fn ablage(pfad: PathBuf) -> Box<dyn Tokenspeicher + Send + Sync> {
     #[cfg(target_os = "android")]

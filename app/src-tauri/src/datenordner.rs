@@ -82,12 +82,21 @@ const EIGENE_WEGE: &[&str] = &[
 ];
 
 /// Wird nach dem Einspielen neu geholt oder entsteht von selbst wieder.
-const NEU_GEHOLT: &[&str] = &["ausweise/openany-schluessel", "adressbuch-wartet"];
+const NEU_GEHOLT: &[&str] = &[
+    "ausweise/openany-schluessel",
+    "adressbuch-wartet",
+    "freigaben-nachgelesen",
+];
 
 /// Merker und Kopien, die nach dem Einspielen keiner braucht.
 const ZWISCHEN: &[&str] = &[
     "sicherung-anbieten",
     crate::kontoanlage::TAUSCH_FAELLIG,
+    crate::kontoanlage::ABSCHIED,
+    // Bleibt beim Einspielen liegen: Dieselbe Sicherung noch einmal, nachdem
+    // der Tausch abgerissen ist, kommt nur mit ihm zurueck ins Konto. Zu
+    // einem anderen Ausweis passt er nicht und wird uebergangen.
+    "ausweise/ausweis-vorgemerkt",
     "ansicht",
     ".sicherung-neu",
     LEEREN,

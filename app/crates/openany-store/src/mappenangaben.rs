@@ -45,27 +45,29 @@ fn liegt_in(pfad: &str, wurzel: &str) -> bool {
 
 impl Speicher {
     pub fn mappenangaben_schreiben(&self, m: &Mappenangaben, protokoll: Protokoll) -> Ergebnis<()> {
-        let geaendert = if m.geaendert_at.is_empty() {
-            chrono::Utc::now().to_rfc3339()
-        } else {
-            m.geaendert_at.clone()
-        };
-        self.db().execute(
-            &format!(
-                "INSERT INTO mappen_angaben ({SPALTEN}) VALUES (?1, ?2, ?3, ?4)
+        self.am_stueck(|| {
+            let geaendert = if m.geaendert_at.is_empty() {
+                chrono::Utc::now().to_rfc3339()
+            } else {
+                m.geaendert_at.clone()
+            };
+            self.db().execute(
+                &format!(
+                    "INSERT INTO mappen_angaben ({SPALTEN}) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT (pfad) DO UPDATE SET
                     druckfassung = excluded.druckfassung,
                     bibliothek = excluded.bibliothek,
                     geaendert_at = excluded.geaendert_at"
-            ),
-            params![m.pfad, m.druckfassung, m.bibliothek, geaendert],
-        )?;
+                ),
+                params![m.pfad, m.druckfassung, m.bibliothek, geaendert],
+            )?;
 
-        match protokoll {
-            Protokoll::Merken => self.merken(&Art::Mappe, &m.pfad, Was::Da),
-            Protokoll::Still => Ok(()),
-            Protokoll::Von(h) => self.merken_von(&Art::Mappe, &m.pfad, Was::Da, Some(h)),
-        }
+            match protokoll {
+                Protokoll::Merken => self.merken(&Art::Mappe, &m.pfad, Was::Da),
+                Protokoll::Still => Ok(()),
+                Protokoll::Von(h) => self.merken_von(&Art::Mappe, &m.pfad, Was::Da, Some(h)),
+            }
+        })
     }
 
     pub fn mappenangaben(&self, pfad: &str) -> Ergebnis<Option<Mappenangaben>> {

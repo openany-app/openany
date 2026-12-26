@@ -249,12 +249,15 @@ pub fn konto_von(personen_id: &str) -> Option<String> {
 /// Fuer die Konten einer Liste nachfragen, was ihr Verzeichnis buergt --
 /// nur fuer die, die nicht frisch sind (`immer`: auch fuer die). Ein Fehler
 /// (kein Netz) laesst den gemerkten Stand stehen.
+///
+/// `false`: Ein Konto liess sich gerade nicht fragen. Was dieser Stand nicht
+/// traegt, kann dann trotzdem gelten.
 pub async fn auffrischen(
     g: &dyn Hubgeraet,
     client: &OpenanyClient,
     liste: &Mitgliederliste,
     immer: bool,
-) {
+) -> bool {
     {
         let mut stand = STAND.write().unwrap_or_else(|e| e.into_inner());
         let s = stand.get_or_insert_with(Stand::default);
@@ -284,13 +287,17 @@ pub async fn auffrischen(
         })
         .collect();
     if faellig.is_empty() {
-        return;
+        return true;
     }
+    let mut alle_gefragt = true;
     let mut neu: Vec<(String, Option<FernePerson>)> = Vec::new();
     for konto in faellig {
         match personenbindung::pruefen(g, client, &konto).await {
             Ok(p) => neu.push((konto, p)),
-            Err(e) => eprintln!("Buerge: Verzeichnis von {konto} nicht lesbar: {e}"),
+            Err(e) => {
+                alle_gefragt &= !e.voruebergehend();
+                eprintln!("Buerge: Verzeichnis von {konto} nicht lesbar: {e}");
+            }
         }
     }
     let mut stand = STAND.write().unwrap_or_else(|e| e.into_inner());
@@ -300,12 +307,18 @@ pub async fn auffrischen(
     }
     s.listen_merken(liste);
     schreiben(s);
+    alle_gefragt
 }
 
 /// Vor dem Aufnehmen: Gehoeren Eintraege zu Personen, fuer deren Geraet hier
-/// noch niemand buergt, die Konten dieser Liste neu fragen.
-pub async fn nachfragen(g: &dyn Hubgeraet, client: &OpenanyClient, liste: &Mitgliederliste) {
-    auffrischen(g, client, liste, true).await;
+/// noch niemand buergt, die Konten dieser Liste neu fragen. Die Antwort wie
+/// bei [`auffrischen`].
+pub async fn nachfragen(
+    g: &dyn Hubgeraet,
+    client: &OpenanyClient,
+    liste: &Mitgliederliste,
+) -> bool {
+    auffrischen(g, client, liste, true).await
 }
 
 #[cfg(test)]

@@ -48,23 +48,27 @@ impl Speicher {
     /// Ein Foto HIER setzen: Bytes ablegen, Abdruck an den Kontakt, fuer den
     /// naechsten Abgleich vormerken.
     pub fn kontaktfoto_setzen(&self, uuid: &str, bytes: &[u8]) -> Ergebnis<()> {
-        let abdruck = fotoabdruck(bytes);
-        self.db().execute(
+        self.am_stueck(|| {
+            let abdruck = fotoabdruck(bytes);
+            self.db().execute(
             "INSERT INTO kontaktfotos (kontakt_uuid, abdruck, bytes, hinaus) VALUES (?1, ?2, ?3, 1)
              ON CONFLICT (kontakt_uuid) DO UPDATE SET abdruck = ?2, bytes = ?3, hinaus = 1",
             params![uuid, abdruck, bytes],
         )?;
-        self.foto_am_kontakt(uuid, Some(abdruck), Protokoll::Merken)
+            self.foto_am_kontakt(uuid, Some(abdruck), Protokoll::Merken)
+        })
     }
 
     /// Ein Foto HIER entfernen.
     pub fn kontaktfoto_entfernen(&self, uuid: &str) -> Ergebnis<()> {
+        self.am_stueck(|| {
         self.db().execute(
             "INSERT INTO kontaktfotos (kontakt_uuid, abdruck, bytes, hinaus) VALUES (?1, NULL, NULL, 1)
              ON CONFLICT (kontakt_uuid) DO UPDATE SET abdruck = NULL, bytes = NULL, hinaus = 1",
             params![uuid],
         )?;
         self.foto_am_kontakt(uuid, None, Protokoll::Merken)
+        })
     }
 
     /// Ein Foto, das der Abgleich geholt hat -- mit dem Abdruck von DRUEBEN,
@@ -77,6 +81,7 @@ impl Speicher {
         bytes: Option<&[u8]>,
         protokoll: Protokoll,
     ) -> Ergebnis<()> {
+        self.am_stueck(|| {
         match (abdruck, bytes) {
             (Some(a), Some(b)) => {
                 self.db().execute(
@@ -93,6 +98,7 @@ impl Speicher {
             }
         }
         self.foto_am_kontakt(uuid, abdruck.map(str::to_string), protokoll)
+        })
     }
 
     /// Muss das Foto hinueber?

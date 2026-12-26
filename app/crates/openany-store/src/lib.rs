@@ -65,11 +65,13 @@ mod uebernahmen;
 mod verlaufsfilter;
 pub mod verweise;
 
-pub use abgleichstand::Marke;
+pub use abgleichstand::{Marke, EINGESPIELT};
 pub use anhaenge::Anhang;
 pub use aussen::Aussen;
 pub use dateien::Datei;
-pub use dateiordner::{scannen, Ausnahmen, Bericht, Fund, Ordnerpaar, Scan, Stand};
+pub use dateiordner::{
+    konfliktname, ordner_fehlt, scannen, Ausnahmen, Bericht, Fund, Ordnerpaar, Scan, Stand,
+};
 pub use davnamen::Davname;
 pub use inhalte::{Inhalte, Ladung};
 pub use inhaltsschluessel::Inhaltsschluessel;
@@ -84,7 +86,7 @@ pub use papierkorb::{
     ist_datei as papierkorb_ist_datei, Weggelegt, PAPIERKORB_SEITE, PAPIERKORB_TAGE,
 };
 pub use projekte::{Projekt, Projektaenderung, Projektsache};
-pub use protokoll::{Aenderung, Protokoll};
+pub use protokoll::{Aenderung, Protokoll, FRUEHER};
 pub use sachen::{
     adresse_gleich, Geprueft, Kalender, Kontakt, Notiz, PgpAmWeg, PgpGesehen, Termin, Weg,
 };
@@ -229,6 +231,47 @@ impl Speicher {
             .unwrap_or_else(|vergiftet| vergiftet.into_inner())
     }
 
+    /// Mehrere Schreibschritte, die nur zusammen gelten: alle oder keiner.
+    ///
+    /// Eine Sache und ihr Eintrag im Protokoll gehoeren zusammen. Endet das
+    /// Programm dazwischen, stuende die Aenderung sonst hier, und kein
+    /// anderes Geraet erfuehre je von ihr.
+    ///
+    /// Verschachtelt gilt die aeusserste Klammer. `IMMEDIATE`, weil eine
+    /// zweite Verbindung (der Hintergrunddienst) zugleich schreiben darf: So
+    /// wird am Anfang gewartet, statt mittendrin zu scheitern.
+    pub fn am_stueck<T, E: From<SpeicherFehler>>(
+        &self,
+        tun: impl FnOnce() -> Result<T, E>,
+    ) -> Result<T, E> {
+        /// Nimmt zurueck, was nicht bestaetigt wurde -- auch nach einer Panik.
+        struct Klammer<'a>(&'a Speicher);
+        impl Drop for Klammer<'_> {
+            fn drop(&mut self) {
+                let db = self.0.db();
+                if !db.is_autocommit() {
+                    let _ = db.execute_batch("ROLLBACK");
+                }
+            }
+        }
+
+        {
+            let db = self.db();
+            if !db.is_autocommit() {
+                drop(db);
+                return tun();
+            }
+            db.execute_batch("BEGIN IMMEDIATE")
+                .map_err(SpeicherFehler::from)?;
+        }
+        let _klammer = Klammer(self);
+        let ergebnis = tun()?;
+        self.db()
+            .execute_batch("COMMIT")
+            .map_err(SpeicherFehler::from)?;
+        Ok(ergebnis)
+    }
+
     /// Fuer alles, was hier noch keinen Namen hat.
     ///
     /// Als Rueckruf und nicht als `&Connection`: Die Sperre muss enden, wenn
@@ -247,6 +290,40 @@ impl Speicher {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Kann der Protokolleintrag nicht geschrieben werden, steht auch die
+    /// Sache nicht da.
+    #[test]
+    fn sache_und_protokoll_gelten_nur_zusammen() {
+        let s = Speicher::im_arbeitsspeicher().unwrap();
+        s.mit_verbindung(|db| {
+            db.execute_batch(
+                "CREATE TRIGGER kaputt BEFORE INSERT ON aenderungen
+                 BEGIN SELECT RAISE(ABORT, 'voll'); END",
+            )
+        })
+        .unwrap();
+        assert!(s
+            .notiz_schreiben(&Notiz::mit_id("a"), Protokoll::Merken)
+            .is_err());
+        assert!(s.notiz("a").unwrap().is_none());
+
+        // Danach geht es weiter, und Verschachteltes faellt gemeinsam weg.
+        s.mit_verbindung(|db| db.execute_batch("DROP TRIGGER kaputt"))
+            .unwrap();
+        let r: Ergebnis<()> = s.am_stueck(|| {
+            s.notiz_schreiben(&Notiz::mit_id("b"), Protokoll::Merken)?;
+            Err(SpeicherFehler::ZuNeu {
+                gefunden: 2,
+                bekannt: 1,
+            })
+        });
+        assert!(r.is_err());
+        assert!(s.notiz("b").unwrap().is_none());
+        s.notiz_schreiben(&Notiz::mit_id("c"), Protokoll::Merken)
+            .unwrap();
+        assert!(s.notiz("c").unwrap().is_some());
+    }
 
     /// DER ERSTE START AUF EINEM LANGSAMEN TELEFON: Fenster und Auffrischer
     /// oeffnen dieselbe, noch leere Datei zugleich. Bis hierher brach der

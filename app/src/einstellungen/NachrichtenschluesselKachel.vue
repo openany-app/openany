@@ -58,7 +58,7 @@
           <template v-if="!z.konto && lage?.geraete?.length">{{ t('app.nachrichtenschluessel.nurInDerNaehe') }} · </template>{{ !nah?.laeuft ? t('app.nah.ausHier') : z.nah.da ? t('app.nah.inDerNaehe') : t('app.nah.nichtInDerNaehe') }}<template v-if="z.nah.letzter_lauf"> · {{ t('app.nah.zuletzt', { zeit: zeitpunkt(z.nah.letzter_lauf) }) }}</template>
         </p>
         <div v-if="!z.dieses" class="flex flex-wrap items-center gap-2 pl-6">
-          <BaseButton v-if="z.nah" groesse="klein" :disabled="!!nahLaeuft || !nah?.laeuft" @click="nahAbgleichen(z.nah.fingerabdruck)">
+          <BaseButton v-if="z.nah" groesse="klein" :disabled="!!nahLaeuft || !nah?.laeuft" @click="nahAbgleichen(z)">
             {{ nahLaeuft === z.nah.fingerabdruck ? t('app.allgemein.laeuft') : t('app.allgemein.jetztAbgleichen') }}
           </BaseButton>
           <!-- Freigegeben wird nur über die 6 Ziffern (oben); ablehnen geht weiter. -->
@@ -74,9 +74,9 @@
           <p v-for="(anzahl, grund) in nahBerichte[z.nah.fingerabdruck].uebersprungen_weil ?? {}" :key="grund" class="mt-1 text-leise">
             {{ t('app.nah.uebersprungen', { grund, anzahl }) }}
           </p>
-          <p v-for="f in nahBerichte[z.nah.fingerabdruck].fehler" :key="f" class="mt-1 text-rose-600 dark:text-rose-400">{{ f }}</p>
+          <p v-for="f in nahBerichte[z.nah.fingerabdruck].fehler" :key="f" class="mt-1 text-rose-600 dark:text-rose-400">{{ nahFehlerText(f, t, z.name) }}</p>
         </div>
-        <p v-else-if="z.nah?.letzter_fehler" class="pl-6 text-sm text-rose-600 dark:text-rose-400">{{ z.nah.letzter_fehler }}</p>
+        <p v-else-if="z.nah?.letzter_fehler" class="pl-6 text-sm text-rose-600 dark:text-rose-400">{{ nahFehlerText(z.nah.letzter_fehler, t, z.name) }}</p>
       </li>
       <!-- Zurückgezogene zugeklappt am Ende (meineGeraete.js). -->
       <li v-if="getrennt.zurueckgezogen.length">
@@ -255,12 +255,12 @@ async function zurueckziehen(gewaehlt) {
     }
 }
 
-async function nahAbgleichen(fingerabdruck) {
+async function nahAbgleichen(z) {
     nahFehler.value = '';
     try {
-        await mitGeraetAbgleichen(fingerabdruck);
+        await mitGeraetAbgleichen(z.nah.fingerabdruck);
     } catch (e) {
-        nahFehler.value = String(e);
+        nahFehler.value = nahFehlerText(e, t, z.name);
     }
 }
 

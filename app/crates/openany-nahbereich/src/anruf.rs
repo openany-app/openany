@@ -870,6 +870,7 @@ mod tests {
         /// Was ein „Server" auf Wunsch nachliefert (Abdruck -> Bytes).
         nachschub: Mutex<std::collections::HashMap<String, Vec<u8>>>,
         sperren: crate::sperren::GemeinsameSperren,
+        sitzungen: crate::sitzungen::GemeinsameSitzungen,
         konto: Mutex<Option<String>>,
         geheimnisse: Mutex<Option<serde_json::Value>>,
         kontoname: Mutex<Option<String>>,
@@ -944,6 +945,9 @@ mod tests {
         fn sperren(&self) -> Option<crate::sperren::GemeinsameSperren> {
             Some(self.sperren.clone())
         }
+        fn sitzungen(&self) -> Option<crate::sitzungen::GemeinsameSitzungen> {
+            Some(self.sitzungen.clone())
+        }
         fn besorger(&self) -> Option<Arc<dyn crate::dienst::Besorger>> {
             let n = self.nachschub.lock().unwrap();
             let bytes = n.values().next()?.clone();
@@ -987,12 +991,121 @@ mod tests {
                 ),
                 nachschub: Mutex::new(Default::default()),
                 sperren: Default::default(),
+                sitzungen: Default::default(),
                 konto: Mutex::new(None),
                 geheimnisse: Mutex::new(None),
                 kontoname: Mutex::new(None),
                 wuensche: Mutex::new(Vec::new()),
             }),
         )
+    }
+
+    /// Wer entfernt wird, waehrend er mitschreibt, liest und schreibt ab da
+    /// nicht mehr mit -- auch eine schon wartende Anfrage bekommt nichts.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ein_entferntes_mitglied_faellt_aus_der_sitzung() {
+        use crate::freigaben::{Freigabe, BEARBEITEN, NOTIZ_MAPPE};
+        use crate::mitglieder::MITGLIED;
+        use crate::sitzungen::http::{BeitrittLeitung, NeuesLeitung, SitzungPost};
+        use openany_store::{Notiz, Projekt, Protokoll};
+        let (id_a, k_a, g_a) = geraet("Anna");
+        let (id_b, _, g_b) = geraet("Ben");
+        let dienst = Dienst::starten(&id_a, 0, k_a, g_a.clone()).await.unwrap();
+        let (anna, ben) = (g_a.person().unwrap(), g_b.person().unwrap());
+        let mut liste = crate::Mitgliederliste::gruenden(&id_a, &anna, "p1").unwrap();
+        let fp_b = id_b.fingerabdruck.clone();
+        liste
+            .eintragen(&id_a, "beitritt", &ben.personen_id, "Ben", MITGLIED, &fp_b)
+            .unwrap();
+        let projekt = Projekt {
+            uuid: "p1".into(),
+            name: "Garten".into(),
+            rolle: "owner".into(),
+            ..Default::default()
+        };
+        {
+            let s = g_a.speicher.lock().await;
+            s.projekt_lokal_schreiben(&projekt, &serde_json::to_string(&liste).unwrap())
+                .unwrap();
+            let notiz = Notiz {
+                zk_id: "n1".into(),
+                titel: "Plan".into(),
+                inhalt: "x".into(),
+                mappe: Some("Garten".into()),
+                ..Default::default()
+            };
+            s.notiz_schreiben(&notiz, Protokoll::Merken).unwrap();
+            let f = Freigabe::unterschreiben(
+                &id_a,
+                "p1",
+                &anna.personen_id,
+                NOTIZ_MAPPE,
+                "Garten",
+                "Garten",
+                BEARBEITEN,
+            )
+            .unwrap();
+            s.projekt_freigaben_schreiben("p1", &serde_json::to_string(&vec![f]).unwrap())
+                .unwrap();
+        }
+        let (port, fp) = (dienst.port, id_a.fingerabdruck.clone());
+        let post = SitzungPost {
+            projekt: "p1".into(),
+            notiz: "n1".into(),
+            ..Default::default()
+        };
+        let bei: BeitrittLeitung = sitzung(&id_b, "127.0.0.1", port, &fp, "beitreten", &post)
+            .await
+            .unwrap();
+        let weiter = SitzungPost {
+            kennung: bei.kennung.clone(),
+            ab: bei.nr,
+            aenderungen: vec!["YmVu".into()],
+            ..post.clone()
+        };
+        let gesendet: serde_json::Value = sitzung(&id_b, "127.0.0.1", port, &fp, "senden", &weiter)
+            .await
+            .unwrap();
+
+        // Ben wartet; waehrenddessen entfernt Anna ihn und schreibt weiter.
+        let wartend = {
+            let (id_b, fp) = (id_b.clone(), fp.clone());
+            let post = SitzungPost {
+                ab: gesendet["nr"].as_u64().unwrap(),
+                ..weiter.clone()
+            };
+            tokio::spawn(async move {
+                sitzung::<NeuesLeitung>(&id_b, "127.0.0.1", port, &fp, "warten", &post).await
+            })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        liste
+            .eintragen(&id_a, "austritt", &ben.personen_id, "Ben", "", &fp_b)
+            .unwrap();
+        g_a.speicher
+            .lock()
+            .await
+            .projekt_lokal_schreiben(&projekt, &serde_json::to_string(&liste).unwrap())
+            .unwrap();
+        {
+            let mut s = g_a.sitzungen.lock().unwrap();
+            let a = s.beitreten("n1", &anna.personen_id, "Anna", "", "");
+            s.senden("n1", &a.kennung, "", vec![b"danach".to_vec()], None)
+                .unwrap();
+        }
+        assert!(wartend.await.unwrap().is_err(), "wartete schon");
+        for was in ["warten", "senden", "zusammenfassen", "speichern"] {
+            assert!(
+                sitzung::<serde_json::Value>(&id_b, "127.0.0.1", port, &fp, was, &weiter)
+                    .await
+                    .is_err(),
+                "{was}"
+            );
+        }
+        assert!(
+            g_a.sitzungen.lock().unwrap().laeuft("n1"),
+            "Anna schreibt weiter"
+        );
     }
 
     #[tokio::test]

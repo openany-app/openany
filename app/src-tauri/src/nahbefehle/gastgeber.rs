@@ -180,8 +180,6 @@ impl NahGastgeber {
         self.person_merken(neu);
     }
 
-    /// Eine bekannte Person: die eigene oder eine fremde, auch unter einer
-    /// frueheren Id.
     /// Die Personen anderer Menschen, die dieses Geraet kennt: Id -> Name.
     pub(crate) fn fremde_personen(&self) -> std::collections::BTreeMap<String, String> {
         self.fremde
@@ -199,6 +197,10 @@ impl NahGastgeber {
         self.fremde.lock().ok()?.get(id).cloned()
     }
 
+    /// Eine bekannte Person: die eigene oder eine fremde, auch unter einer
+    /// frueheren Id. Wer heute so heisst, geht vor: Fruehere Ids behauptet
+    /// eine Person ueber sich selbst. Ist unter `id` jemand vor Ort bestaetigt,
+    /// zaehlen sie nur, wenn die Person eines der bestaetigten Geraete nennt.
     pub(crate) fn bekannte_person(&self, id: &str) -> Option<openany_nahbereich::Person> {
         use openany_nahbereich::Gastgeber;
         let passt = |p: &openany_nahbereich::Person| {
@@ -207,11 +209,19 @@ impl NahGastgeber {
         if let Some(p) = self.person().filter(passt) {
             return Some(p);
         }
-        self.fremde
-            .lock()
-            .ok()?
+        let fremde = self.fremde.lock().ok()?;
+        if let Some(p) = fremde.get(id) {
+            return Some(p.clone());
+        }
+        let bestaetigt = self.direkt.angenommen_von(id);
+        fremde
             .values()
-            .find(|p| passt(p))
+            .find(|p| {
+                passt(p)
+                    && bestaetigt
+                        .as_ref()
+                        .is_none_or(|b| p.eintraege.iter().any(|e| b.contains(&e.fingerabdruck)))
+            })
             .cloned()
     }
 
@@ -413,8 +423,19 @@ impl openany_nahbereich::Gastgeber for NahGastgeber {
     fn einladungen(&self) -> Option<openany_nahbereich::einladen::GemeinsameEinladungen> {
         Some(self.einladungen.clone())
     }
-    fn person_fremd_merken(&self, person: openany_nahbereich::Person) {
+    /// Welche Geraete gelten, hat der Aufrufer geprueft. Hier faellt weg,
+    /// was sonst einen anderen verdraengte: eine fruehere Id, unter der schon
+    /// jemand anderes bekannt ist -- oder dieses Konto selbst.
+    fn person_fremd_merken(&self, mut person: openany_nahbereich::Person) {
+        let eigene = self.eigene_ids();
         if let Ok(mut f) = self.fremde.lock() {
+            person.frueher.retain(|id| {
+                !eigene.contains(id)
+                    && !f.values().any(|p| {
+                        p.personen_id != person.personen_id
+                            && (p.personen_id == *id || p.frueher.contains(id))
+                    })
+            });
             match f.get_mut(&person.personen_id) {
                 Some(da) => da.zusammenlegen(&person),
                 None => {
@@ -450,6 +471,10 @@ impl openany_nahbereich::Gastgeber for NahGastgeber {
         self.direkt
             .zaehler
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    fn person_ist_konto(&self, id: &str, konto: &str) -> bool {
+        crate::buergen::konto_von(id)
+            .is_some_and(|k| k.trim().to_lowercase() == konto.trim().to_lowercase())
     }
     fn person_von(&self, id: &str) -> Option<openany_nahbereich::Person> {
         self.bekannte_person(id)

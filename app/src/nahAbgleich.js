@@ -10,6 +10,7 @@
  */
 import { ref, computed } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import { nurVerbindung } from '@oberflaeche/shared/verbindungFehler';
 
 const nah = ref(null);
 const fehler = ref('');
@@ -155,10 +156,6 @@ async function abgleichenAlle() {
     return ergebnisse;
 }
 
-/**
- * Ein Fehler aus der Nähe als Satz: Kennungen aus dem Rust-Teil
- * (nahbefehle.rs) übersetzt, alles andere, wie es kam.
- */
 /** Die Worte für die Abfrage vor dem Koppeln -- in der Nähe und über openany.de. */
 export function koppelnAbfrage(name, t) {
     return { titel: t('app.bestaetigen.koppelnTitel'), text: t('app.bestaetigen.koppelnText', { name }) };
@@ -167,10 +164,16 @@ export function koppelnAbfrage(name, t) {
 /** Abgebrochen oder gescheitert: Dann wurde nicht gekoppelt (`NICHT_BESTAETIGT`). */
 export const nichtBestaetigt = (fehler) => String(fehler ?? '').includes('grund:nicht_bestaetigt');
 
-export function nahFehlerText(fehler, t) {
+/**
+ * Ein Fehler aus der Nähe als Satz: Kennungen aus dem Rust-Teil
+ * (nahbefehle.rs) übersetzt, ein nicht erreichbares Gerät (`name`) als
+ * solches, alles andere, wie es kam.
+ */
+export function nahFehlerText(fehler, t, name = '') {
     const s = String(fehler ?? '');
     if (s.includes('grund:nah_aus')) return t('app.nah.ausHier');
     if (s.includes('grund:port_belegt')) return t('app.nah.portBelegt');
+    if (name && nurVerbindung(s)) return t('app.schale.nichtErreichbar', { name });
     return s;
 }
 

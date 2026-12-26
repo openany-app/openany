@@ -31,8 +31,10 @@
 //! scheitert, der Eintrag ist verloren.
 
 mod abo;
+mod annehmen;
 mod auskunft;
 mod board;
+mod editor;
 mod entscheidung;
 mod gegenstelle;
 mod hinaus;
@@ -43,7 +45,9 @@ mod projektlauf;
 mod zugang;
 
 pub use abo::{adresse_pruefen, auffrischen, Abobericht, Abofehler, Feedquelle, UeberDasNetz};
+pub use annehmen::datei_liegt_dort;
 pub use auskunft::Auskunft;
+pub use editor::{notiz_speichern, notizstand};
 pub use entscheidung::{entscheiden, ursprung_waehlen, Entscheidung};
 pub use gegenstelle::Gegenstelle;
 pub use hinaus::sache_als_eintrag;

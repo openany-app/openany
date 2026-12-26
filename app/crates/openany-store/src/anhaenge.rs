@@ -75,9 +75,10 @@ fn anhang_aus(z: &Row<'_>) -> rusqlite::Result<Anhang> {
 
 impl Speicher {
     pub fn anhang_schreiben(&self, a: &Anhang, protokoll: Protokoll) -> Ergebnis<()> {
-        self.db().execute(
-            &format!(
-                "INSERT INTO anhaenge ({SPALTEN}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+        self.am_stueck(|| {
+            self.db().execute(
+                &format!(
+                    "INSERT INTO anhaenge ({SPALTEN}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
                  ON CONFLICT (mappe, pfad) DO UPDATE SET
                     ziel_art = excluded.ziel_art,
                     ziel_uuid = excluded.ziel_uuid,
@@ -85,26 +86,27 @@ impl Speicher {
                     abdruck = excluded.abdruck,
                     vorschau = excluded.vorschau,
                     verlinkt = excluded.verlinkt"
-            ),
-            params![
-                a.mappe,
-                a.pfad,
-                a.ziel_art,
-                a.ziel_uuid,
-                a.groesse as i64,
-                a.abdruck,
-                a.vorschau,
-                a.verlinkt
-            ],
-        )?;
+                ),
+                params![
+                    a.mappe,
+                    a.pfad,
+                    a.ziel_art,
+                    a.ziel_uuid,
+                    a.groesse as i64,
+                    a.abdruck,
+                    a.vorschau,
+                    a.verlinkt
+                ],
+            )?;
 
-        match protokoll {
-            Protokoll::Merken => self.merken(&Art::Notizanhang, &a.schluessel(), Was::Da),
-            Protokoll::Still => Ok(()),
-            Protokoll::Von(h) => {
-                self.merken_von(&Art::Notizanhang, &a.schluessel(), Was::Da, Some(h))
+            match protokoll {
+                Protokoll::Merken => self.merken(&Art::Notizanhang, &a.schluessel(), Was::Da),
+                Protokoll::Still => Ok(()),
+                Protokoll::Von(h) => {
+                    self.merken_von(&Art::Notizanhang, &a.schluessel(), Was::Da, Some(h))
+                }
             }
-        }
+        })
     }
 
     pub fn anhang(&self, mappe: &str, pfad: &str) -> Ergebnis<Option<Anhang>> {
@@ -148,26 +150,28 @@ impl Speicher {
         pfad: &str,
         protokoll: Protokoll,
     ) -> Ergebnis<bool> {
-        let n = self.db().execute(
-            "DELETE FROM anhaenge WHERE mappe = ?1 AND pfad = ?2",
-            params![mappe, pfad],
-        )?;
+        self.am_stueck(|| {
+            let n = self.db().execute(
+                "DELETE FROM anhaenge WHERE mappe = ?1 AND pfad = ?2",
+                params![mappe, pfad],
+            )?;
 
-        if n == 0 {
-            return Ok(false);
-        }
-
-        let schluessel = format!("{mappe}|{pfad}");
-
-        match protokoll {
-            Protokoll::Merken => self.merken(&Art::Notizanhang, &schluessel, Was::Fort)?,
-            Protokoll::Still => {}
-            Protokoll::Von(h) => {
-                self.merken_von(&Art::Notizanhang, &schluessel, Was::Fort, Some(h))?
+            if n == 0 {
+                return Ok(false);
             }
-        }
 
-        Ok(true)
+            let schluessel = format!("{mappe}|{pfad}");
+
+            match protokoll {
+                Protokoll::Merken => self.merken(&Art::Notizanhang, &schluessel, Was::Fort)?,
+                Protokoll::Still => {}
+                Protokoll::Von(h) => {
+                    self.merken_von(&Art::Notizanhang, &schluessel, Was::Fort, Some(h))?
+                }
+            }
+
+            Ok(true)
+        })
     }
 }
 

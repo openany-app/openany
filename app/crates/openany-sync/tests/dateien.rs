@@ -433,3 +433,238 @@ async fn nur_was_in_einem_behaelter_liegt_reist() {
     abgleichen(&tablet, &telefon).await;
     assert!(!telefon.speicher.auf_server("lose").unwrap());
 }
+
+/// Beide Geraete ein paarmal in beide Richtungen, bis nichts mehr geschieht.
+async fn zur_ruhe(a: &Geraet, b: &Geraet) {
+    for _ in 0..4 {
+        let x = abgleichen(a, b).await;
+        let y = abgleichen(b, a).await;
+        if nichts(&x) && nichts(&y) {
+            return;
+        }
+    }
+    panic!("die beiden kommen nicht zur Ruhe");
+}
+
+fn hole(g: &Geraet, uuid: &str) -> Datei {
+    g.speicher.datei(uuid).unwrap().unwrap()
+}
+
+fn aendern(g: &Geraet, uuid: &str, was: impl Fn(&mut Datei)) {
+    let mut d = hole(g, uuid);
+    was(&mut d);
+    d.geaendert_at = String::new();
+    g.speicher.datei_schreiben(&d, Protokoll::Merken).unwrap();
+}
+
+fn neuer_inhalt(g: &Geraet, uuid: &str, bytes: &[u8]) -> String {
+    let (abdruck, groesse) = ablegen(g, bytes);
+    aendern(g, uuid, |d| {
+        d.abdruck = Some(abdruck.clone());
+        d.groesse = groesse;
+    });
+    abdruck
+}
+
+/// Name, Abdruck, Ordner von allem Lebendigen, was keine Akte ist.
+fn bestand(g: &Geraet) -> Vec<(String, Option<String>, Option<String>)> {
+    let mut l: Vec<_> = g
+        .speicher
+        .lebendige_dateien()
+        .unwrap()
+        .into_iter()
+        .filter(|d| !d.ist_ordner)
+        .map(|d| (d.name, d.abdruck, d.eltern))
+        .collect();
+    l.sort();
+    l
+}
+
+/// Wer zuerst abgleicht, darf nichts aendern: jeden Fall in beiden Folgen.
+async fn paar() -> [(Geraet, Geraet, bool); 2] {
+    let mut aus = Vec::new();
+    for a_zuerst in [true, false] {
+        let (a, b) = (Geraet::neu("Tablet"), Geraet::neu("Mac"));
+        ordner(&a, "o", "Akte");
+        datei(&a, "f", "o", "Vertrag.pdf", b"alt");
+        zur_ruhe(&a, &b).await;
+        aus.push((a, b, a_zuerst));
+    }
+    aus.try_into().ok().unwrap()
+}
+
+async fn in_folge(a: &Geraet, b: &Geraet, a_zuerst: bool) {
+    if a_zuerst {
+        zur_ruhe(a, b).await
+    } else {
+        zur_ruhe(b, a).await
+    }
+    assert_eq!(bestand(a), bestand(b));
+}
+
+#[tokio::test]
+async fn umbenannt_und_weitergeschrieben_bleibt_beides() {
+    for (a, b, folge) in paar().await {
+        let neu = neuer_inhalt(&a, "f", b"ausgefuellt");
+        aendern(&b, "f", |d| d.name = "Vertrag Miete.pdf".into());
+        in_folge(&a, &b, folge).await;
+        assert_eq!(
+            bestand(&a),
+            [("Vertrag Miete.pdf".into(), Some(neu), Some("o".into()))]
+        );
+    }
+}
+
+#[tokio::test]
+async fn beide_weitergeschrieben_gibt_eine_kopie() {
+    for (a, b, folge) in paar().await {
+        let von_a = neuer_inhalt(&a, "f", b"von A");
+        let von_b = neuer_inhalt(&b, "f", b"von B");
+        a.speicher
+            .auf_server_setzen(
+                &openany_client::Art::Datei,
+                "f",
+                true,
+                openany_store::Protokoll::Merken,
+            )
+            .unwrap();
+        in_folge(&a, &b, folge).await;
+        let da = bestand(&a);
+        assert_eq!(da.len(), 2, "{da:?}");
+        for h in [von_a, von_b] {
+            assert!(da.iter().any(|(_, x, _)| x.as_ref() == Some(&h)));
+        }
+        assert!(da.iter().any(|(n, _, _)| n.contains("(Konflikt, ")));
+
+        // Und danach ist es wieder eine gewoehnliche Datei.
+        neuer_inhalt(&b, "f", b"weiter");
+        in_folge(&a, &b, folge).await;
+        assert_eq!(bestand(&a).len(), 2);
+    }
+}
+
+#[tokio::test]
+async fn beide_dasselbe_gibt_keine_kopie() {
+    for (a, b, folge) in paar().await {
+        neuer_inhalt(&a, "f", b"gleich");
+        neuer_inhalt(&b, "f", b"gleich");
+        in_folge(&a, &b, folge).await;
+        assert_eq!(bestand(&a).len(), 1);
+    }
+}
+
+/// Was schon vor dem gemeinsamen Stand da war (kein Ursprung), wird bei der
+/// ersten Aenderung nicht zum Konflikt.
+#[tokio::test]
+async fn ohne_gemeinsamen_stand_gilt_die_einzige_aenderung() {
+    for (a, b, folge) in paar().await {
+        for g in [&a, &b] {
+            g.speicher
+                .mit_verbindung(|db| db.execute("DELETE FROM ursprung", []))
+                .unwrap();
+        }
+        neuer_inhalt(&a, "f", b"neu");
+        in_folge(&a, &b, folge).await;
+        assert_eq!(bestand(&a).len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn vorschau_und_exif_fuehren_sich_zusammen() {
+    for (a, b, folge) in paar().await {
+        aendern(&a, "f", |d| d.vorschau = Some("v".into()));
+        aendern(&b, "f", |d| d.exif = r#"{"ort":"x"}"#.into());
+        in_folge(&a, &b, folge).await;
+        for g in [&a, &b] {
+            let d = hole(g, "f");
+            assert_eq!(d.vorschau.as_deref(), Some("v"));
+            assert!(d.exif.contains("ort"));
+        }
+    }
+}
+
+#[tokio::test]
+async fn weggelegt_und_weitergeschrieben() {
+    for (a, b, folge) in paar().await {
+        let neu = neuer_inhalt(&a, "f", b"noch gebraucht");
+        b.speicher.datei_papierkorb("f", Protokoll::Merken).unwrap();
+        in_folge(&a, &b, folge).await;
+        // Im Papierkorb liegt bei A der neue Inhalt; wiederhergestellt gilt
+        // er ueberall, gleich auf welchem Geraet.
+
+        // Endgueltig geloescht, waehrend hier geschrieben wurde: bleibt.
+        for g in if folge { [&a, &b] } else { [&b, &a] } {
+            g.speicher
+                .datei_wiederherstellen("f", Protokoll::Merken)
+                .unwrap();
+        }
+        in_folge(&a, &b, folge).await;
+        assert_eq!(hole(&b, "f").abdruck, Some(neu));
+        neuer_inhalt(&a, "f", b"immer noch gebraucht");
+        b.speicher.datei_papierkorb("f", Protokoll::Merken).unwrap();
+        b.speicher.datei_loeschen("f", Protokoll::Merken).unwrap();
+        in_folge(&a, &b, folge).await;
+        assert_eq!(bestand(&a).len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn in_einen_geloeschten_ordner_gelegt() {
+    for (a, b, folge) in paar().await {
+        a.speicher.datei_papierkorb("o", Protokoll::Merken).unwrap();
+        datei(&b, "neu", "o", "Neu.pdf", b"neu");
+        in_folge(&a, &b, folge).await;
+        for g in [&a, &b] {
+            let oben = g.speicher.dateien_im_ordner("documents", None).unwrap();
+            assert_eq!(oben.len(), 1, "sichtbar, obwohl der Ordner weg ist");
+            assert_eq!(oben[0].uuid, "neu");
+        }
+        a.speicher.datei_loeschen("o", Protokoll::Merken).unwrap();
+        in_folge(&a, &b, folge).await;
+        for g in [&a, &b] {
+            assert_eq!(
+                bestand(g).len(),
+                1,
+                "den Papierkorb leeren trifft sie nicht"
+            );
+            assert!(g.speicher.datei("f").unwrap().is_none());
+            let oben = g.speicher.dateien_im_ordner("documents", None).unwrap();
+            assert_eq!(oben[0].uuid, "neu");
+        }
+    }
+}
+
+/// Eine Sicherung ist eingespielt, die aelter ist als das, was die anderen
+/// schon gelesen haben.
+#[tokio::test]
+async fn nach_einer_aelteren_sicherung() {
+    for (mut a, b, folge) in paar().await {
+        gemeinsam::notiz(&a, "geloescht", "wieder gewollt");
+        zur_ruhe(&a, &b).await;
+        let ablage = tempfile::tempdir().unwrap();
+        let abbild = ablage.path().join("s.sqlite");
+        a.speicher.abbild_schreiben(&abbild).unwrap();
+
+        let spaeter = neuer_inhalt(&a, "f", b"nach der Sicherung");
+        for k in 0..10 {
+            gemeinsam::notiz(&a, &format!("spaeter-{k}"), "x");
+        }
+        a.speicher
+            .loeschen(&openany_client::Art::Notiz, "geloescht", Protokoll::Merken)
+            .unwrap();
+        zur_ruhe(&a, &b).await;
+
+        a.speicher = openany_store::Speicher::oeffnen(&abbild).unwrap();
+        a.speicher.eingespielt().unwrap();
+        gemeinsam::notiz(&a, "danach", "nach dem Einspielen");
+        in_folge(&a, &b, folge).await;
+
+        assert!(b.speicher.notiz("danach").unwrap().is_some());
+        // Was dieses Geraet selbst schon einmal geschickt hatte, kommt zurueck.
+        assert_eq!(hole(&a, "f").abdruck, Some(spaeter));
+        assert!(a.speicher.notiz("spaeter-9").unwrap().is_some());
+        // Sein eigenes Loeschen nicht.
+        assert!(a.speicher.notiz("geloescht").unwrap().is_some());
+        assert_eq!(bestand(&a).len(), 1);
+    }
+}

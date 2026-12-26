@@ -16,6 +16,8 @@
 //!   die das vertraute Kontosiegel tragen. Wer eine Unterschrift prueft,
 //!   nimmt dieses.
 //!
+//! - [`kontoschluessel_vertraut`]: der Kontoschluessel eines anderen Kontos,
+//!   nur mit dessen Unterschrift. Wer etwas daran verschliesst, nimmt dieses.
 //! - [`personenbindung`]: die Person hinter einem Konto, aus der Ferne
 //!   geprueft -- und die eigene Bindung melden.
 //!
@@ -212,6 +214,24 @@ pub struct Verzeichnis {
     /// die Kiste neu zu holen ([`vertrautes_siegel`]); bei einem fremden das,
     /// was sich ein Geraet beim ersten Sehen merkt ([`verzeichnis_vertraut`]).
     pub kontosiegel: Option<String>,
+    /// Die Unterschrift des Kontosiegels unter `konto`, vom Server nur
+    /// festgehalten -- geprueft wird hier ([`kontoschluessel_vertraut`]).
+    pub unterschrift: Option<String>,
+}
+
+impl Verzeichnis {
+    /// Der gueltige Kontoschluessel, wenn `kontosiegel` ihn unterschrieben hat.
+    fn unterschriebener_schluessel(&self, kontosiegel: &str) -> Option<(u32, &str)> {
+        let (fassung, age) = self.konto.as_ref()?;
+        openany_direktpost::kontounterschrift_pruefen(
+            kontosiegel,
+            *fassung,
+            age,
+            self.unterschrift.as_deref()?,
+        )
+        .ok()?;
+        Some((*fassung, age))
+    }
 }
 
 /// Das Verzeichnis eines Kontos, wie der Server es nennt -- ungeprueft. Fuer
@@ -230,14 +250,12 @@ pub async fn verzeichnis(client: &OpenanyClient, name: &str) -> Result<Verzeichn
         .cloned()
         .and_then(|w| serde_json::from_value(w).ok())
         .unwrap_or_default();
-    let kontosiegel = a
-        .pointer("/konto/siegel")
-        .and_then(Value::as_str)
-        .map(str::to_string);
+    let text = |pfad: &str| a.pointer(pfad).and_then(Value::as_str).map(str::to_string);
     Ok(Verzeichnis {
         konto,
         geraete,
-        kontosiegel,
+        kontosiegel: text("/konto/siegel"),
+        unterschrift: text("/konto/unterschrift"),
     })
 }
 
@@ -249,6 +267,23 @@ struct SiegelWissen {
     /// Konto leer: Dort gilt [`vertrautes_siegel`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     siegel: Option<String>,
+    /// Die hoechste Fassung des Kontoschluessels, die `siegel` hier gueltig
+    /// unterschrieben hatte. Eine aeltere nimmt das Geraet nicht mehr: Nach
+    /// einem Wechsel nennte der Server sonst wieder den Schluessel, den ein
+    /// zurueckgezogenes Geraet noch hat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fassung: Option<u32>,
+}
+
+impl SiegelWissen {
+    /// Das vertraute Siegel eines fremden Kontos: beim ersten Sehen gemerkt,
+    /// danach nur noch das Gemerkte.
+    fn vertrautes(&mut self, genannt: Option<&str>) -> Option<String> {
+        if self.siegel.is_none() {
+            self.siegel = genannt.map(str::to_string);
+        }
+        self.siegel.clone()
+    }
 }
 
 fn siegel_datei(g: &dyn Geraet) -> PathBuf {
@@ -321,22 +356,53 @@ fn vertraut_machen(g: &dyn Geraet, name: &str, mut v: Verzeichnis) -> Verzeichni
         let vertraut = if eigen {
             eigenes
         } else {
-            // Beim ersten Sehen merken, danach nur noch das Gemerkte.
-            if w.siegel.is_none() {
-                w.siegel = v.kontosiegel.clone();
-            }
-            w.siegel.clone()
+            w.vertrautes(v.kontosiegel.as_deref())
         };
         beschneiden(geraete, vertraut.as_deref())
     });
     v
 }
 
+/// Der Kontoschluessel eines FREMDEN Kontos, an den dieses Geraet etwas
+/// verschliessen darf: nur mit gueltiger Unterschrift des gemerkten
+/// Kontosiegels und nie eine aeltere Fassung als schon gesehen. `None`: Es
+/// gibt keinen solchen -- auch wenn der Server einen nennt.
+///
+/// Fuer das eigene Konto nicht: Dort gilt der Schluessel von hier
+/// ([`konto`]).
+pub async fn kontoschluessel_vertraut(
+    g: &dyn Geraet,
+    client: &OpenanyClient,
+    name: &str,
+) -> Result<Option<String>, OpenanyError> {
+    let v = verzeichnis(client, name).await?;
+    Ok(schluessel_pruefen(g, name, &v))
+}
+
+fn schluessel_pruefen(g: &dyn Geraet, name: &str, v: &Verzeichnis) -> Option<String> {
+    siegel_wissen_aendern(g, |alle| {
+        let w = alle.entry(schluessel_fuer(name)).or_default();
+        let siegel = w.vertrautes(v.kontosiegel.as_deref())?;
+        let (fassung, age) = v.unterschriebener_schluessel(&siegel)?;
+        if w.fassung.is_some_and(|gesehen| fassung < gesehen) {
+            return None;
+        }
+        w.fassung = Some(fassung);
+        Some(age.to_string())
+    })
+}
+
 /// Das gemerkte Kontosiegel eines fremden Kontos neu setzen -- nachdem ein
 /// Mensch die Sicherheitsnummer verglichen hat.
 pub fn siegel_neu_merken(g: &dyn Geraet, name: &str, siegel: Option<String>) {
     siegel_wissen_aendern(g, |alle| {
-        alle.insert(schluessel_fuer(name), SiegelWissen { siegel });
+        alle.insert(
+            schluessel_fuer(name),
+            SiegelWissen {
+                siegel,
+                fassung: None,
+            },
+        );
     });
 }
 
@@ -477,6 +543,9 @@ pub async fn bereit(g: &dyn Geraet, client: &OpenanyClient) -> Result<Bereit, Op
 ///
 /// HAT ES EINS, haelt es nur das eigene Geraet gesiegelt (etwa nach neuen
 /// Schluesseln).
+///
+/// In beiden Faellen unterschreibt es den Kontoschluessel von hier, wenn die
+/// Unterschrift fehlt ([`unterschrift_faellig`]).
 async fn siegel_pflegen(
     g: &dyn Geraet,
     client: &OpenanyClient,
@@ -504,9 +573,11 @@ async fn siegel_pflegen(
         client
             .nachrichten_geraet_siegeln(ich.geraet, &neu.geraet_siegeln(&eigenes_age, &eigenes_ed))
             .await?;
+        unterschreiben(client, v, k).await;
         return Ok(true);
     };
 
+    let mut geaendert = false;
     let ich_im_verzeichnis = v.geraete.iter().find(|e| e.geraet == ich.geraet);
     if ich_im_verzeichnis.is_some_and(|e| !e.gesiegelt(&siegel.oeffentlich())) {
         client
@@ -515,9 +586,45 @@ async fn siegel_pflegen(
                 &siegel.geraet_siegeln(&eigenes_age, &eigenes_ed),
             )
             .await?;
-        return Ok(true);
+        geaendert = true;
     }
-    Ok(false)
+    geaendert |= unterschreiben(client, v, k).await;
+    Ok(geaendert)
+}
+
+/// Fassung und Unterschrift, die beim Server fehlen: `None`, wenn schon eine
+/// gueltige dort steht -- oder wenn er einen anderen Schluessel nennt als den
+/// von hier. Unterschrieben wird nur, was hier liegt.
+fn unterschrift_faellig(v: &Verzeichnis, k: &Kontoschluessel) -> Option<(u32, String)> {
+    let siegel = k.siegel()?;
+    let (fassung, age) = v.konto.as_ref()?;
+    if *fassung != k.aktuell_fassung() || *age != k.oeffentlich() {
+        return None;
+    }
+    if v.unterschriebener_schluessel(&siegel.oeffentlich())
+        .is_some()
+    {
+        return None;
+    }
+    Some((*fassung, siegel.konto_unterschreiben(*fassung, age)))
+}
+
+/// `true`, wenn eine Unterschrift eingetragen wurde. Misslingt es, laeuft das
+/// Konto trotzdem weiter: Beim naechsten Mal wird es wieder versucht.
+async fn unterschreiben(client: &OpenanyClient, v: &Verzeichnis, k: &Kontoschluessel) -> bool {
+    let Some((fassung, unterschrift)) = unterschrift_faellig(v, k) else {
+        return false;
+    };
+    match client
+        .nachrichten_konto_unterschreiben(fassung, &unterschrift)
+        .await
+    {
+        Ok(()) => true,
+        Err(e) => {
+            eprintln!("Kontoschluessel nicht unterschrieben: {e}");
+            false
+        }
+    }
 }
 
 /// Die Kisten fuer frisch freigeschaltete Geraete legen. `true`, wenn eine
@@ -782,6 +889,7 @@ mod tests {
             konto: Some((1, "age1x".into())),
             geraete: vec![geraet(1, Some(&erstes), true), geraet(2, Some(s), true)],
             kontosiegel: Some(s.oeffentlich()),
+            unterschrift: None,
         };
         assert_eq!(
             nummern(&vertraut_machen(&p, "Beispiel", v(&erstes)).geraete),
@@ -803,5 +911,121 @@ mod tests {
             "Beispiel",
             Some(&zweites.oeffentlich())
         ));
+    }
+
+    /// Ein Verzeichnis, wie ein ehrlicher Server es nennt.
+    fn unterschrieben(siegel: &Kontosiegel, fassung: u32, age: &str) -> Verzeichnis {
+        Verzeichnis {
+            konto: Some((fassung, age.into())),
+            geraete: Vec::new(),
+            kontosiegel: Some(siegel.oeffentlich()),
+            unterschrift: Some(siegel.konto_unterschreiben(fassung, age)),
+        }
+    }
+
+    /// Ein fremder Kontoschluessel zaehlt nur mit der Unterschrift des
+    /// gemerkten Siegels ueber genau diese Fassung und diesen Schluessel.
+    #[test]
+    fn fremder_kontoschluessel_nur_mit_unterschrift() {
+        let p = Probe::neu();
+        let siegel = Kontosiegel::erzeugen().unwrap();
+        let (age, spion) = (
+            Kontoschluessel::neu().oeffentlich(),
+            Kontoschluessel::neu().oeffentlich(),
+        );
+        let gut = unterschrieben(&siegel, 1, &age);
+
+        // Noch ohne Unterschrift: nichts -- und sobald sie da ist, doch.
+        let ohne = Verzeichnis {
+            unterschrift: None,
+            ..gut.clone()
+        };
+        assert_eq!(schluessel_pruefen(&p, "Ben", &ohne), None);
+        assert_eq!(schluessel_pruefen(&p, "Ben", &gut), Some(age.clone()));
+
+        // Der Server nennt einen eigenen Schluessel unter Bens Unterschrift.
+        let untergeschoben = Verzeichnis {
+            konto: Some((1, spion.clone())),
+            ..gut.clone()
+        };
+        assert_eq!(schluessel_pruefen(&p, "Ben", &untergeschoben), None);
+
+        // Er unterschreibt selbst, mit eigenem Siegel.
+        let eigenes = Kontosiegel::erzeugen().unwrap();
+        let v = unterschrieben(&eigenes, 1, &spion);
+        assert_eq!(schluessel_pruefen(&p, " ben", &v), None);
+
+        // Die Unterschrift gehoert zu einer anderen Fassung.
+        let andere = Verzeichnis {
+            konto: Some((2, age.clone())),
+            ..gut.clone()
+        };
+        assert_eq!(schluessel_pruefen(&p, "Ben", &andere), None);
+        assert_eq!(schluessel_pruefen(&p, "Ben", &gut), Some(age));
+    }
+
+    /// Nach einem Wechsel gilt der alte Schluessel nicht mehr, auch wenn er
+    /// echt unterschrieben ist -- bis ein Mensch die Nummer neu vergleicht.
+    #[test]
+    fn aeltere_fassung_nach_einer_neueren_zaehlt_nicht() {
+        let p = Probe::neu();
+        let siegel = Kontosiegel::erzeugen().unwrap();
+        let (alt, neu) = (
+            unterschrieben(&siegel, 1, &Kontoschluessel::neu().oeffentlich()),
+            unterschrieben(&siegel, 2, &Kontoschluessel::neu().oeffentlich()),
+        );
+        assert!(schluessel_pruefen(&p, "Ben", &alt).is_some());
+        assert!(schluessel_pruefen(&p, "Ben", &neu).is_some());
+        assert!(schluessel_pruefen(&p, "Ben", &alt).is_none());
+        assert!(schluessel_pruefen(&p, "Ben", &neu).is_some());
+        // Das Verzeichnis zu lesen laesst die gemerkte Fassung stehen.
+        vertraut_machen(&p, "Ben", alt.clone());
+        assert!(schluessel_pruefen(&p, "Ben", &alt).is_none());
+
+        siegel_neu_merken(&p, "Ben", Some(siegel.oeffentlich()));
+        assert!(schluessel_pruefen(&p, "Ben", &alt).is_some());
+    }
+
+    /// Unterschrieben wird der Schluessel von hier, wenn die Unterschrift
+    /// fehlt oder nicht passt -- nie ein anderer, den der Server nennt.
+    #[test]
+    fn unterschrieben_wird_nur_der_schluessel_von_hier() {
+        let siegel = Kontosiegel::erzeugen().unwrap();
+        let mut k = Kontoschluessel::neu();
+        k.siegel_setzen(siegel.clone());
+        let gut = unterschrieben(&siegel, 1, &k.oeffentlich());
+        assert!(unterschrift_faellig(&gut, &k).is_none());
+
+        for falsch in [None, Some("falsch".to_string())] {
+            let v = Verzeichnis {
+                unterschrift: falsch,
+                ..gut.clone()
+            };
+            let (fassung, u) = unterschrift_faellig(&v, &k).unwrap();
+            let nachher = Verzeichnis {
+                unterschrift: Some(u),
+                ..gut.clone()
+            };
+            assert_eq!(fassung, 1);
+            assert!(unterschrift_faellig(&nachher, &k).is_none());
+        }
+
+        let spion = Kontoschluessel::neu().oeffentlich();
+        for konto in [(1, spion), (2, k.oeffentlich())] {
+            let v = Verzeichnis {
+                konto: Some(konto),
+                unterschrift: None,
+                ..gut.clone()
+            };
+            assert!(unterschrift_faellig(&v, &k).is_none());
+        }
+
+        // Nach einem Wechsel ist die neue Fassung dran.
+        k.wechseln();
+        let v = Verzeichnis {
+            konto: Some((2, k.oeffentlich())),
+            ..gut
+        };
+        assert_eq!(unterschrift_faellig(&v, &k).unwrap().0, 2);
     }
 }

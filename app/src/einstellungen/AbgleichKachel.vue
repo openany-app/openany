@@ -18,6 +18,7 @@ import FreischaltungNeu from './FreischaltungNeu.vue';
 import ProjekteAufServer from './ProjekteAufServer.vue';
 import KontoLoeschen from './KontoLoeschen.vue';
 import HilfeLink from '@oberflaeche/base/HilfeLink.vue';
+import { serverGrund, serverGruende } from '@oberflaeche/shared/verbindungFehler';
 
 defineProps({ lage: { type: Object, default: null } });
 const { t } = useI18n();
@@ -292,7 +293,7 @@ onUnmounted(() => {
       <!-- Was der letzte Lauf brachte, bleibt stehen -- auch nach einem im
            Hintergrund (docs/plan-geheimnisse-laufend.md, K6-6). -->
       <p v-if="lage.letzter_lauf" class="text-sm text-leise">{{ t('app.abgleich.zuletzt', { zeit: zeitpunkt(lage.letzter_lauf) }) }}</p>
-      <p v-if="lage.letzter_fehler" class="text-sm text-rose-600 dark:text-rose-400 break-words">{{ t('app.abgleich.letzterFehler', { fehler: lage.letzter_fehler }) }}</p>
+      <p v-if="lage.letzter_fehler" class="text-sm text-rose-600 dark:text-rose-400 break-words">{{ t('app.abgleich.letzterFehler', { fehler: serverGrund(lage.letzter_fehler, t) }) }}</p>
       <div class="flex items-center gap-2 mt-2">
         <button @click="abmelden" class="knopf">{{ t('app.abgleich.trennen') }}</button>
       </div>
@@ -450,14 +451,14 @@ onUnmounted(() => {
 
       <p v-if="bericht.konflikte" class="mt-2 text-sm text-fliess">{{ t('app.abgleich.konflikteHinweis', bericht.konflikte) }}</p>
 
-      <p v-for="f in bericht.fehler" :key="f" class="mt-1 text-sm text-rose-600 dark:text-rose-400">{{ f }}</p>
+      <p v-for="f in serverGruende(bericht.fehler, t)" :key="f" class="mt-1 text-sm text-rose-600 dark:text-rose-400">{{ f }}</p>
 
       <!--
         Auch die Fehler der zweiten Hälfte. Ein Inhalt, der nicht ankam, ist
         kein kleinerer Fehler als eine Liste, die nicht ankam — er ist nur der
         leisere: Die Sache steht da, sie ist bloß leer.
       -->
-      <p v-for="f in bericht.inhalte?.fehler ?? []" :key="f"
+      <p v-for="f in serverGruende(bericht.inhalte?.fehler, t)" :key="f"
          class="mt-1 text-sm text-rose-600 dark:text-rose-400">{{ t('app.abgleich.inhaltFehler', { fehler: f }) }}</p>
     </div>
 
@@ -465,8 +466,9 @@ onUnmounted(() => {
 
     <h2 class="mt-6 text-base font-extrabold text-schrift">{{ t('app.abgleich.ablage') }}</h2>
     <p class="text-sm text-leise font-mono break-all">{{ lage?.ordner }}</p>
-    <p v-if="lage?.tresor" class="mt-1 text-sm text-leise">{{ t('app.abgleich.tresorJa') }}</p>
-    <p v-else class="mt-1 text-sm text-rose-600 dark:text-rose-400">{{ t('app.abgleich.tresorNein') }}</p>
+    <p v-if="lage?.tresor === 'keystore'" class="mt-1 text-sm text-leise">{{ t('app.abgleich.tresorKeystore') }}</p>
+    <p v-else-if="lage?.tresor === 'schluesselbund'" class="mt-1 text-sm text-leise">{{ t('app.abgleich.tresorSchluesselbund') }}</p>
+    <p v-else-if="lage?.tresor === 'offen'" class="mt-1 text-sm text-warnung">{{ t('app.nachrichtenschluessel.ohneSchluesselbund') }}</p>
 
     <KontoLoeschen v-if="lage?.gekoppelt" @geloescht="emit('lage-geaendert')" />
   </div>

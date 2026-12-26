@@ -11,7 +11,7 @@
  * Die Quelle bringt `sicherheitsnummer(name)`,
  * `sicherheitsnummerBestaetigen(name, nummer)` und
  * `sicherheitsnummerAufheben(name)`. Die angezeigte Nummer geht mit: Gilt
- * inzwischen eine andere, wird nichts bestätigt (Kennung `GEAENDERT`).
+ * inzwischen eine andere, wird nichts bestätigt (nummerGeaendert.js).
  */
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -19,15 +19,13 @@ import { ShieldCheck, ShieldAlert, ShieldQuestion, Loader2 } from 'lucide-vue-ne
 import BaseModal from '../base/BaseModal.vue';
 import BaseButton from '../base/BaseButton.vue';
 import { useToast } from '../composables/useToast';
+import { nummerGeaendert } from './nummerGeaendert';
 
 const props = defineProps({
   name: { type: String, required: true },
   quelle: { type: Object, required: true },
 });
 const emit = defineEmits(['close', 'geaendert']);
-
-// Der Wortlaut aus src-tauri/src/direktpost.rs (NUMMER_GEAENDERT).
-const GEAENDERT = 'The safety number has changed';
 
 const { t } = useI18n();
 const toast = useToast();
@@ -52,9 +50,8 @@ async function tun(was) {
     if (was === 'bestaetigen') toast.success(t('app.sicherheit.bestaetigt', { name: props.name }));
     emit('geaendert', s.value);
   } catch (e) {
-    const text = String(e?.message ?? e);
-    if (!text.includes(GEAENDERT)) {
-      toast.error(text);
+    if (!nummerGeaendert(e)) {
+      toast.error(String(e?.message ?? e));
       return;
     }
     toast.error(t('app.sicherheit.nummerGeaendert'));

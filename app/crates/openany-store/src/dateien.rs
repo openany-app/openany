@@ -96,14 +96,15 @@ pub struct ZuletztGeaendert {
 
 impl Speicher {
     pub fn datei_schreiben(&self, d: &Datei, protokoll: Protokoll) -> Ergebnis<()> {
-        let geaendert = if d.geaendert_at.is_empty() {
-            Utc::now().to_rfc3339()
-        } else {
-            d.geaendert_at.clone()
-        };
-        self.db().execute(
-            &format!(
-                "INSERT INTO dateien ({SPALTEN})
+        self.am_stueck(|| {
+            let geaendert = if d.geaendert_at.is_empty() {
+                Utc::now().to_rfc3339()
+            } else {
+                d.geaendert_at.clone()
+            };
+            self.db().execute(
+                &format!(
+                    "INSERT INTO dateien ({SPALTEN})
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
                  ON CONFLICT (uuid) DO UPDATE SET
                     zone = excluded.zone, ist_ordner = excluded.ist_ordner,
@@ -112,28 +113,29 @@ impl Speicher {
                     abdruck = excluded.abdruck, papierkorb_at = excluded.papierkorb_at,
                     geaendert_at = excluded.geaendert_at,
                     vorschau = excluded.vorschau, exif = excluded.exif"
-            ),
-            params![
-                d.uuid,
-                d.zone,
-                d.ist_ordner as i64,
-                d.eltern,
-                d.name,
-                d.groesse as i64,
-                d.mime,
-                d.abdruck,
-                d.papierkorb_at,
-                geaendert,
-                d.vorschau,
-                d.exif,
-            ],
-        )?;
+                ),
+                params![
+                    d.uuid,
+                    d.zone,
+                    d.ist_ordner as i64,
+                    d.eltern,
+                    d.name,
+                    d.groesse as i64,
+                    d.mime,
+                    d.abdruck,
+                    d.papierkorb_at,
+                    geaendert,
+                    d.vorschau,
+                    d.exif,
+                ],
+            )?;
 
-        match protokoll {
-            Protokoll::Merken => self.merken(&Art::Datei, &d.uuid, Was::Da),
-            Protokoll::Still => Ok(()),
-            Protokoll::Von(h) => self.merken_von(&Art::Datei, &d.uuid, Was::Da, Some(h)),
-        }
+            match protokoll {
+                Protokoll::Merken => self.merken(&Art::Datei, &d.uuid, Was::Da),
+                Protokoll::Still => Ok(()),
+                Protokoll::Von(h) => self.merken_von(&Art::Datei, &d.uuid, Was::Da, Some(h)),
+            }
+        })
     }
 
     pub fn datei(&self, uuid: &str) -> Ergebnis<Option<Datei>> {
@@ -149,11 +151,18 @@ impl Speicher {
 
     /// Was lebendig in einem Ordner liegt: Ordner zuerst, dann nach Namen
     /// (ohne Gross/klein) -- dieselbe Reihenfolge wie drueben.
+    ///
+    /// **Ganz oben steht auch, wessen Ordner es nicht mehr gibt** oder im
+    /// Papierkorb liegt: Ein anderes Geraet hat etwas hineingelegt, waehrend
+    /// dieses ihn loeschte. Sonst laege es unsichtbar da.
     pub fn dateien_im_ordner(&self, zone: &str, eltern: Option<&str>) -> Ergebnis<Vec<Datei>> {
         let db = self.db();
         let mut abfrage = db.prepare(&format!(
             "SELECT {SPALTEN} FROM dateien
-             WHERE zone = ?1 AND eltern IS ?2 AND papierkorb_at IS NULL
+             WHERE zone = ?1 AND papierkorb_at IS NULL
+               AND (eltern IS ?2 OR (?2 IS NULL AND NOT EXISTS (
+                    SELECT 1 FROM dateien o
+                    WHERE o.uuid = dateien.eltern AND o.papierkorb_at IS NULL)))
              ORDER BY ist_ordner DESC, name COLLATE NOCASE, name"
         ))?;
         let liste = abfrage
@@ -388,87 +397,100 @@ impl Speicher {
 
     /// Eine Datei oder einen Ordner mit allem darin in den Papierkorb.
     pub fn datei_papierkorb(&self, uuid: &str, protokoll: Protokoll) -> Ergebnis<bool> {
-        let jetzt = Utc::now().to_rfc3339();
-        let mut betroffen = vec![uuid.to_string()];
-        betroffen.extend(
-            self.nachfahren(uuid)?
-                .into_iter()
-                .filter(|d| d.papierkorb_at.is_none())
-                .map(|d| d.uuid),
-        );
+        self.am_stueck(|| {
+            let jetzt = Utc::now().to_rfc3339();
+            let mut betroffen = vec![uuid.to_string()];
+            betroffen.extend(
+                self.nachfahren(uuid)?
+                    .into_iter()
+                    .filter(|d| d.papierkorb_at.is_none())
+                    .map(|d| d.uuid),
+            );
 
-        let mut getan = false;
-        for u in &betroffen {
-            let getroffen = self.db().execute(
-                "UPDATE dateien SET papierkorb_at = ?1, geaendert_at = ?1
+            let mut getan = false;
+            for u in &betroffen {
+                let getroffen = self.db().execute(
+                    "UPDATE dateien SET papierkorb_at = ?1, geaendert_at = ?1
                  WHERE uuid = ?2 AND papierkorb_at IS NULL",
-                params![jetzt, u],
-            )?;
-            if getroffen > 0 {
-                getan = true;
-                self.protokoll_datei(protokoll, u, Was::Papierkorb)?;
+                    params![jetzt, u],
+                )?;
+                if getroffen > 0 {
+                    getan = true;
+                    self.protokoll_datei(protokoll, u, Was::Papierkorb)?;
+                }
             }
-        }
-        Ok(getan)
+            Ok(getan)
+        })
     }
 
     /// Zurueck aus dem Papierkorb, mit allem, was im selben Moment mitging --
     /// und mit den Ordnern darueber, falls die auch dort liegen.
     pub fn datei_wiederherstellen(&self, uuid: &str, protokoll: Protokoll) -> Ergebnis<bool> {
-        let Some(d) = self.datei(uuid)? else {
-            return Ok(false);
-        };
-        let Some(seit) = d.papierkorb_at.clone() else {
-            return Ok(false);
-        };
+        self.am_stueck(|| {
+            let Some(d) = self.datei(uuid)? else {
+                return Ok(false);
+            };
+            let Some(seit) = d.papierkorb_at.clone() else {
+                return Ok(false);
+            };
 
-        let mut betroffen = vec![d.uuid.clone()];
-        betroffen.extend(
-            self.nachfahren(uuid)?
-                .into_iter()
-                .filter(|n| n.papierkorb_at.as_deref() == Some(seit.as_str()))
-                .map(|n| n.uuid),
-        );
-        // Ein Ordner darueber im Papierkorb liesse die Datei unsichtbar
-        // zurueckkommen. Er kommt mit, aber nur er, nicht seine Geschwister.
-        for oben in self.ordnerweg(d.eltern.as_deref())? {
-            if oben.papierkorb_at.is_some() {
-                betroffen.push(oben.uuid);
+            let mut betroffen = vec![d.uuid.clone()];
+            betroffen.extend(
+                self.nachfahren(uuid)?
+                    .into_iter()
+                    .filter(|n| n.papierkorb_at.as_deref() == Some(seit.as_str()))
+                    .map(|n| n.uuid),
+            );
+            // Ein Ordner darueber im Papierkorb liesse die Datei unsichtbar
+            // zurueckkommen. Er kommt mit, aber nur er, nicht seine Geschwister.
+            for oben in self.ordnerweg(d.eltern.as_deref())? {
+                if oben.papierkorb_at.is_some() {
+                    betroffen.push(oben.uuid);
+                }
             }
-        }
 
-        let jetzt = Utc::now().to_rfc3339();
-        for u in &betroffen {
-            let getroffen = self.db().execute(
-                "UPDATE dateien SET papierkorb_at = NULL, geaendert_at = ?1
+            let jetzt = Utc::now().to_rfc3339();
+            for u in &betroffen {
+                let getroffen = self.db().execute(
+                    "UPDATE dateien SET papierkorb_at = NULL, geaendert_at = ?1
                  WHERE uuid = ?2 AND papierkorb_at IS NOT NULL",
-                params![jetzt, u],
-            )?;
-            if getroffen > 0 {
-                self.protokoll_datei(protokoll, u, Was::Da)?;
+                    params![jetzt, u],
+                )?;
+                if getroffen > 0 {
+                    self.protokoll_datei(protokoll, u, Was::Da)?;
+                }
             }
-        }
-        Ok(true)
+            Ok(true)
+        })
     }
 
     /// Endgueltig fort, mit allem darin. Gibt die Abdruecke zurueck, die dabei
     /// frei wurden -- ob ihr Inhalt geloescht werden darf, entscheidet
     /// [`Speicher::abdruck_benutzt`].
+    ///
+    /// Aus dem Papierkorb geleert, geht nur mit, was selbst dort liegt: Was
+    /// ein anderes Geraet inzwischen in den Ordner gelegt hat, hat niemand
+    /// geloescht.
     pub fn datei_loeschen(&self, uuid: &str, protokoll: Protokoll) -> Ergebnis<Vec<String>> {
-        let mut betroffen = self.nachfahren(uuid)?;
-        if let Some(d) = self.datei(uuid)? {
-            betroffen.push(d);
-        }
-        let mut frei = Vec::new();
-        for d in &betroffen {
-            self.db()
-                .execute("DELETE FROM dateien WHERE uuid = ?1", params![d.uuid])?;
-            self.protokoll_datei(protokoll, &d.uuid, Was::Fort)?;
-            if let Some(a) = &d.abdruck {
-                frei.push(a.clone());
+        self.am_stueck(|| {
+            let mut betroffen = self.nachfahren(uuid)?;
+            if let Some(d) = self.datei(uuid)? {
+                if d.papierkorb_at.is_some() {
+                    betroffen.retain(|n| n.papierkorb_at.is_some());
+                }
+                betroffen.push(d);
             }
-        }
-        Ok(frei)
+            let mut frei = Vec::new();
+            for d in &betroffen {
+                self.db()
+                    .execute("DELETE FROM dateien WHERE uuid = ?1", params![d.uuid])?;
+                self.protokoll_datei(protokoll, &d.uuid, Was::Fort)?;
+                if let Some(a) = &d.abdruck {
+                    frei.push(a.clone());
+                }
+            }
+            Ok(frei)
+        })
     }
 
     /// Nennt noch irgendeine Zeile -- auch eine im Papierkorb -- diesen Inhalt?
@@ -479,7 +501,10 @@ impl Speicher {
             "SELECT EXISTS (SELECT 1 FROM dateien WHERE abdruck = ?1 OR vorschau = ?1)
                  OR EXISTS (SELECT 1 FROM nachrichten WHERE json_extract(anhang, '$.abdruck') = ?1)
                  OR EXISTS (SELECT 1 FROM mails, json_each(mails.anhaenge) a
-                            WHERE json_extract(a.value, '$.abdruck') = ?1)",
+                            WHERE json_extract(a.value, '$.abdruck') = ?1)
+                 OR EXISTS (SELECT 1 FROM projektsachen WHERE art = 'geteilte_datei'
+                            AND ?1 IN (json_extract(felder, '$.abdruck'),
+                                       json_extract(felder, '$.vorschau')))",
             params![abdruck],
             |z| z.get::<_, i64>(0),
         )? != 0)

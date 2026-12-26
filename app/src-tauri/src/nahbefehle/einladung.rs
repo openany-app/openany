@@ -156,7 +156,8 @@ pub(super) async fn einladung_abschliessen(zustand: &Zustand, fp: &str) -> Resul
         )
         .map_err(|e| e.to_string())?;
     // Gilt die Liste mit dem neuen Eintrag? Sonst nichts speichern, nichts senden.
-    g.person_fremd_merken(person_b);
+    // Bestaetigt ist genau dieses Geraet -- dazu, wofuer es buergt.
+    g.person_fremd_merken(person_b.nur_gueltige(&[fp]));
     liste
         .mitglieder(&|id| g.bekannte_person(id))
         .map_err(|e| e.to_string())?;

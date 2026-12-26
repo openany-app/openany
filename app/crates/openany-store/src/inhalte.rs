@@ -109,6 +109,9 @@ impl Inhalte {
         let mut rechner = Sha256::new();
         let mut f = File::open(datei)?;
         let groesse = io::copy(&mut f, &mut rechner)?;
+        // Erst auf die Platte, dann unter den Abdruck -- wie in `ablegen`.
+        // Windows verlangt dafuer Schreibrecht; dort bleibt es beim Versuch.
+        let _ = f.sync_all();
         drop(f);
         let abdruck = hex(&rechner.finalize());
         let ziel = self.pfad(&abdruck).expect("computed here");

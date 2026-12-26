@@ -86,6 +86,19 @@ pub enum OpenanyError {
     OhneSchluessel(String),
 }
 
+impl OpenanyError {
+    /// Kann dieselbe Anfrage spaeter gelingen? Netz, Drossel, ein Server im
+    /// Umbau -- und ein ungueltiger Geraeteschluessel, denn nach dem Koppeln
+    /// gilt ein neuer. Alles andere ist eine Antwort.
+    pub fn voruebergehend(&self) -> bool {
+        match self {
+            Self::Transport(_) | Self::SchluesselUngueltig | Self::Gebremst { .. } => true,
+            Self::Abgelehnt { status, .. } => matches!(status.as_u16(), 408 | 502 | 503 | 504),
+            _ => false,
+        }
+    }
+}
+
 /// Die Gegenstelle: eine openany-Instanz.
 ///
 /// **Eine je Instanz und nicht eine im Programm.** Heute ist es genau
@@ -173,7 +186,9 @@ impl OpenanyClient {
             .get(self.url("/delta"))
             .bearer_auth(&self.schluessel)
             .header("Accept", "application/json")
-            .query(&[("since", seit.to_string())])
+            // Unter null heisst nur zwischen Geraeten etwas (nach dem
+            // Einspielen einer Sicherung); hier ist es der Anfang.
+            .query(&[("since", seit.max(0).to_string())])
             .send()
             .await?;
 
@@ -570,6 +585,8 @@ impl OpenanyClient {
         let antwort = self
             .http
             .get(self.url("/konto/abschied"))
+            // Diese Grundlage nennt der Server nur, wer sie anzeigen kann.
+            .query(&[("auch", "frist")])
             .bearer_auth(&self.schluessel)
             .send()
             .await?;
@@ -899,6 +916,26 @@ impl OpenanyClient {
         }
         pruefen(antwort).await?;
         Ok(None)
+    }
+
+    /// Die gueltige Fassung des eigenen Kontoschluessels unterschreiben
+    /// (Unterschrift des Kontosiegels, docs/plan-hubschluessel.md).
+    pub async fn nachrichten_konto_unterschreiben(
+        &self,
+        fassung: u32,
+        unterschrift: &str,
+    ) -> Result<(), OpenanyError> {
+        let antwort = self
+            .http
+            .put(self.url("/nachrichten/konto/unterschrift"))
+            .bearer_auth(&self.schluessel)
+            .header("Accept", "application/json")
+            .json(&serde_json::json!({ "version": fassung, "siegel": unterschrift }))
+            .send()
+            .await?;
+
+        pruefen(antwort).await?;
+        Ok(())
     }
 
     /// Ein eigenes Geraet siegeln (Unterschrift des Kontosiegels).

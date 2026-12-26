@@ -63,20 +63,19 @@ pub async fn projekt_mitglieder_server(
                 .await
         }
         "entfernen" => {
-            // Wer selbst geht, traegt sich nicht aus -- das tut beim
-            // naechsten Abgleich ein Geraet einer Eigentuemerin
-            // (`serverkette::nachziehen`).
             let (name, ich) = mitglied_name(&client, &p()?, n()?).await?;
-            if !ich {
+            if ich {
+                selbst_gehen(zustand.inner(), &client, &p()?, n()?).await
+            } else {
                 crate::serverkette::entfernen(zustand.inner(), &client, &p()?, &name).await?;
+                client
+                    .projekt_senden(
+                        Method::DELETE,
+                        &format!("/projects/{}/members/{}", p()?, n()?),
+                        None,
+                    )
+                    .await
             }
-            client
-                .projekt_senden(
-                    Method::DELETE,
-                    &format!("/projects/{}/members/{}", p()?, n()?),
-                    None,
-                )
-                .await
         }
         "rolle" => {
             let (name, _) = mitglied_name(&client, &p()?, n()?).await?;
@@ -109,6 +108,63 @@ pub async fn projekt_mitglieder_server(
         | openany_client::OpenanyError::NichtErlaubt(meldung) => meldung,
         anders => anders.to_string(),
     })
+}
+
+/// Einen Hub selbst verlassen. Der unterschriebene Austritt geht mit: An ihm
+/// erkennen die anderen Geraete dieses Kontos, dass der Hub fort soll
+/// (docs/plan-hub-aufloesen.md). Hier verschwindet er sofort.
+///
+/// Laesst er sich nicht unterschreiben, geht es trotzdem -- niemand wird in
+/// einem Hub festgehalten. Die anderen Geraete behalten ihn dann vor Ort.
+pub(crate) async fn selbst_gehen(
+    zustand: &Arc<Zustand>,
+    client: &openany_client::OpenanyClient,
+    projekt: &str,
+    nutzer: i64,
+) -> Result<serde_json::Value, openany_client::OpenanyError> {
+    use openany_client::{Method, OpenanyError};
+    let pfad = format!("/projects/{projekt}/members/{nutzer}");
+    let mut antwort = None;
+    // 409: Die Liste ging inzwischen weiter -- mit der frischen noch einmal.
+    for _versuch in 0..2 {
+        let austritt = match crate::serverkette::eigener_austritt(zustand, client, projekt).await {
+            Ok(Some(e)) => e,
+            Ok(None) => break,
+            Err(e) => {
+                eprintln!("Austritt nicht unterschrieben ({projekt}): {e}");
+                break;
+            }
+        };
+        match client
+            .projekt_senden(
+                Method::DELETE,
+                &pfad,
+                Some(serde_json::json!({ "austritt": austritt })),
+            )
+            .await
+        {
+            Err(OpenanyError::Abgelehnt { status, .. }) if status.as_u16() == 409 => {}
+            fertig => {
+                antwort = Some(fertig?);
+                break;
+            }
+        }
+    }
+    let antwort = match antwort {
+        Some(a) => a,
+        None => client.projekt_senden(Method::DELETE, &pfad, None).await?,
+    };
+    // Der Austritt steht schon -- scheitert das Raeumen, holt es der
+    // Grabstein beim naechsten Abgleich nach.
+    if let Err(e) = zustand
+        .speicher
+        .lock()
+        .await
+        .projekt_vergessen(client.basis(), projekt)
+    {
+        eprintln!("Verlassener Hub nicht geraeumt ({projekt}): {e}");
+    }
+    Ok(antwort)
 }
 
 /// Der Kontoname eines Mitglieds auf dem Server -- und ob es dieses Konto

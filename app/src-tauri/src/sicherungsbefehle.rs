@@ -53,6 +53,8 @@ use std::sync::Arc;
 const NEU: &str = ".sicherung-neu";
 /// Steht diese Datei im Ordner, ist er bestaetigt.
 const BEREIT: &str = "BEREIT";
+/// Und diese: Das Bisherige ist fort, das Neue zieht gerade ein.
+const BEGONNEN: &str = "BEGONNEN";
 /// Der anyid-Ausweis und wohin er gehoert ([`Anmeldung`]).
 const ANMELDUNG: &str = "geheim/anmeldung.json";
 /// Der Webspeicher der Oberflaeche, Schluessel und Wert.
@@ -325,7 +327,7 @@ pub async fn sicherung_oeffnen(
             // Oeffnen prueft den Stand (eine neuere Datei wird abgewiesen)
             // und zieht eine aeltere nach -- jetzt, nicht erst beim Start.
             let s = openany_store::Speicher::oeffnen(&db).map_err(fehler)?;
-            s.fremde_marken_vergessen().map_err(fehler)?;
+            s.eingespielt().map_err(fehler)?;
             Ok(kopf)
         }
     })
@@ -460,116 +462,87 @@ pub async fn sicherung_einspielen(
     }
 }
 
+/// Was hier wartet, an seine Stelle -- und das dortige fort. Fehlt es, ist es
+/// schon umgezogen (oder war nie in der Sicherung).
+fn ersetzen(quelle: &Path, ziel: &Path) -> std::io::Result<()> {
+    if !quelle.exists() {
+        return Ok(());
+    }
+    if ziel.is_dir() {
+        std::fs::remove_dir_all(ziel)?;
+    }
+    if let Some(d) = ziel.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    std::fs::rename(quelle, ziel)
+}
+
 /// Beim Start, bevor die Datenbank offen ist. Ein Ordner ohne `BEREIT` ist
 /// eine abgebrochene Rueckfrage und kommt fort.
+///
+/// **Ein Abbruch mittendrin verliert nichts**: Der naechste Start macht
+/// weiter. Zuerst geht nur das Bisherige; erst danach ([`BEGONNEN`]) zieht
+/// Neues ein, Stueck fuer Stueck, und was noch wartet, liegt unangetastet in
+/// [`NEU`].
 pub fn einspielen_falls_bereit(ordner: &Path) -> std::io::Result<()> {
     let neu = ordner.join(NEU);
     if !neu.exists() {
         return Ok(());
     }
-    if !neu.join(BEREIT).is_file() || !neu.join("openany.sqlite").is_file() {
+    let begonnen = neu.join(BEGONNEN).is_file();
+    if !neu.join(BEREIT).is_file() || !(begonnen || neu.join("openany.sqlite").is_file()) {
         return std::fs::remove_dir_all(&neu);
     }
 
     let vollstaendig = neu.join(VOLLSTAENDIG).is_file();
-
-    // Der Tresor zuerst -- und jede Klartextdatei sofort fort. Fehlt ein
-    // Eintrag in einer vollstaendigen Sicherung, hatte das Geraet ihn nicht:
-    // fort. In einer aelteren fehlt manches nur, weil es damals nicht
-    // mitkam: Dann bleibt das Eigene dieses Geraets -- ausser beim Postfach
-    // und bei Matrix, die schon immer ersetzt bzw. verworfen wurden.
-    for (pfad, archiv) in crate::datenordner::TRESOR {
-        let ziel = tresor::ablage(ordner.join(pfad));
-        let klartext = neu.join(archiv);
-        match std::fs::read_to_string(&klartext) {
-            Ok(t) => {
-                ziel.schreiben(&t)?;
-                let _ = std::fs::remove_file(&klartext);
-            }
-            Err(_) => {
-                if vollstaendig || *archiv == POSTFACH || *archiv == MATRIX_SITZUNG {
-                    let _ = ziel.vergessen();
-                }
-            }
-        }
-    }
-
-    // Der Ausweis kommt unten aus der Anmeldung; der openany-Schluessel wird
-    // nach dem Tausch neu geholt.
-    for name in ["anyid-ausweis", "openany-schluessel"] {
-        let _ = ablage(ordner, name).vergessen();
-    }
-
-    // Das Bisherige fort ...
     let dateien: &[&str] = if vollstaendig {
         crate::datenordner::DATEIEN
     } else {
         ALTE_DATEIEN
     };
-    for n in ["", "-wal", "-shm", "-journal"] {
-        let _ = std::fs::remove_file(ordner.join(format!("openany.sqlite{n}")));
-    }
-    let _ = std::fs::remove_dir_all(ordner.join("inhalte"));
-    for n in crate::datenordner::matrix_ordner(ordner) {
-        let _ = std::fs::remove_dir_all(ordner.join(n));
-    }
-    for n in dateien {
-        let _ = std::fs::remove_file(ordner.join(n));
-    }
-    if !vollstaendig {
-        // Was beim Server gemeldet ist, meldet die naechste Kopplung neu.
-        let _ = std::fs::remove_file(ordner.join("direktpost.json"));
-        // Der Stand der Geheimnisse gehoert zu den bisherigen Daten: Bliebe
-        // er, hielte er alles, was die Sicherung nicht kennt, fuer geloescht.
-        for n in [
-            "geheimnisstand.json",
-            "webspeicher-gemeldet.json",
-            "webspeicher-mitgebracht.json",
-        ] {
-            let _ = std::fs::remove_file(ordner.join(n));
-        }
-    }
-    // Der Webspeicher wartet auf die Oberflaeche. Eine Sicherung ohne ihn
-    // laesst den bisherigen, wie er ist.
-    let webspeicher = ordner.join(crate::datenordner::WEBSPEICHER);
-    let _ = std::fs::remove_file(&webspeicher);
-    if neu.join(WEBSPEICHER).is_file() {
-        std::fs::rename(neu.join(WEBSPEICHER), &webspeicher)?;
+    if !begonnen {
+        bisheriges_fort(ordner, &neu, vollstaendig, dateien)?;
+        std::fs::write(neu.join(BEGONNEN), b"")?;
     }
 
-    // ... und das Neue an seine Stelle.
-    for n in ["", "-wal", "-shm"] {
-        let q = neu.join(format!("openany.sqlite{n}"));
-        if q.is_file() {
-            std::fs::rename(&q, ordner.join(format!("openany.sqlite{n}")))?;
+    for (pfad, archiv) in crate::datenordner::TRESOR {
+        if let Some(t) = klartext(&neu.join(archiv))? {
+            tresor::ablage(ordner.join(pfad)).schreiben(&t)?;
         }
     }
-    if neu.join("inhalte").is_dir() {
-        std::fs::rename(neu.join("inhalte"), ordner.join("inhalte"))?;
+    let datenbank = |o: &Path, n: &str| o.join(format!("openany.sqlite{n}"));
+    if datenbank(&neu, "").is_file() {
+        for n in ["-wal", "-shm", "-journal"] {
+            let _ = std::fs::remove_file(datenbank(ordner, n));
+        }
     }
+    for n in ["", "-wal", "-shm"] {
+        ersetzen(&datenbank(&neu, n), &datenbank(ordner, n))?;
+    }
+    ersetzen(&neu.join("inhalte"), &ordner.join("inhalte"))?;
     if vollstaendig {
         for n in crate::datenordner::matrix_ordner(&neu) {
-            std::fs::rename(neu.join(&n), ordner.join(&n))?;
+            ersetzen(&neu.join(&n), &ordner.join(&n))?;
         }
     }
     std::fs::create_dir_all(ordner.join("nah"))?;
     for n in dateien {
-        let q = neu.join(n);
-        if q.is_file() {
-            std::fs::rename(&q, ordner.join(n))?;
-        }
+        ersetzen(&neu.join(n), &ordner.join(n))?;
     }
+    // Der Webspeicher wartet auf die Oberflaeche. Eine Sicherung ohne ihn
+    // laesst den bisherigen, wie er ist.
+    ersetzen(
+        &neu.join(WEBSPEICHER),
+        &ordner.join(crate::datenordner::WEBSPEICHER),
+    )?;
 
     // Mit Ausweis: zu dessen Konto verbunden, getauscht wird beim Start.
     // Ohne: getrennt von openany.de. Die uebrigen Einstellungen sind die aus
     // der Sicherung (vollstaendig) oder die dieses Geraets (aelter).
     let pfad = ordner.join("einstellungen.json");
     let bisher = Einstellungen::lesen(&pfad);
-    let klartext = neu.join(ANMELDUNG);
-    let anmeldung: Option<Anmeldung> = std::fs::read(&klartext)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok());
-    let _ = std::fs::remove_file(&klartext);
+    let anmeldung: Option<Anmeldung> =
+        klartext(&neu.join(ANMELDUNG))?.and_then(|t| serde_json::from_str(&t).ok());
     match anmeldung {
         Some(a) => {
             ablage(ordner, "anyid-ausweis").schreiben(&a.ausweis)?;
@@ -585,7 +558,72 @@ pub fn einspielen_falls_bereit(ordner: &Path) -> std::io::Result<()> {
         None => bisher.ohne_openany().schreiben(&pfad)?,
     }
 
+    // Zuerst die Bestaetigung: Reisst das Aufraeumen ab, raeumt der naechste
+    // Start nur noch auf -- der Ausweis ist dann vielleicht schon getauscht.
+    std::fs::remove_file(neu.join(BEREIT))?;
     std::fs::remove_dir_all(&neu)
+}
+
+/// Eine Klartextdatei der Sicherung; `None`: nicht dabei.
+fn klartext(pfad: &Path) -> std::io::Result<Option<String>> {
+    match std::fs::read_to_string(pfad) {
+        Ok(t) => Ok(Some(t)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Die Daten dieses Geraets fort. Laesst sich beliebig oft wiederholen; die
+/// Sicherung in `neu` bleibt, wie sie ist.
+fn bisheriges_fort(
+    ordner: &Path,
+    neu: &Path,
+    vollstaendig: bool,
+    dateien: &[&str],
+) -> std::io::Result<()> {
+    // Fehlt ein Tresor-Eintrag in einer vollstaendigen Sicherung, hatte das
+    // Geraet ihn nicht: fort. In einer aelteren fehlt manches nur, weil es
+    // damals nicht mitkam: Dann bleibt das Eigene dieses Geraets -- ausser
+    // beim Postfach und bei Matrix, die schon immer ersetzt bzw. verworfen
+    // wurden.
+    for (pfad, archiv) in crate::datenordner::TRESOR {
+        if klartext(&neu.join(archiv))?.is_none()
+            && (vollstaendig || *archiv == POSTFACH || *archiv == MATRIX_SITZUNG)
+        {
+            let _ = tresor::ablage(ordner.join(pfad)).vergessen();
+        }
+    }
+    // Der Ausweis kommt aus der Anmeldung; der openany-Schluessel wird nach
+    // dem Tausch neu geholt.
+    for name in ["anyid-ausweis", "openany-schluessel"] {
+        let _ = ablage(ordner, name).vergessen();
+    }
+
+    for n in ["", "-wal", "-shm", "-journal"] {
+        let _ = std::fs::remove_file(ordner.join(format!("openany.sqlite{n}")));
+    }
+    let _ = std::fs::remove_dir_all(ordner.join("inhalte"));
+    for n in crate::datenordner::matrix_ordner(ordner) {
+        let _ = std::fs::remove_dir_all(ordner.join(n));
+    }
+    for n in dateien {
+        let _ = std::fs::remove_file(ordner.join(n));
+    }
+    let _ = std::fs::remove_file(ordner.join(crate::datenordner::WEBSPEICHER));
+    if !vollstaendig {
+        // Was beim Server gemeldet ist, meldet die naechste Kopplung neu.
+        // Der Stand der Geheimnisse gehoert zu den bisherigen Daten: Bliebe
+        // er, hielte er alles, was die Sicherung nicht kennt, fuer geloescht.
+        for n in [
+            "direktpost.json",
+            "geheimnisstand.json",
+            "webspeicher-gemeldet.json",
+            "webspeicher-mitgebracht.json",
+        ] {
+            let _ = std::fs::remove_file(ordner.join(n));
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -674,6 +712,87 @@ mod tests {
         assert_eq!(e.openany_basis, "");
         assert_eq!(e.geraetename, "Tablet");
         assert!(!n.exists(), "auch der Klartext des Postfachs ist fort");
+    }
+
+    /// Bricht das Einspielen ab -- der Akku leer, das Programm beendet --,
+    /// macht der naechste Start weiter. Jede Stelle einmal versperrt: Danach
+    /// ist alles da, was in der Sicherung stand.
+    #[test]
+    fn ein_abbruch_beim_einspielen_verliert_nichts() {
+        for sperre in [
+            "ausweise/postfach",
+            "ausweise/nachrichten-konto",
+            "openany.sqlite",
+            "nah/gepaart.json",
+            "webspeicher-einspielen.json",
+            "ausweise/anyid-ausweis",
+            "einstellungen.json",
+        ] {
+            let o = tempfile::tempdir().unwrap();
+            let o = o.path();
+            let n = o.join(NEU);
+            for (p, t) in [
+                ("openany.sqlite", "neu"),
+                ("inhalte/cd/neu", "foto"),
+                ("matrix/state.sqlite3", "raum"),
+                (POSTFACH, "[postfach]"),
+                (crate::datenordner::NACHRICHTENKONTO, "konto"),
+                ("nah/gepaart.json", "paare"),
+                ("einstellungen.json", r#"{"geraetename":"Tablet"}"#),
+                (WEBSPEICHER, "{}"),
+                (
+                    ANMELDUNG,
+                    r#"{"ausweis":"a","openany_basis":"https://openany.beispiel.test","anyid_basis":"https://id.beispiel.test","kontoname":"Anna"}"#,
+                ),
+                (VOLLSTAENDIG, ""),
+                (BEREIT, ""),
+            ] {
+                schreib(&n.join(p), t);
+            }
+            bisheriges_fort(o, &n, true, crate::datenordner::DATEIEN).unwrap();
+            schreib(&n.join(BEGONNEN), "");
+            // Ein Ordner, wo eine Datei hin soll, mit etwas darin.
+            let im_weg = o.join(sperre);
+            schreib(&im_weg.join("x/y"), "");
+            let halb = einspielen_falls_bereit(o);
+            if halb.is_err() {
+                assert!(n.join(BEREIT).exists(), "{sperre}");
+                std::fs::remove_dir_all(&im_weg).unwrap();
+                einspielen_falls_bereit(o).unwrap();
+            }
+
+            let lies = |p: &str| std::fs::read_to_string(o.join(p)).unwrap();
+            assert_eq!(lies("openany.sqlite"), "neu", "{sperre}");
+            assert_eq!(lies("inhalte/cd/neu"), "foto");
+            assert_eq!(lies("matrix/state.sqlite3"), "raum");
+            assert_eq!(lies("ausweise/postfach"), "[postfach]");
+            assert_eq!(lies("ausweise/nachrichten-konto"), "konto");
+            assert_eq!(lies("ausweise/anyid-ausweis"), "a");
+            assert_eq!(lies("nah/gepaart.json"), "paare");
+            let e = Einstellungen::lesen(&o.join("einstellungen.json"));
+            assert_eq!(
+                (e.kontoname.as_str(), e.geraetename.as_str()),
+                ("Anna", "Tablet")
+            );
+            assert!(!n.exists(), "kein Klartext bleibt liegen");
+        }
+    }
+
+    /// Abgerissen erst beim Aufraeumen: Der Ausweis ist vielleicht schon
+    /// getauscht und wird nicht noch einmal geschrieben.
+    #[test]
+    fn nach_dem_einspielen_wird_nur_noch_aufgeraeumt() {
+        let o = tempfile::tempdir().unwrap();
+        let o = o.path();
+        schreib(&o.join("openany.sqlite"), "neu");
+        schreib(&o.join("ausweise/anyid-ausweis"), "getauscht");
+        schreib(&o.join(NEU).join(ANMELDUNG), "{}");
+        schreib(&o.join(NEU).join(BEGONNEN), "");
+        einspielen_falls_bereit(o).unwrap();
+        let lies = |p: &str| std::fs::read_to_string(o.join(p)).unwrap();
+        assert_eq!(lies("openany.sqlite"), "neu");
+        assert_eq!(lies("ausweise/anyid-ausweis"), "getauscht");
+        assert!(!o.join(NEU).exists());
     }
 
     /// Bringt die Sicherung den Ausweis mit, gehoert das Geraet danach zu

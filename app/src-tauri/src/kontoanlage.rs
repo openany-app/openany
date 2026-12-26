@@ -10,7 +10,7 @@
 //! bietet sofort eine Sicherung an: Ohne Passwort ist sie der einzige Weg
 //! zurueck, falls das Geraet verloren geht.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -50,7 +50,23 @@ pub async fn konto_anlegen_beginnen(
     name: String,
 ) -> Result<(), String> {
     let name = name.trim().to_string();
+    // Eine zu alte App legte ein Konto an, mit dem sie danach nichts darf.
+    if let Some(min) = crate::zu_alt_fuer_openany(&zustand).await {
+        return Err(format!("zu_alt:{min}"));
+    }
     crate::openany_vorbereiten(&zustand).await?;
+    // Ist beim letzten Mal schon eins entstanden, ist es dieses -- kein zweites.
+    if let Some(name) = fortsetzen(&zustand).await? {
+        let alt = LAUF.lock().unwrap().replace(Lauf {
+            stand: Arc::default(),
+            bits: 0,
+            ergebnis: Arc::new(Mutex::new(Some(Ok(name)))),
+        });
+        if let Some(alt) = alt {
+            alt.stand.abbrechen.store(true, Ordering::Relaxed);
+        }
+        return Ok(());
+    }
     let raetsel = zustand
         .anmeldung()
         .await?
@@ -93,14 +109,32 @@ async fn anlegen(zustand: &Arc<Zustand>, raetsel: &str, loesung: &str) -> Result
         .konto_anlegen(raetsel, loesung)
         .await
         .map_err(wort)?;
-    crate::kontoname_merken(zustand, &name).await;
+    angelegt(zustand, &name).await;
+    Ok(name)
+}
+
+/// Ein Anlegen, das unterbrochen wurde, zu Ende bringen: `Some`, wenn das
+/// Konto entstanden ist.
+pub(crate) async fn fortsetzen(zustand: &Arc<Zustand>) -> Result<Option<String>, String> {
+    // Ohne Adresse war nie etwas offen.
+    let Ok(anmeldung) = zustand.anmeldung().await else {
+        return Ok(None);
+    };
+    let name = anmeldung.konto_fortsetzen().await.map_err(wort)?;
+    if let Some(name) = &name {
+        angelegt(zustand, name).await;
+    }
+    Ok(name)
+}
+
+async fn angelegt(zustand: &Arc<Zustand>, name: &str) {
+    crate::kontoname_merken(zustand, name).await;
     sicherung_anbieten_setzen(zustand, true);
     // Die Schluessel dieses Geraets melden und den Konto-Schluessel der
     // Nachrichten anlegen -- es ist das erste Geraet des Kontos.
     if let Some(client) = crate::server_client(zustand).await {
         let _ = direktpost::bereit(zustand, &client).await;
     }
-    Ok(name)
 }
 
 #[derive(Serialize)]
@@ -176,16 +210,36 @@ pub async fn konto_fristen(
     Ok(client.konto_fristen().await.ok())
 }
 
-/// Warum das Konto geloescht wurde -- nur sinnvoll, wenn der Schluessel
-/// abgewiesen wird. `None` ohne Verbindung oder ohne Abschied.
+/// Warum das Konto geloescht wurde, bis es gelesen ist. Der Abgleich legt es
+/// ab, bevor er den abgewiesenen Schluessel vergisst.
+pub(crate) const ABSCHIED: &str = "abschied.json";
+
+/// Den Abschied ablegen; ohne einen geht der bisherige.
+pub(crate) fn abschied_merken(
+    ordner: &Path,
+    abschied: Option<&openany_client::Abschied>,
+) -> std::io::Result<()> {
+    let p = ordner.join(ABSCHIED);
+    match abschied {
+        Some(a) => std::fs::write(p, serde_json::to_vec(a)?),
+        None => match std::fs::remove_file(p) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        },
+    }
+}
+
+fn abschied_lesen(ordner: &Path) -> Option<openany_client::Abschied> {
+    serde_json::from_slice(&std::fs::read(ordner.join(ABSCHIED)).ok()?).ok()
+}
+
+/// Warum das Konto geloescht wurde; `None`, wenn das Geraet nur
+/// zurueckgezogen ist. Geht mit „Verbindung trennen“.
 #[tauri::command]
 pub async fn konto_abschied(
     zustand: tauri::State<'_, Arc<Zustand>>,
 ) -> Result<Option<openany_client::Abschied>, String> {
-    let Some(client) = crate::server_client(&zustand).await else {
-        return Ok(None);
-    };
-    Ok(client.konto_abschied().await.ok().flatten())
+    Ok(abschied_lesen(&zustand.ordner))
 }
 
 /// `erste` (Nutzungsbedingungen), `zweite` oder `aktiv` (Konto behalten).
@@ -197,10 +251,26 @@ pub async fn konto_bestaetigen(
     let client = crate::server_client(&zustand)
         .await
         .ok_or("This device is not connected.")?;
-    client
+    let fristen = client
         .konto_bestaetigen(&was)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    // Mit der ersten Bestaetigung gibt der Server Speicher frei. „Voll“ galt
+    // nur bis hierher, und was wartet, geht gleich hinauf.
+    if was == "erste" {
+        {
+            let mut e = zustand.einstellungen.lock().await;
+            if e.kontingent_voll {
+                e.kontingent_voll = false;
+                let _ = e.schreiben(&zustand.einstellungspfad());
+            }
+        }
+        let zustand = zustand.inner().clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = crate::server_abgleich(&zustand, true).await;
+        });
+    }
+    Ok(fristen)
 }
 
 /// Die App ist im Vordergrund. Fehler sind egal -- beim naechsten Mal.
@@ -274,5 +344,28 @@ pub(crate) async fn tauschen_falls_faellig(zustand: Arc<Zustand>) {
             let _ = crate::verbindung_vergessen(&zustand).await;
         }
         Err(_) => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn der_abschied_bleibt_bis_er_gelesen_ist() {
+        let o = tempfile::tempdir().unwrap();
+        assert_eq!(abschied_lesen(o.path()), None);
+        abschied_merken(o.path(), None).unwrap();
+
+        let a = openany_client::Abschied {
+            grundlage: "bedingungen".into(),
+            begruendung: "Grund".into(),
+            am: "2026-12-01T10:00:00+00:00".into(),
+        };
+        abschied_merken(o.path(), Some(&a)).unwrap();
+        assert_eq!(abschied_lesen(o.path()), Some(a));
+
+        abschied_merken(o.path(), None).unwrap();
+        assert_eq!(abschied_lesen(o.path()), None);
     }
 }

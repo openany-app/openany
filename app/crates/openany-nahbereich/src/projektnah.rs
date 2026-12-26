@@ -365,19 +365,13 @@ fn setzt_fort(
     eigene: &Mitgliederliste,
     neu: &Mitgliederliste,
     fp_anderer: &str,
-    g: &dyn Gastgeber,
+    person: &dyn Fn(&str) -> Option<Person>,
 ) -> bool {
     neu.projekt == eigene.projekt
         && neu.eintraege.len() > eigene.eintraege.len()
         && neu.eintraege[..eigene.eintraege.len()] == eigene.eintraege[..]
-        && mitglieder(neu, g).is_ok()
-        && !neu_von_gesperrtem(
-            eigene,
-            neu,
-            fp_anderer,
-            &|id| g.person_von(id),
-            &freigaben::buergt,
-        )
+        && neu.mitglieder(person).is_ok()
+        && !neu_von_gesperrtem(eigene, neu, fp_anderer, person, &freigaben::buergt)
 }
 
 /// Hat ein gesperrtes Geraet einen der neuen Eintraege unterschrieben?
@@ -422,7 +416,7 @@ pub fn liste_annehmen(
     if !je_dabei(&liste, fp_anderer, g) {
         return Err("Not a member of this project.".into());
     }
-    if !setzt_fort(&liste, neu, fp_anderer, g) {
+    if !setzt_fort(&liste, neu, fp_anderer, &|id| g.person_von(id)) {
         return Err("This list does not continue the one here.".into());
     }
     let m = mitglieder(neu, g)?;
@@ -701,6 +695,89 @@ pub fn bearbeitbare_notiz(
     Ok((wer, notiz))
 }
 
+/// Die mitgelieferten Personen der Mitglieder merken -- nie die eigene, die
+/// kommt nur vom Paaren.
+///
+/// **Wer liefert, wird nicht geglaubt:** Ein Mitglied kann unter der Id eines
+/// anderen sein eigenes Geraet nennen, und gemerkte Personen gelten ueber
+/// diesen Hub hinaus, auch fuer Direktnachrichten. Gemerkt wird deshalb nur,
+/// was die Unterschriften tragen: bei einer bekannten Person von ihren
+/// bekannten Geraeten aus, bei einer neuen von dem aus, mit dem sie laut
+/// Liste beitrat -- dazu Geraete, fuer die ihr Konto buergt.
+fn personen_merken(
+    g: &dyn Gastgeber,
+    ich: &Person,
+    eigene: &Mitgliederliste,
+    fp_anderer: &str,
+    stand: &Stand,
+) {
+    let geliefert = |id: &str| stand.personen.iter().find(|p| p.personen_id == id);
+    // Bekanntes und Geliefertes zusammen, nur zum Pruefen: `gueltige` geht
+    // immer von einem Geraet aus, das schon feststeht.
+    let person = |id: &str| match (g.person_von(id), geliefert(id)) {
+        (Some(mut da), Some(neu)) => {
+            da.eintraege.extend(neu.eintraege.iter().cloned());
+            Some(da)
+        }
+        (da, neu) => da.or_else(|| neu.cloned()),
+    };
+    let liste = if setzt_fort(eigene, &stand.mitgliederliste, fp_anderer, &person) {
+        &stand.mitgliederliste
+    } else {
+        eigene
+    };
+    let Ok(m) = liste.mitglieder(&person) else {
+        return;
+    };
+    for mitglied in &m {
+        let id = &mitglied.personen_id;
+        if *id == ich.personen_id || ich.frueher.contains(id) {
+            continue;
+        }
+        let (Some(neu), Some(alles)) = (geliefert(id), person(id)) else {
+            continue;
+        };
+        let bekannt = g.person_von(id);
+        let buergt = |fp: &str| {
+            freigaben::buergt(&mitglied.name, id, fp) == freigaben::Buergschaft::Buergt
+                && (bekannt.is_none() || g.person_ist_konto(id, &mitglied.name))
+        };
+        let mut anker: Vec<&str> = match &bekannt {
+            Some(p) => p
+                .eintraege
+                .iter()
+                .map(|e| e.fingerabdruck.as_str())
+                .collect(),
+            None => vec![&mitglied.geraet],
+        };
+        anker.extend(
+            neu.eintraege
+                .iter()
+                .map(|e| e.fingerabdruck.as_str())
+                .filter(|fp| buergt(fp)),
+        );
+        let gilt = alles.nur_gueltige(&anker).eintraege;
+        let mut p = neu.clone();
+        p.eintraege.retain(|e| gilt.contains(e));
+        if p.eintraege.is_empty() {
+            continue;
+        }
+        // Wie sie heisst und unter welchen Ids sie frueher lief, sagt nur sie
+        // selbst. Ohne Namen zeigt die Ansicht den aus der Mitgliederliste.
+        if !freigaben::geraet_von(mitglied, fp_anderer, &person) {
+            p.name.clear();
+            p.frueher.clear();
+        }
+        // Und nie eine, die einem anderen Mitglied gehoert -- oder mir.
+        p.frueher.retain(|f| {
+            *f != ich.personen_id
+                && !ich.frueher.contains(f)
+                && !m.iter().any(|x| x.personen_id == *f)
+        });
+        g.person_fremd_merken(p);
+    }
+}
+
 /// Annehmen: den Stand eines anderen Geraets (`fp_anderer`) pruefen und
 /// uebernehmen, was gilt.
 pub fn stand_uebernehmen(
@@ -715,24 +792,13 @@ pub fn stand_uebernehmen(
     let ich = g.person().ok_or("This device has no person yet.")?;
     let vorher = mitglieder(&liste, g)?.len();
 
-    // Personen zuerst: Sie entscheiden, welche Geraete zu wem gehoeren. Nur
-    // die von Mitgliedern, und nie die eigene (die kommt nur vom Paaren).
-    let ids: Vec<String> = stand
-        .mitgliederliste
-        .mitglieder(&|id| stand.personen.iter().find(|p| p.personen_id == id).cloned())
-        .map(|m| m.into_iter().map(|m| m.personen_id).collect())
-        .unwrap_or_default();
-    for person in &stand.personen {
-        if ids.contains(&person.personen_id)
-            && person.personen_id != ich.personen_id
-            && !ich.frueher.contains(&person.personen_id)
-        {
-            g.person_fremd_merken(person.clone());
-        }
-    }
+    // Personen zuerst: Sie entscheiden, welche Geraete zu wem gehoeren.
+    personen_merken(g, &ich, &liste, fp_anderer, stand);
 
     // Die Mitgliederliste: nur eine gueltige Fortsetzung der eigenen.
-    if setzt_fort(&liste, &stand.mitgliederliste, fp_anderer, g) {
+    if setzt_fort(&liste, &stand.mitgliederliste, fp_anderer, &|id| {
+        g.person_von(id)
+    }) {
         liste = stand.mitgliederliste.clone();
     }
     let m = mitglieder(&liste, g)?;
@@ -896,6 +962,7 @@ pub fn stand_uebernehmen(
 #[cfg(test)]
 mod kalender_tests {
     use super::*;
+    use crate::mitglieder::MITGLIED;
 
     /// So legt `stand_uebernehmen` einen Kalender ab; die App liest ihn mit
     /// demselben Typ zurueck (E7).
@@ -1001,5 +1068,159 @@ mod kalender_tests {
             .projektsachen("p-1", GETEILTE_NOTIZ)
             .unwrap()
             .is_empty());
+    }
+
+    struct Anna {
+        ich: Person,
+        fremde: std::sync::Mutex<Vec<Person>>,
+    }
+
+    impl Gastgeber for Anna {
+        fn mein_name(&self) -> String {
+            "Anna".into()
+        }
+        fn gepaart(&self, _fp: &str, _name: &str) {}
+        fn ist_gepaart(&self, _fp: &str) -> bool {
+            false
+        }
+        fn person(&self) -> Option<Person> {
+            Some(self.ich.clone())
+        }
+        fn person_fremd_merken(&self, p: Person) {
+            let mut f = self.fremde.lock().unwrap();
+            match f.iter_mut().find(|x| x.personen_id == p.personen_id) {
+                Some(da) => da.zusammenlegen(&p),
+                None => f.push(p),
+            }
+        }
+        fn person_von(&self, id: &str) -> Option<Person> {
+            let f = self.fremde.lock().unwrap();
+            f.iter()
+                .find(|p| p.personen_id == id)
+                .cloned()
+                .or_else(|| (self.ich.personen_id == id).then(|| self.ich.clone()))
+        }
+    }
+
+    impl Anna {
+        fn neu(ident: &crate::Identitaet) -> Self {
+            Anna {
+                ich: Person::neu(ident, "Anna").unwrap(),
+                fremde: Default::default(),
+            }
+        }
+        fn geraete(&self, id: &str) -> Vec<String> {
+            self.person_von(id)
+                .map(|p| p.eintraege.into_iter().map(|e| e.fingerabdruck).collect())
+                .unwrap_or_default()
+        }
+    }
+
+    fn stand(liste: &Mitgliederliste, personen: Vec<Person>) -> Stand {
+        serde_json::from_value(serde_json::json!({
+            "name": "Garten", "mitgliederliste": liste, "freigaben": [],
+            "personen": personen, "notizen": [],
+        }))
+        .unwrap()
+    }
+
+    /// Ein Mitglied kann sein Geraet nicht als das eines anderen ausgeben --
+    /// ein echtes weiteres, fuer das dieses andere buergt, kommt an.
+    #[test]
+    fn ein_mitglied_wird_nicht_zu_einem_anderen() {
+        let neu = || crate::Identitaet::erzeugen().unwrap();
+        let (tel, ben, clara, clara2) = (neu(), neu(), neu(), neu());
+        let g = Anna::neu(&tel);
+        let p_ben = Person::neu(&ben, "Ben").unwrap();
+        let p_clara = Person::neu(&clara, "Clara").unwrap();
+        let id_clara = p_clara.personen_id.clone();
+        let mut liste = Mitgliederliste::gruenden(&tel, &g.ich, "p1").unwrap();
+        for (p, i, name) in [(&p_ben, &ben, "Ben"), (&p_clara, &clara, "Clara")] {
+            liste
+                .eintragen(
+                    &tel,
+                    "beitritt",
+                    &p.personen_id,
+                    name,
+                    MITGLIED,
+                    &i.fingerabdruck,
+                )
+                .unwrap();
+        }
+        // Ben als Clara, mit Buergschaft fuer sie; und Ben, der frueher Clara
+        // gewesen sein will.
+        let mut falsch = Person::neu(&ben, "Clara").unwrap();
+        falsch.personen_id = id_clara.clone();
+        falsch.eintraege.push(
+            crate::person::Geraeteeintrag::buergen(&ben, &clara.zertifikat_pem, "x").unwrap(),
+        );
+        falsch.eintraege.extend(p_clara.eintraege.clone());
+        let mut ben_frueher = p_ben.clone();
+        ben_frueher.frueher = vec![id_clara.clone(), g.ich.personen_id.clone(), "alt".into()];
+
+        // Gleich, ob Clara hier schon bekannt ist.
+        for bekannt in [false, true] {
+            g.fremde.lock().unwrap().clear();
+            if bekannt {
+                g.person_fremd_merken(p_clara.clone());
+            }
+            personen_merken(
+                &g,
+                &g.ich,
+                &liste,
+                &ben.fingerabdruck,
+                &stand(&liste, vec![falsch.clone(), ben_frueher.clone()]),
+            );
+            assert!(!g.geraete(&id_clara).contains(&ben.fingerabdruck));
+            assert_eq!(g.person_von(&p_ben.personen_id).unwrap().frueher, ["alt"]);
+        }
+
+        // Claras zweites Geraet, ueber Ben gereist: mit ihrer Buergschaft.
+        let mut echt = p_clara.clone();
+        echt.eintraege.push(
+            crate::person::Geraeteeintrag::buergen(&clara, &clara2.zertifikat_pem, "Mac").unwrap(),
+        );
+        echt.frueher = vec!["behauptet".into()];
+        personen_merken(
+            &g,
+            &g.ich,
+            &liste,
+            &ben.fingerabdruck,
+            &stand(&liste, vec![echt]),
+        );
+        assert!(g.geraete(&id_clara).contains(&clara2.fingerabdruck));
+        assert!(g.person_von(&id_clara).unwrap().frueher.is_empty());
+    }
+
+    /// Auch nicht als Eigentuemer eines eigenen Hubs: Eine bekannte Person
+    /// bekommt nur Geraete, fuer die ihre bekannten buergen.
+    #[test]
+    fn ein_eigentuemer_gibt_einer_bekannten_person_kein_geraet() {
+        let neu = || crate::Identitaet::erzeugen().unwrap();
+        let (tel, ben, ben2, clara) = (neu(), neu(), neu(), neu());
+        let g = Anna::neu(&tel);
+        let p_ben = Person::neu(&ben, "Ben").unwrap();
+        let p_clara = Person::neu(&clara, "Clara").unwrap();
+        g.person_fremd_merken(p_ben.clone());
+        g.person_fremd_merken(p_clara.clone());
+        let mut liste = Mitgliederliste::gruenden(&ben, &p_ben, "p2").unwrap();
+        for (id, fp) in [
+            (&g.ich.personen_id, &tel.fingerabdruck),
+            (&p_clara.personen_id, &ben2.fingerabdruck),
+        ] {
+            liste
+                .eintragen(&ben, "beitritt", id, "x", MITGLIED, fp)
+                .unwrap();
+        }
+        let mut falsch = Person::neu(&ben2, "Clara").unwrap();
+        falsch.personen_id = p_clara.personen_id.clone();
+        personen_merken(
+            &g,
+            &g.ich,
+            &liste,
+            &ben.fingerabdruck,
+            &stand(&liste, vec![falsch]),
+        );
+        assert_eq!(g.geraete(&p_clara.personen_id), [clara.fingerabdruck]);
     }
 }

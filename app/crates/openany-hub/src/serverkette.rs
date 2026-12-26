@@ -317,7 +317,7 @@ pub async fn einladen(
     name: &str,
 ) -> Result<(), String> {
     let person = personenbindung::pruefen(g, client, name)
-        .await?
+        .await.map_err(text)?
         .ok_or_else(|| format!("{name} has not set up the openany app with openany.de yet -- they can be invited once they have synced."))?;
     let anker = person
         .anker
@@ -368,6 +368,52 @@ pub async fn entfernen(
     })
     .await
     .map(|_| ())
+}
+
+/// Selbst gehen: den eigenen Austritt unterschreiben. Er geht mit der
+/// Loeschanfrage an den Server, NICHT in die Liste -- die schreiben nur
+/// Eigentuemerinnen fort. Der Server gibt ihn mit dem Grabstein an die eigenen
+/// Geraete zurueck; an ihm sehen sie, dass der Hub fort soll ([`fort_belegt`]).
+///
+/// `None`: Es gibt nichts zu unterschreiben (keine Liste, oder dieses Konto
+/// steht nicht mehr darin). Gemerkt wird er hier nicht: Laedt jemand das Konto
+/// wieder ein, geht die Liste ohne ihn weiter.
+pub async fn eigener_austritt(
+    g: &dyn Hubgeraet,
+    client: &OpenanyClient,
+    projekt: &str,
+) -> Result<Option<Mitgliedereintrag>, String> {
+    let ident = g.identitaet()?;
+    let ich = g
+        .gastgeber()
+        .person()
+        .ok_or("This device has no person yet -- has \"Nearby devices\" started?")?;
+    let Some(liste) = holen(g, client, projekt).await? else {
+        return Ok(None);
+    };
+    austritt_bauen(&ident, &liste, &ich, &|l| mitglieder(g, l))
+}
+
+fn austritt_bauen(
+    ident: &openany_nahbereich::Identitaet,
+    liste: &Mitgliederliste,
+    ich: &openany_nahbereich::Person,
+    pruefen: &dyn Fn(&Mitgliederliste) -> Result<Vec<Mitglied>, String>,
+) -> Result<Option<Mitgliedereintrag>, String> {
+    let jetzt = pruefen(liste)?;
+    let Some(m) = jetzt
+        .iter()
+        .find(|m| m.personen_id == ich.personen_id || ich.frueher.contains(&m.personen_id))
+    else {
+        return Ok(None);
+    };
+    let mut danach = liste.clone();
+    danach
+        .eintragen(ident, "austritt", &m.personen_id, &m.name, "", &m.geraet)
+        .map_err(text)?;
+    // Gilt das? (Ein Geraet dieser Person, und nicht die letzte Eigentuemerin.)
+    pruefen(&danach)?;
+    Ok(danach.eintraege.pop())
 }
 
 /// Die Rolle eines Kontos setzen.
@@ -595,35 +641,43 @@ fn mitglied_des_kontos(
         .any(|m| gleich(&m.name, name) && m.personen_id == person.personen_id)
 }
 
+/// Ist `name` das Konto dieses Geraets?
+pub(crate) fn eigenes_konto(g: &dyn Hubgeraet, name: &str) -> bool {
+    openany_konto::mein_name(g).is_some_and(|n| gleich(&n, name))
+}
+
 /// Gehoert das Konto `name` zu diesem Hub? Davon haengt ab, ob dieses Geraet
 /// ihm den Hub-Schluessel packt UND ob es von ihm eine Kiste oder einen
 /// Inhalt annimmt. Das eigene Konto immer (die eigenen Geraete); sonst nur
 /// mit einer geprueften Liste, in der es steht (`mitglied_des_kontos`).
 /// Ohne Liste niemand sonst: Welche Konten zum Hub gehoeren, sagte dann
 /// allein der Server.
+///
+/// Ein Fehler heisst: gerade nicht zu erfahren -- weder ja noch nein.
 pub async fn konto_mitglied(
     g: &dyn Hubgeraet,
     client: &OpenanyClient,
     liste: Option<&Mitgliederliste>,
     name: &str,
-) -> bool {
-    if openany_konto::mein_name(g).is_some_and(|n| gleich(&n, name)) {
-        return true;
+) -> Result<bool, OpenanyError> {
+    if eigenes_konto(g, name) {
+        return Ok(true);
     }
     let Some(liste) = liste else {
-        return false;
+        return Ok(false);
     };
     let Ok(jetzt) = mitglieder(g, liste) else {
-        return false;
+        return Ok(false);
     };
     // Erst der Name: Er kostet keine Anfrage.
     if !jetzt.iter().any(|m| gleich(&m.name, name)) {
-        return false;
+        return Ok(false);
     }
-    let Ok(Some(person)) = personenbindung::pruefen(g, client, name).await else {
-        return false;
-    };
-    mitglied_des_kontos(&jetzt, name, &person)
+    match personenbindung::pruefen(g, client, name).await {
+        Ok(Some(person)) => Ok(mitglied_des_kontos(&jetzt, name, &person)),
+        Err(e) if e.voruebergehend() => Err(e),
+        Ok(None) | Err(_) => Ok(false),
+    }
 }
 
 #[cfg(test)]
@@ -813,6 +867,52 @@ mod tests {
         let mut fremd = fort.clone();
         fremd.projekt = "p2".into();
         assert!(!fort_belegt(&fremd, &[b], &[], &ben));
+    }
+
+    /// Der selbst unterschriebene Austritt belegt den Grabstein fuer die
+    /// eigenen Geraete -- und nur fuer sie. Fuer andere unterschreibt niemand.
+    #[test]
+    fn der_eigene_austritt_belegt_den_eigenen_grabstein() {
+        let niemand =
+            |_: &str, _: &str, _: &str| openany_nahbereich::freigaben::Buergschaft::Unbekannt;
+        let pruefen =
+            |l: &Mitgliederliste| l.mitglieder_mit(&|_| None, &niemand).map_err(super::text);
+        let tel = Identitaet::erzeugen().unwrap();
+        let ben_tel = Identitaet::erzeugen().unwrap();
+        let anna = Person::neu(&tel, "Telefon").unwrap();
+        let ben = Person::neu(&ben_tel, "Telefon").unwrap();
+        let mut liste = Mitgliederliste::gruenden(&tel, &anna, "p1").unwrap();
+
+        // Nicht in der Liste: nichts zu unterschreiben.
+        assert_eq!(austritt_bauen(&ben_tel, &liste, &ben, &pruefen), Ok(None));
+
+        liste
+            .eintragen(
+                &tel,
+                "beitritt",
+                &ben.personen_id,
+                "ben",
+                MITGLIED,
+                &ben_tel.fingerabdruck,
+            )
+            .unwrap();
+        let e = austritt_bauen(&ben_tel, &liste, &ben, &pruefen)
+            .unwrap()
+            .unwrap();
+        assert_eq!(e.art, "austritt");
+
+        // So kommt es mit dem Grabstein zurueck.
+        let mut zurueck = liste.clone();
+        zurueck.eintraege.push(e);
+        let jetzt = pruefen(&zurueck).unwrap();
+        assert!(fort_belegt(&zurueck, &[liste.clone()], &jetzt, &ben));
+        assert!(!fort_belegt(&zurueck, &[liste.clone()], &jetzt, &anna));
+
+        // Die letzte Eigentuemerin geht nicht, und ein fremdes Geraet
+        // unterschreibt nicht fuer Ben.
+        assert!(austritt_bauen(&tel, &liste, &anna, &pruefen).is_err());
+        let fremd = Identitaet::erzeugen().unwrap();
+        assert!(austritt_bauen(&fremd, &liste, &ben, &pruefen).is_err());
     }
 
     #[test]
