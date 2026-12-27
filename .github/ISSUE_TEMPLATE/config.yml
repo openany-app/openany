@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/openany-app/openany/security/advisories/new
+    about: Please report security problems privately.
+  - name: Question or request without a GitHub account
+    url: https://openany.de/report
+    about: Encrypted in your browser, no account and no email address needed.

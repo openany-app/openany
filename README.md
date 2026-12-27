@@ -1,8 +1,25 @@
 # Openany
 
+**Notes, calendar, files, photos, contacts and messages in one app. On your
+devices, end-to-end encrypted, and without an account if you like.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/hero-dark.webp">
+  <img src="images/hero-light.webp" alt="Openany on a computer with an open note, and on a phone with the chat of a hub">
+</picture>
+
+- **Yours first.** Your data lives on your devices, and the app works offline.
+  There are no ads, no tracking and no Google services.
+- **Between all your devices.** Android, Windows, macOS and Linux sync
+  directly over the same Wi-Fi, without a server in between.
+- **Unreadable for the server.** The optional account at
+  [openany.de](https://openany.de) syncs over the internet. Your content is
+  encrypted on your device first; the server never holds a key to it.
+  [How the encryption works](docs/ENCRYPTION.md)
+
 ## Download
 
-Built and signed – no need to compile anything yourself.
+Ready to install, no need to compile anything yourself.
 
 | Platform | Download | |
 |---|---|---|
@@ -11,17 +28,21 @@ Built and signed – no need to compile anything yourself.
 | **macOS** 11+ (Intel and Apple silicon) | [⬇ DMG](../../releases/download/macos-v1.2.10/openany-macos-1.2.10-universal.dmg) | [all files](../../releases/tag/macos-v1.2.10) |
 | **Linux** (x86-64) | [⬇ AppImage](../../releases/download/linux-v1.2.10/openany-linux-1.2.10-x86_64.AppImage) | [all files](../../releases/tag/linux-v1.2.10) (also `.deb`) |
 
-Notes, calendar, files, photos, contacts, messages and hubs – **on your
-device, without an account and without a server.** Your own devices sync
-directly over the same Wi-Fi, and an encrypted backup file takes everything
-to another device.
+First start on Windows or macOS: see [Installing](#installing).
 
-With an optional account at openany.de everything is **end-to-end
-encrypted**: the server stores only ciphertext, keeps no email address and
-no IP addresses, and cannot read your notes, files, calendars, contacts,
-messages or hubs.
+## A look inside
+
+| Notes | Calendar | Storage | Hubs |
+|:---:|:---:|:---:|:---:|
+| <img src="images/notes.webp" width="200" alt="List of notes and folders"> | <img src="images/calendar.webp" width="200" alt="Month view with events from several calendars"> | <img src="images/storage.webp" width="200" alt="Files, media and documents"> | <img src="images/hub.webp" width="200" alt="Chat of a shared hub"> |
+| Markdown, links between notes, graph, PDF export | Several calendars, recurring events, subscriptions | Files, photos, audio and scanned documents with text recognition | Share notes, folders and calendars, chat and draw together |
+
+The pictures show sample data in the "Lilac" design.
 
 ## Features
+
+<details>
+<summary><b>Everything the app can do</b></summary>
 
 **Notes**
 - Markdown editor with toolbar and shortcuts, autosave
@@ -68,7 +89,9 @@ messages or hubs.
 - Encrypted backup file ([age](https://age-encryption.org)) with a six-word passphrase – restore on another device
 - Credentials and keys locked in the Android Keystore
 - Instant notifications without Google services
-- Seven languages (English, German, Spanish, French, Polish, Portuguese, Ukrainian), light and dark mode, two designs
+- Seven languages (English, German, Spanish, French, Polish, Portuguese, Ukrainian), light and dark mode, several designs
+
+</details>
 
 The full manual is in **[help/README.md](help/README.md)**.
 
@@ -89,17 +112,33 @@ The desktop apps update themselves. Each platform has its own version
 number, so a release is called e.g. "Windows 1.0.0". Every file comes with
 its SHA-256 checksum; see [all releases](../../releases).
 
+## Security
+
+- [How the encryption works](docs/ENCRYPTION.md): what is encrypted with
+  which key, what the server can still see, and the known limits.
+- Found a vulnerability? Please report it privately, see
+  [SECURITY.md](SECURITY.md).
+
+## Questions, bugs, ideas
+
+[Issues](../../issues) are welcome, in English or German. Code contributions
+cannot be merged here at the moment; [CONTRIBUTING.md](CONTRIBUTING.md)
+explains why and what helps instead.
+
 ## What's inside
 
 | Folder | Contents |
 |---|---|
 | `app/` | the app: user interface (Vue) and program (Rust, Tauri 2) |
-| `app/crates/` | the building blocks – storage, sync, nearby devices, email/OpenPGP, backup, sign-in (`anyid-client`) |
-| `packages/oberflaeche/` | the user interface shared with the Openany web app |
+| `app/crates/` | the building blocks: storage, sync, nearby devices, encryption, email/OpenPGP, backup, sign-in |
+| `packages/oberflaeche/` | the user interface components and translations |
 | `matrix/core/` | the Matrix core (end-to-end encrypted messages) |
+| `docs/` | how the encryption works |
 | `help/` | the manual, generated from the app's help texts |
 
-The code and its comments are mostly in German.
+The code and its comments are mostly in German. Development happens in a
+non-public repository; this one receives the state of the app with each
+release. The server is not part of it.
 
 ## Building it yourself
 
@@ -120,15 +159,13 @@ wired in is described in `app/src-tauri/gen/android/app/build.gradle.kts`.
 
 Copyright © 2026 openany.de
 
-Openany is licensed under the **Elastic License 2.0** (SPDX: `Elastic-2.0`),
-see [LICENSE](LICENSE). In short: you may read, use, modify and redistribute
-it. You may not offer it to others as a hosted or managed service, circumvent
-licence key functionality, or remove licence and copyright notices. Only the
-text in `LICENSE` is binding.
+Openany is **source-available** under the **Elastic License 2.0** (SPDX:
+`Elastic-2.0`), see [LICENSE](LICENSE). In short: you may read, use, modify
+and redistribute it. You may not offer it to others as a hosted or managed
+service, circumvent licence key functionality, or remove licence and
+copyright notices. Because of these limits it is not "open source" as the
+Open Source Initiative defines it. Only the text in `LICENSE` is binding.
 
 ## Contact
 
 info@openany.de
-
-Development happens in a non-public repository; this repository receives the
-state of the app with each release.
