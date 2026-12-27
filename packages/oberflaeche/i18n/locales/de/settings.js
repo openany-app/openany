@@ -1,8 +1,6 @@
 export default {
   settings: {
     title: 'Einstellungen',
-    subtitle: 'Verwalte dein Konto und deine Einstellungen',
-    loadFailed: 'Fehler beim Laden der Einstellungen',
   },
   design: {
     farbe: 'Farbe',
@@ -15,7 +13,7 @@ export default {
       grau: 'Grau',
     },
     title: 'Aussehen',
-    description: 'Wie openany aussieht. Hell und dunkel stellst du im Kopf der Seite oder im Menü um – das gilt für beide Designs.',
+    description: 'Wie openany aussieht. Hell und dunkel stellst du im Kopf der Seite oder im Menü um – das gilt für alle Designs.',
     klar: {
       label: 'Klar',
       hint: 'Kantigere Ecken, ruhige Fläche ohne Muster, in der Farbe deiner Wahl.',
@@ -23,6 +21,10 @@ export default {
     flieder: {
       label: 'Flieder',
       hint: 'Das verspielte Aussehen: Flieder, runde Ecken, gemusterter Hintergrund.',
+    },
+    tinte: {
+      label: 'Tinte',
+      hint: 'Buchschrift, feine Linien statt Kästen, gelb markiert, wo du bist.',
     },
     saveFailed: 'Design konnte nicht gespeichert werden',
   },
@@ -152,12 +154,7 @@ export default {
   },
   // Das Matrix-Konto: der zweite Weg, auf dem eine Nachricht hinausgehen kann.
   matrix: {
-    title: 'Matrix-Konto',
     intro: 'Verbinde ein Konto bei matrix.org oder einem anderen Homeserver, um von hier aus auch Menschen zu erreichen, die kein openany haben. Ein Konto legst du dort an, nicht hier.',
-    // DER KERN DER EINWILLIGUNG. Sagt ausdrücklich, was der Schalter wirklich
-    // tut -- nicht „diese Unterhaltung über Matrix", sondern „openany darf ab
-    // jetzt mitlesen". Wer das erst hinterher merkt, hat nicht eingewilligt.
-    consent: 'Wichtig: openany meldet sich als eigenes Gerät an deinem Matrix-Konto an und kann ab dann alle neuen Nachrichten dieses Kontos mitlesen — auch die, die du woanders schreibst. Nach außen bleibt alles verschlüsselt. Du kannst die Verbindung jederzeit wieder trennen.',
     homeserver: 'Homeserver',
     user: 'Benutzername',
     userPlaceholder: 'z. B. tiffy',
@@ -165,14 +162,10 @@ export default {
     passwordHint: 'Bleibt verschlossen auf diesem Gerät und kommt mit in die Sicherung.',
     connect: 'Verbinden',
     connected: 'Matrix-Konto verbunden.',
-    connectedAs: 'Verbunden als',
-    since: 'Seit {wann}',
     disconnect: 'Verbindung trennen',
-    disconnectConfirm: 'Das Gerät wird bei deinem Homeserver abgemeldet. Bereits empfangene Nachrichten bleiben hier stehen.',
     disconnected: 'Matrix-Konto getrennt.',
     // Ehrlich statt beruhigend: Das Gerät steht drüben noch.
     disconnectedButDeviceRemains: 'Getrennt — der Homeserver war aber nicht erreichbar. Melde das Gerät „openany" bei Gelegenheit in deinem Matrix-Programm ab.',
-    error: 'Das hat nicht geklappt.',
   },
   konto: {
     loeschen: 'Konto löschen',

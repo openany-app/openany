@@ -343,7 +343,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Apparence et langue',
-          p1: 'Sous « Apparence », tu choisis entre deux designs : « Net », avec des angles plus marqués et une surface calme, dans l’une de six couleurs, ou « Lilas », avec des angles arrondis et un fond à motif. Les deux existent en clair et en sombre – ce que tu règles indépendamment avec le bouton de l’en-tête ou du menu mobile. Sous « Langue », tu choisis la langue dans laquelle Openany te parle : allemand, anglais, espagnol, français, portugais, polonais ou ukrainien. Tant que tu n’as pas choisi, il suit la langue de ton appareil ou de ton navigateur ; si elle n’est pas disponible, Openany parle anglais.',
+          p1: 'Sous « Apparence », tu choisis entre trois designs : « Net », avec des angles plus marqués et une surface calme, dans l’une de six couleurs, « Lilas », avec des angles arrondis et un fond à motif, ou « Encre », avec des caractères de livre et des lignes fines au lieu de cadres. Tous existent en clair et en sombre – ce que tu règles indépendamment avec le bouton de l’en-tête ou du menu mobile. Sous « Langue », tu choisis la langue dans laquelle Openany te parle : allemand, anglais, espagnol, français, portugais, polonais ou ukrainien. Tant que tu n’as pas choisi, il suit la langue de ton appareil ou de ton navigateur ; si elle n’est pas disponible, Openany parle anglais.',
         },
         abgleich: {
           title: 'Synchroniser avec Openany',

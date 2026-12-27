@@ -10,7 +10,6 @@ export default {
   gesendet: 'Gesendet – die Antwort kommt in deine Nachrichten.',
   nichtVerbunden: 'Für eine Anfrage muss dieses Gerät mit openany.de verbunden sein (Einstellungen → Abgleich).',
   keinVerwalter: 'Gerade ist kein Verwalter erreichbar. Versuch es später noch einmal.',
-  nurApp: 'Supportanfragen stellst du in der App am Ende der Hilfe – dort gehen sie verschlüsselt an die Verwalter. Die Antwort findest du in deinen Nachrichten.',
   art: {
     email: 'eine E-Mail-Adresse',
     telefon: 'eine Telefonnummer',

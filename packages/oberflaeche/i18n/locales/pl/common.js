@@ -1,7 +1,6 @@
 export default {
   zip: {
     vorbereiten: 'Plik ZIP jest przygotowywany – pobieranie zacznie się, gdy będzie gotowy.',
-    fehlgeschlagen: 'Nie udało się utworzyć pliku ZIP.',
   },
   pdf: {
     kommentar: 'Komentarz',
@@ -34,7 +33,6 @@ export default {
     weiterBearbeiten: 'Edytuj dalej',
     vorfassung: 'przed edycją',
     seite: 'Strona',
-    von: 'z',
     kleiner: 'Pomniejsz',
     groesser: 'Powiększ',
     breite: 'Dopasuj do szerokości',
@@ -66,7 +64,6 @@ export default {
     keine: 'Nie znaleziono kamery.',
     verboten: 'openany nie może używać kamery. Zezwól na to w ustawieniach systemu i spróbuj ponownie.',
   },
-  finden: 'Szukaj',
   aktionen: 'Akcje',
   // Mehrfachauswahl in Listen (useAuswahl, AuswahlMenue, AuswahlKopf).
   auswahl: {
@@ -114,17 +111,9 @@ export default {
   trash: 'Kosz',
   trashEmptyTitle: 'Kosz jest pusty',
   download: 'Pobierz',
-  share: 'Udostępnij',
-  yes: 'Tak',
-  no: 'Nie',
-  home: 'Start',
-  unexpectedError: 'Wystąpił nieoczekiwany błąd.',
   restoreFailed: 'Przywracanie nie powiodło się.',
   deleteFailed: 'Usuwanie nie powiodło się.',
   confirmForceDelete: 'Trwale usunąć „{name}”? Tego nie można cofnąć.',
-  confirmMoveToTrash: 'Przenieść „{name}” do kosza?',
-  moveToTrashTitle: 'Do kosza?',
-  moveAction: 'Przenieś',
   reallyDeleteTitle: 'Na pewno usunąć?',
   confirmTitle: 'Na pewno?',
   howItWorks: 'Jak działa ten obszar',

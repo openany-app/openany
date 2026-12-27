@@ -75,7 +75,7 @@ import { hierGelassen, hierLassen } from './hierLassen';
 import { useConfirm } from '../composables/useConfirm';
 import { folderTreeOptions } from '../shared/folderTree';
 import { fileIcon, fileIconColor } from '../shared/fileIcons';
-import { formatDateShort, formatDateTime } from '../shared/date';
+import { formatDateKurz } from '../shared/date';
 
 const props = defineProps({
   zone: { type: String, default: 'files' }, // 'files' | 'documents'
@@ -557,7 +557,7 @@ const openFileViewer = (file) => {
   } else if (file.type === 'pdf' && quelle.downloadFileContent) {
     pdfDatei.value = file;
   } else {
-    quelle.oeffnen(file).catch?.((e) => toast.error(fehlertext(e, L('downloadFailed'))));
+    quelle.oeffnen(file).catch?.((e) => toast.error(fehlertext(e, L('fileDownloadFailed'))));
   }
 };
 
@@ -685,16 +685,16 @@ onMounted(loadFiles);
           </template>
 
           <template #meta="{ item }">
-            {{ formatDateShort(item.updatedAt) }}
+            {{ formatDateKurz(item.updatedAt) }}
           </template>
 
           <template #actions="{ item }">
             <!-- Ordner ohne Knöpfe -- deren Aktionen stehen im Ordner selbst. -->
             <span v-if="item.type !== 'folder'" class="hidden sm:contents"><ActionButtons :actions="itemActions(item)" /></span>
             <!-- Schmal steht hier das Datum, die Aktionen einer Datei hinter einem Knopf. -->
-            <span v-if="item.type === 'folder'" class="sm:hidden text-xs font-medium text-leise whitespace-nowrap">{{ formatDateTime(item.updatedAt) }}</span>
+            <span v-if="item.type === 'folder'" class="sm:hidden text-xs font-medium text-leise whitespace-nowrap">{{ formatDateKurz(item.updatedAt) }}</span>
             <span v-else class="sm:hidden flex items-center gap-1 text-xs font-medium text-leise whitespace-nowrap">
-              {{ formatDateShort(item.updatedAt) }}
+              {{ formatDateKurz(item.updatedAt) }}
               <ZeilenAktionen :actions="itemActions(item)" :titel="item.name" />
             </span>
           </template>

@@ -343,7 +343,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Aspeto e idioma',
-          p1: 'Em «Aspeto» escolhes entre dois designs: «Nítido», com cantos mais marcados e superfície calma, numa de seis cores, ou «Lilás», com cantos arredondados e fundo com padrão. Ambos existem em claro e escuro – isso mudas à parte com o interruptor no cabeçalho ou no menu do telemóvel. Em «Idioma» escolhes em que idioma o Openany fala contigo: alemão, inglês, espanhol, francês, português, polaco ou ucraniano. Enquanto não escolheres, segue o idioma do teu dispositivo ou navegador; se não estiver disponível, o Openany fala inglês.',
+          p1: 'Em «Aspeto» escolhes entre três designs: «Nítido», com cantos mais marcados e superfície calma, numa de seis cores, «Lilás», com cantos arredondados e fundo com padrão, ou «Tinta», com letra de livro e linhas finas em vez de caixas. Todos existem em claro e escuro – isso mudas à parte com o interruptor no cabeçalho ou no menu do telemóvel. Em «Idioma» escolhes em que idioma o Openany fala contigo: alemão, inglês, espanhol, francês, português, polaco ou ucraniano. Enquanto não escolheres, segue o idioma do teu dispositivo ou navegador; se não estiver disponível, o Openany fala inglês.',
         },
         abgleich: {
           title: 'Sincronizar com o Openany',

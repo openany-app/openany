@@ -1,0 +1,279 @@
+/* ---------------------------------------------------------------------------
+   DESIGN „TINTE“ (html.design-tinte): Tinte auf Papier.
+
+   Buchschrift für Überschriften und Notizen (Literata), eine klare Schrift
+   für alles andere (Onest); keine Kästen, sondern Haarlinien, die links und
+   rechts Luft lassen. Grund und Schrift sind neutral; das Blau der Tinte
+   tragen nur Symbole, Verweise, Knöpfe und die Navigation.
+
+   DER GELBE MARKER HEISST NUR „HIER BIST DU“: der offene Ort in der
+   Navigation und der heutige Tag im Kalender. Sonst nirgends -- wäre auch
+   ein Knopf gelb, sagte der Marker nichts mehr.
+
+   Nur die App lädt diese Datei (app/src/stil.css), samt den Schriften; die
+   Seiten von openany.de stehen immer in Flieder. Was hier an Klassen steht
+   (`ort`, `kachel`, `liste`, `hub` …), sind Haken im Markup, die in den
+   anderen Designs nichts bewirken.
+
+   Ausserhalb jeder Ebene, damit es die Tailwind-Klassen daneben schlägt.
+--------------------------------------------------------------------------- */
+html.design-tinte {
+  /* `--font-family-sans` nimmt der body, `--font-sans` Tailwinds Klasse
+     `font-sans` an der Schale. */
+  --font-family-sans: "Onest Variable", system-ui, sans-serif;
+  --font-sans: var(--font-family-sans);
+  --schrift-buch: "Literata Variable", Georgia, serif;
+
+  --marker: #ffdf3d;
+  --auf-marker: #14203f;
+
+  --marke: #2f4aa0;
+  /* Fläche mit weißer Schrift. Im Dunkeln eine andere als die Schrift in
+     Markenfarbe: Die ist dort hell, Weiß darauf wäre nicht zu lesen. */
+  --marke-flaeche: #2f4aa0;
+  --marke-flaeche-satt: #263d86;
+
+  --color-boden:    #fafaf8;
+  --color-flaeche:  #fafaf8;
+  --color-vertieft: #fafaf8;
+  --color-auflage:  #ececea;
+  --color-linie:    #dededb;
+  --color-schrift:  #1b1b1b;
+  --color-fliess:   #3f3f3f;
+  --color-leise:    #666664;
+  --color-marke-leise: #ececea;
+
+  /* Wo im Markup noch `slate-*` steht. */
+  --color-slate-50:  #f3f3f1;
+  --color-slate-100: #ececea;
+  --color-slate-200: #dededb;
+  --color-slate-300: #bdbdba;
+  --color-slate-400: #666664;
+  --color-slate-500: #666664;
+  --color-slate-600: #50504e;
+  --color-slate-700: #3f3f3f;
+  --color-slate-800: #2a2a2a;
+  --color-slate-900: #1b1b1b;
+  --color-slate-950: #111111;
+
+  --radius-md: 0.25rem;
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.25rem;
+  --radius-2xl: 0.25rem;
+  --radius-3xl: 0.375rem;
+
+  --font-weight-semibold: 500;
+  --font-weight-bold: 500;
+  --font-weight-extrabold: 600;
+}
+
+html.design-tinte.dark {
+  /* Häkchen, Datumsfelder und Auswahlen des Browsers gehen mit. */
+  color-scheme: dark;
+  --marke: #b3c0e6;
+  --marke-flaeche: #4a5f9e;
+  --marke-flaeche-satt: #566cb0;
+
+  --color-boden:    #151515;
+  --color-flaeche:  #151515;
+  --color-vertieft: #151515;
+  --color-auflage:  #262626;
+  --color-linie:    #303030;
+  --color-schrift:  #f1f1f1;
+  --color-fliess:   #d2d2d2;
+  --color-leise:    #a1a1a1;
+  --color-marke-leise: #262626;
+
+  --color-slate-50:  #f1f1f1;
+  --color-slate-100: #f1f1f1;
+  --color-slate-200: #d2d2d2;
+  --color-slate-300: #d2d2d2;
+  --color-slate-400: #a1a1a1;
+  --color-slate-500: #a1a1a1;
+  --color-slate-600: #5c5c5c;
+  --color-slate-700: #303030;
+  --color-slate-800: #262626;
+  --color-slate-900: #151515;
+  --color-slate-950: #151515;
+}
+
+/* Flächen in Markenfarbe tragen weiße Schrift (siehe --marke-flaeche). */
+html.design-tinte :is(.bg-marke, .knopf-wichtig) { background-color: var(--marke-flaeche); }
+html.design-tinte :is(.bg-marke.hover\:bg-marke-satt, .knopf-wichtig):hover { background-color: var(--marke-flaeche-satt); }
+
+/* --- Schrift ------------------------------------------------------------- */
+html.design-tinte :is(h1, h2, h3) {
+  font-family: var(--schrift-buch);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+/* Beschriftungen stehen, wie man sie schreibt. */
+html.design-tinte .uppercase { text-transform: none; letter-spacing: 0; }
+
+/* --- Navigation ---------------------------------------------------------- */
+html.design-tinte .ort { color: var(--color-marke); }
+html.design-tinte .ort.ort-an { background: none; color: var(--color-marke); }
+html.design-tinte .ort svg { stroke-width: 1.75; }
+html.design-tinte [data-leiste-unten] .ort { border-color: transparent; }
+html.design-tinte [data-leiste-unten] .ort > svg { width: 1.625rem; height: 1.625rem; }
+html.design-tinte .ort .ort-name { padding: 1px 7px; margin: 0 -7px 0 -2px; line-height: 1.35; }
+html.design-tinte [data-leiste-unten] .ort .ort-name { margin: 0; padding: 1px 3px; font-size: 0.71875rem; }
+html.design-tinte .ort-an .ort-name,
+html.design-tinte .heute-marke {
+  background-color: var(--marker);
+  color: var(--auf-marker);
+  border-radius: 3px 6px 4px 7px;
+}
+html.design-tinte .ort-an .ort-name { transform: rotate(-1.5deg); }
+html.design-tinte .heute-marke { padding-inline: 0; transform: rotate(-3deg); }
+
+/* Das Zeichen bleibt satt, damit der weiße Punkt darin steht. */
+html.design-tinte .zeichen { background-color: var(--marke-flaeche); }
+
+/* Auch das Symbol vorn im Kopf ist ein Knopf wie jeder andere. */
+html.design-tinte .kopf-symbol { background-color: var(--color-auflage); color: var(--color-marke); }
+
+/* --- Listen: Haarlinien mit Luft an den Seiten ---------------------------- */
+html.design-tinte .liste > * { border-width: 0; }
+html.design-tinte .liste > * + *,
+html.design-tinte .kachel-liste > * + * {
+  margin-top: 0;
+  background-image: linear-gradient(var(--color-linie), var(--color-linie));
+  background-repeat: no-repeat;
+  background-size: calc(100% - 1.75rem) 1px;
+  background-position: 0.875rem 0;
+}
+html.design-tinte .liste-kopf { background: none; padding-block: 0.375rem; font-weight: 400; }
+html.design-tinte .liste .text-amber-600,
+html.design-tinte .liste .text-sky-600 { color: var(--color-marke); }
+html.design-tinte .liste svg { stroke-width: 1.75; }
+
+/* Der Pfad gehört zur Liste darunter; der letzte Ort ist die Überschrift. */
+html.design-tinte .pfad { border-bottom-width: 0; }
+html.design-tinte .pfad-hier {
+  font-family: var(--schrift-buch);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* --- Startseite ---------------------------------------------------------- */
+html.design-tinte .kachel-symbol,
+html.design-tinte .kachel-pfeil { display: none; }
+html.design-tinte .kachel {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  padding: 1.125rem 0.25rem 0.75rem;
+}
+html.design-tinte .kachel h2 { font-size: 1.125rem; padding-left: 0.625rem; }
+html.design-tinte .kachel h2 + button { padding-right: 0.625rem; }
+html.design-tinte .kachel > :is(form, .border-t) { margin-inline: 0.625rem; }
+html.design-tinte .kachel > .border-t { border-top-width: 0; padding-top: 0; }
+html.design-tinte .kachel-liste > * + * { background-size: calc(100% - 1.25rem) 1px; background-position: 0.625rem 0; }
+html.design-tinte .kachel-liste button { padding: 0.75rem 0.625rem; }
+html.design-tinte .kachel-liste svg { color: var(--color-marke); width: 1.25rem; height: 1.25rem; stroke-width: 1.75; }
+
+/* --- Speicher ------------------------------------------------------------ */
+html.design-tinte .reiter { flex: 1; }
+html.design-tinte .reiter > :last-child { margin-left: auto; }
+html.design-tinte .reiter-symbol { display: none; }
+html.design-tinte .reiter-an { background-color: var(--color-auflage); color: var(--color-schrift); }
+html.design-tinte .bereich-symbol { display: none; }
+html.design-tinte .bereich-kopf { padding: 0.75rem 0.875rem 0; }
+html.design-tinte .bereich-kopf h2 { font-size: 1.1875rem; color: var(--color-schrift); }
+html.design-tinte .kasten-randlos.liste { border-width: 0; }
+
+/* --- Hubs ---------------------------------------------------------------- */
+html.design-tinte .hubs { gap: 0; }
+html.design-tinte .hub {
+  padding: 1rem 0 0.875rem;
+  margin-inline: 0.875rem;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+html.design-tinte .hub-kopf { flex-wrap: wrap; column-gap: 0.875rem; row-gap: 0.25rem; }
+html.design-tinte .hub-kopf h3 { flex: 1 0 100%; font-size: 1.1875rem; font-weight: 500; }
+html.design-tinte .hub-schild {
+  padding: 0;
+  background: none;
+  color: var(--color-leise);
+  font-size: 0.78125rem;
+  font-weight: 400;
+}
+
+/* --- Einstellungen: Überschriften der Gruppen ----------------------------- */
+html.design-tinte .gruppen-titel {
+  padding: 0.75rem 1.25rem 0;
+  margin-bottom: 0.5rem;
+  background: none;
+  border-width: 0;
+  font-size: 1.375rem;
+}
+
+/* --- Kalender ------------------------------------------------------------ */
+html.design-tinte .kalender-titel { font-family: var(--schrift-buch); font-size: 1rem; font-weight: 600; }
+html.design-tinte .kalender-wahl { background: none; border-color: transparent; padding-inline: 0; }
+html.design-tinte .kalender-wahl .wahl-an { background-color: var(--color-auflage); color: var(--color-schrift); }
+html.design-tinte .kopf-knopf { border-color: transparent; background-color: var(--color-auflage); }
+
+/* Auf schmalen Telefonen laufen Onest und Literata breiter als die Schrift des
+   Systems: Die Kopfzeilen rücken dafür enger zusammen, sonst passen sie nicht
+   in jeder Sprache. */
+@media (max-width: 24.9375rem) {
+  html.design-tinte #kopfleiste button { padding-inline: 0.4375rem; font-size: 0.8125rem; gap: 0.25rem; }
+  html.design-tinte #kopfleiste .kalender-wahl button { padding-inline: 0.25rem; font-size: 0.75rem; }
+  html.design-tinte .kalender-titel { font-size: 0.875rem; padding-inline: 0; }
+}
+
+/* --- Notiz --------------------------------------------------------------- */
+/* Der Titel bekommt eine eigene Zeile, die Werkzeuge stehen darunter. */
+html.design-tinte .notiz-kopf {
+  height: auto;
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+  padding-block: 0.5rem 0.375rem;
+  background: none;
+}
+html.design-tinte .notiz-titel {
+  flex: 1 0 100%;
+  font-family: var(--schrift-buch);
+  font-size: 1.5625rem;
+  font-weight: 600;
+  /* Ein Eingabefeld schneidet ab, was über die Zeile ragt: Literata braucht
+     für g, p und y diese Höhe. */
+  line-height: 1.5;
+  letter-spacing: -0.015em;
+}
+html.design-tinte .notiz-werkzeuge { order: 1; margin-left: -0.375rem; }
+html.design-tinte .notiz-kopf > span { order: 2; }
+
+html.design-tinte .md-editor-content .ProseMirror {
+  font-family: var(--schrift-buch);
+  font-size: 1.03125rem;
+  line-height: 1.55;
+  color: var(--color-schrift);
+  padding-inline: 0.875rem;
+}
+html.design-tinte .md-editor-content .ProseMirror :is(h1, h2, h3) { color: var(--color-schrift); font-weight: 600; }
+html.design-tinte .md-editor-content .ProseMirror a {
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+html.design-tinte .md-editor-content .ProseMirror .wikilink { font-weight: inherit; text-decoration-style: dashed; }
+html.design-tinte .md-editor-content .ProseMirror input[type="checkbox"] { width: 1.05rem; height: 1.05rem; accent-color: var(--marke-flaeche); }
+html.design-tinte.dark .md-editor-content .ProseMirror input[type="checkbox"] { accent-color: var(--marke); }
+html.design-tinte .md-editor-content .ProseMirror li[data-checked="true"] > div { color: var(--color-leise); text-decoration: line-through; }
+html.design-tinte .md-editor-content .ProseMirror :is(td, th, hr) { border-color: var(--color-linie); }
+html.design-tinte .md-editor-content .ProseMirror th { background: var(--color-auflage); font-weight: 600; }
+html.design-tinte .md-editor-content .ProseMirror code { background: var(--color-auflage); color: var(--color-schrift); }
+html.design-tinte .md-editor-content .ProseMirror pre { background: var(--color-auflage); color: var(--color-schrift); border-radius: var(--radius-xl); }
+html.design-tinte .md-editor-content .ProseMirror pre code { background: none; }
+@media (min-width: 640px) {
+  html.design-tinte .md-editor-content .ProseMirror { padding-inline: 1.5rem; }
+}
+html.design-tinte .tb { color: var(--color-leise); }
+html.design-tinte .tb-accent { color: var(--color-marke); }
+html.design-tinte .tb:hover { background: var(--color-auflage); }
+html.design-tinte .tb-sep { background: var(--color-linie); }

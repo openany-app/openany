@@ -6,6 +6,7 @@ import {
   formatDate,
   formatDateShort,
   formatDateTime,
+  formatDateKurz,
   formatDateRangeShort,
 } from '@oberflaeche/shared/date';
 import { i18n } from '@oberflaeche/i18n';
@@ -102,5 +103,28 @@ describe('isoWoche', () => {
     expect(isoWoche(new Date(2026, 10, 1))).toBe(44); // So 01.11.2026
     expect(isoWoche(new Date(2027, 0, 1))).toBe(53); // Fr 01.01.2027 gehört zur letzten Woche 2026
     expect(isoWoche(new Date(2025, 11, 29))).toBe(1); // Mo 29.12.2025 = KW 1/2026
+  });
+});
+
+describe('formatDateKurz', () => {
+  afterEach(() => sprache('de'));
+  const jetzt = new Date(2026, 0, 1, 0, 30);
+
+  it('nennt heute und gestern beim Namen, nach dem Kalendertag', () => {
+    expect(formatDateKurz('2026-01-01T00:05:00', '–', jetzt)).toBe('heute');
+    // Eine knappe Stunde her, aber über Mitternacht und Neujahr hinweg.
+    expect(formatDateKurz('2025-12-31T23:45:00', '–', jetzt)).toBe('gestern');
+    sprache('fr');
+    expect(formatDateKurz('2025-12-31T23:45:00', '–', jetzt)).toBe('hier');
+  });
+
+  it('nennt das Jahr nur, wenn es ein anderes ist', () => {
+    const dezember = new Date(2026, 11, 27);
+    expect(formatDateKurz('2026-12-20T14:30:00', '–', dezember)).toBe('20. Dez.');
+    expect(formatDateKurz('2025-02-03T14:30:00', '–', dezember)).toBe('3. Feb. 2025');
+  });
+
+  it('gibt für Leeres den Strich zurück', () => {
+    expect(formatDateKurz(null)).toBe('–');
   });
 });

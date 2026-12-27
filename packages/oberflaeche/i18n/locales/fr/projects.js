@@ -4,7 +4,6 @@ export default {
     noAccess: 'Aucun accès à ce hub.',
     loadError: 'Impossible de charger le hub.',
     backToList: 'Retour à la liste des hubs',
-    defaultDescription: 'Espace de travail commun',
     tabs: {
       contents: 'Éléments',
       chat: 'Chat',
@@ -13,7 +12,6 @@ export default {
     },
     editTitle: 'Modifier le hub',
     namePlaceholder: 'Nom du hub',
-    descriptionPlaceholder: 'Description (facultatif)',
     saveError: 'L’enregistrement a échoué.',
     deleteError: 'La suppression a échoué.',
     deleteTitle: 'Supprimer le hub « {name} » ?',
@@ -51,7 +49,6 @@ export default {
       album: 'Album',
       photo: 'Image',
     },
-    noteGone: 'Le partage de ce contenu n’existe plus.',
     suggestHint: 'Lier',
   },
   members: {
@@ -73,7 +70,6 @@ export default {
     roleFailed: 'Impossible de changer le rôle.',
     inviteLabel: 'Inviter un membre',
     searchPlaceholder: 'Rechercher par nom…',
-    remove: 'Retirer',
     joinedSince: 'membre depuis le {date}',
     me: '(moi)',
     ownerBadge: 'Propriétaire',

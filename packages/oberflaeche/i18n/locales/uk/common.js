@@ -1,7 +1,6 @@
 export default {
   zip: {
     vorbereiten: 'ZIP готується – завантаження почнеться, щойно він буде готовий.',
-    fehlgeschlagen: 'Не вдалося створити ZIP.',
   },
   pdf: {
     kommentar: 'Коментар',
@@ -34,7 +33,6 @@ export default {
     weiterBearbeiten: 'Продовжити',
     vorfassung: 'до редагування',
     seite: 'Сторінка',
-    von: 'з',
     kleiner: 'Зменшити',
     groesser: 'Збільшити',
     breite: 'За шириною',
@@ -66,7 +64,6 @@ export default {
     keine: 'Камеру не знайдено.',
     verboten: 'openany не може користуватися камерою. Дозволь це в системних налаштуваннях і спробуй ще раз.',
   },
-  finden: 'Пошук',
   aktionen: 'Дії',
   // Mehrfachauswahl in Listen (useAuswahl, AuswahlMenue, AuswahlKopf).
   auswahl: {
@@ -114,17 +111,9 @@ export default {
   trash: 'Кошик',
   trashEmptyTitle: 'Кошик порожній',
   download: 'Завантажити',
-  share: 'Надати доступ',
-  yes: 'Так',
-  no: 'Ні',
-  home: 'Головна',
-  unexpectedError: 'Сталася неочікувана помилка.',
   restoreFailed: 'Не вдалося відновити.',
   deleteFailed: 'Не вдалося видалити.',
   confirmForceDelete: 'Остаточно видалити «{name}»? Це не можна скасувати.',
-  confirmMoveToTrash: 'Перемістити «{name}» у кошик?',
-  moveToTrashTitle: 'У кошик?',
-  moveAction: 'Перемістити',
   reallyDeleteTitle: 'Точно видалити?',
   confirmTitle: 'Ти впевнений?',
   howItWorks: 'Як працює цей розділ',

@@ -1,5 +1,4 @@
 export default {
-  title: 'Agenda',
   search: 'Buscar nombres',
   searchPlaceholder: 'Buscar nombres',
   noMatch: 'Ningún contacto se llama «{suche}».',
@@ -10,7 +9,6 @@ export default {
   displayName: 'Nombre',
   displayNamePlaceholder: 'Cómo se llama la persona en la agenda',
   linkedUser: 'Cuenta vinculada',
-  linkedUserNone: 'ninguna cuenta vinculada',
   linkedUserHint: 'Solo una referencia: no da acceso a hubs ni a contenidos.',
   noIdentifiers: 'todavía no hay ninguna vía',
   moreChannels: 'Más vías',

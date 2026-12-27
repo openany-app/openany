@@ -37,18 +37,19 @@
 }
 
 /* ---------------------------------------------------------------------------
-   ZWEI DESIGNS, ZWEI ACHSEN
+   DREI DESIGNS, ZWEI ACHSEN
 
    openany hat zwei unabhängige Schalter, und beide hängen als Klasse am
    <html>-Element:
 
      .dark            – hell oder dunkel  (localStorage 'openany_theme')
-     .design-flieder  – das Aussehen      (localStorage 'openany_design'
-                                           + Spalte users.design)
+     .design-flieder,
+     .design-tinte    – das Aussehen      (localStorage 'openany_design')
 
    Das Standard-Design heißt „klar" und trägt bewusst KEINE Klasse: Was hier
    unten in `@theme` steht, IST das klare Design. `.design-flieder` setzt das
-   verspielte Aussehen.
+   verspielte Aussehen, `.design-tinte` das mit Buchschrift und Haarlinien;
+   dieses steht in tinte.css, das nur die App lädt.
 
    Warum das ohne eine einzige Änderung an den ~90 Vue-Dateien geht: Tailwind
    v4 löst alle drei Stellschrauben über CSS-Variablen auf –
@@ -150,7 +151,7 @@
 }
 
 /* Die dunkle Ansicht: die acht Grautöne und die getönte Marken-Fläche.
-   Gilt in BEIDEN Designs. */
+   „Tinte“ hat eigene. */
 html.dark {
   /* NEUTRAL STATT BLÄULICH: Schwarz mit Weißanteil,
      ohne Farbton -- Tailwinds `neutral` statt `slate`. */
@@ -275,6 +276,41 @@ body {
   }
   .ohne-scrollbalken::-webkit-scrollbar {
     display: none;                  /* Chrome, Safari */
+  }
+
+  /* EIN TERMIN IM KALENDER, in jedem Design gleich gebaut: ein Strich in der
+     Farbe des Kalenders (`--termin`), dahinter dieselbe Farbe zart auf der
+     Fläche, die Schrift in der Schriftfarbe. So bleibt jede Kalenderfarbe
+     lesbar, auch Gelb. Die Fläche ist deckend gemischt, nicht durchsichtig:
+     Mehrtägige Balken überlappen sich um einen Pixel. */
+  .termin {
+    border-left: 2.5px solid var(--termin);
+    border-radius: 2px;
+    background-color: color-mix(in srgb, var(--termin) 22%, var(--color-flaeche));
+    color: var(--color-schrift);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .termin:hover { background-color: color-mix(in srgb, var(--termin) 34%, var(--color-flaeche)); }
+  .termin-weiter { border-left-width: 0; }
+  .termin-vorbei {
+    border-left-color: color-mix(in srgb, var(--termin) 45%, var(--color-flaeche));
+    background-color: color-mix(in srgb, var(--termin) 10%, var(--color-flaeche));
+    color: var(--color-leise);
+  }
+  /* Liegt eingerückt über einem anderen Termin: Die Kante hebt ihn ab. */
+  .termin-darueber { box-shadow: -1px 0 0 var(--color-flaeche), 0 -1px 0 var(--color-flaeche); }
+
+  /* Die Zahl des heutigen Tages: eckig wie die Termine darunter, mit den
+     Ecken des Designs, und an den Seiten breiter als die anderen Zahlen. */
+  .heute-marke {
+    box-sizing: content-box;
+    padding-inline: 3px;
+    border-radius: var(--radius-md);
+    background-color: var(--color-marke);
+    color: #fff;
   }
 
   /* Die Pillen im Kopf: Hell/Dunkel-Schalter, Nachrichten, Gruß. Dreimal

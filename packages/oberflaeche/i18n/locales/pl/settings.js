@@ -1,8 +1,6 @@
 export default {
   settings: {
     title: 'Ustawienia',
-    subtitle: 'Zarządzaj kontem i ustawieniami',
-    loadFailed: 'Błąd wczytywania ustawień',
   },
   design: {
     farbe: 'Kolor',
@@ -15,7 +13,7 @@ export default {
       grau: 'Szary',
     },
     title: 'Wygląd',
-    description: 'Jak wygląda openany. Jasny i ciemny motyw przełączasz w nagłówku strony lub w menu – dotyczy to obu wyglądów.',
+    description: 'Jak wygląda openany. Jasny i ciemny motyw przełączasz w nagłówku strony lub w menu – dotyczy to wszystkich wyglądów.',
     klar: {
       label: 'Klarowny',
       hint: 'Ostrzejsze rogi, spokojne tło bez wzoru, w wybranym kolorze.',
@@ -23,6 +21,10 @@ export default {
     flieder: {
       label: 'Liliowy',
       hint: 'Wygląd na luzie: liliowy, zaokrąglone rogi, tło we wzór.',
+    },
+    tinte: {
+      label: 'Atrament',
+      hint: 'Książkowa czcionka, cienkie linie zamiast ramek, żółte zaznaczenie tam, gdzie jesteś.',
     },
     saveFailed: 'Nie udało się zapisać wyglądu',
   },
@@ -151,9 +153,7 @@ export default {
     deleteFailed: 'Błąd podczas usuwania wiadomości.',
   },
   matrix: {
-    title: 'Konto Matrix',
     intro: 'Połącz konto na matrix.org lub innym homeserverze, aby stąd docierać także do osób bez openany. Konto zakładasz tam, nie tutaj.',
-    consent: 'Ważne: openany loguje się jako osobne urządzenie na twoim koncie Matrix i od tej chwili może czytać wszystkie nowe wiadomości tego konta — także te, które piszesz gdzie indziej. Na zewnątrz wszystko pozostaje szyfrowane. Połączenie możesz w każdej chwili zerwać.',
     homeserver: 'Homeserver',
     user: 'Nazwa użytkownika',
     userPlaceholder: 'np. tiffy',
@@ -161,13 +161,9 @@ export default {
     passwordHint: 'Pozostaje zamknięte na tym urządzeniu i trafia do kopii zapasowej.',
     connect: 'Połącz',
     connected: 'Konto Matrix połączone.',
-    connectedAs: 'Połączono jako',
-    since: 'Od {wann}',
     disconnect: 'Rozłącz',
-    disconnectConfirm: 'Urządzenie zostanie wylogowane z twojego homeservera. Już odebrane wiadomości zostaną tutaj.',
     disconnected: 'Konto Matrix rozłączone.',
     disconnectedButDeviceRemains: 'Rozłączono — ale homeserver był nieosiągalny. Przy okazji wyloguj urządzenie „openany” w swoim programie Matrix.',
-    error: 'Nie udało się.',
   },
   konto: {
     loeschen: 'Usuń konto',

@@ -86,15 +86,15 @@ const BEREICHE = [
 <template>
   <div class="space-y-4 sm:space-y-6">
     <section v-for="b in BEREICHE" :key="b.id" class="space-y-2">
-      <div class="flex items-center gap-2 px-3 sm:px-1 md:px-6 lg:px-8 pt-2">
-        <component :is="b.icon" class="w-4 h-4 text-marke shrink-0" />
+      <div class="bereich-kopf flex items-center gap-2 px-3 sm:px-1 md:px-6 lg:px-8 pt-2">
+        <component :is="b.icon" class="bereich-symbol w-4 h-4 text-marke shrink-0" />
         <h2 class="text-xs font-bold uppercase tracking-wider text-leise truncate">{{ b.titel() }}</h2>
         <div class="ml-auto flex items-center gap-2 shrink-0">
           <slot :name="b.id" />
         </div>
       </div>
 
-      <div class="karte kasten-randlos divide-y divide-linie overflow-hidden">
+      <div class="karte kasten-randlos liste divide-y divide-linie overflow-hidden">
         <div v-if="!inhalt" class="flex justify-center py-4"><Loader2 class="w-5 h-5 animate-spin text-leise" /></div>
         <template v-else>
           <BehaelterZeile v-for="o in inhalt[b.id].behaelter" :key="o.id" v-bind="b.zeile(o)" @open="emit('oeffnen', b.ziel(o.id))" />

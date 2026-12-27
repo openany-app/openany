@@ -10,7 +10,6 @@ export default {
   gesendet: 'Enviado: la respuesta llegará a tus mensajes.',
   nichtVerbunden: 'Para enviar una solicitud, este dispositivo debe estar conectado a openany.de (Ajustes → Sincronización).',
   keinVerwalter: 'Ahora mismo no hay ningún administrador disponible. Inténtalo más tarde.',
-  nurApp: 'Las solicitudes de soporte se envían en la app, al final de la ayuda; allí llegan cifradas a los administradores. La respuesta la encontrarás en tus mensajes.',
   art: {
     email: 'una dirección de correo',
     telefon: 'un número de teléfono',

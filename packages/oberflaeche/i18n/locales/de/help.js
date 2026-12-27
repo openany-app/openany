@@ -347,7 +347,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Aussehen und Sprache',
-          p1: 'Unter „Aussehen" wählst du zwischen zwei Designs: „Klar" mit kantigeren Ecken und ruhiger Fläche, in einer von sechs Farben, oder „Flieder" mit runden Ecken und gemustertem Hintergrund. Beide gibt es hell und dunkel – das stellst du unabhängig davon über den Umschalter in der Kopfzeile oder im Handy-Menü um. Unter „Sprache" stellst du ein, in welcher Sprache Openany mit dir spricht: Deutsch, Englisch, Spanisch, Französisch, Portugiesisch, Polnisch oder Ukrainisch. Bis du selbst wählst, richtet es sich nach der Sprache deines Geräts oder Browsers; gibt es die hier nicht, spricht Openany Englisch.',
+          p1: 'Unter „Aussehen" wählst du zwischen drei Designs: „Klar" mit kantigeren Ecken und ruhiger Fläche, in einer von sechs Farben, „Flieder" mit runden Ecken und gemustertem Hintergrund oder „Tinte" mit Buchschrift und feinen Linien statt Kästen. Alle gibt es hell und dunkel – das stellst du unabhängig davon über den Umschalter in der Kopfzeile oder im Handy-Menü um. Unter „Sprache" stellst du ein, in welcher Sprache Openany mit dir spricht: Deutsch, Englisch, Spanisch, Französisch, Portugiesisch, Polnisch oder Ukrainisch. Bis du selbst wählst, richtet es sich nach der Sprache deines Geräts oder Browsers; gibt es die hier nicht, spricht Openany Englisch.',
         },
         abgleich: {
           title: 'Abgleich mit Openany',

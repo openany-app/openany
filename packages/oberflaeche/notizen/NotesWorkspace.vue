@@ -48,7 +48,7 @@ import { useNoteAssets } from '@oberflaeche/composables/useNoteAssets';
 import { useNoteExport } from '@oberflaeche/composables/useNoteExport';
 import { useRestHoehe } from '@oberflaeche/composables/useRestHoehe';
 import { childFolders, buildBreadcrumbs, folderTreeOptions } from '@oberflaeche/shared/folderTree';
-import { formatDateShort, formatDateTime, formatDateTimeShort } from '@oberflaeche/shared/date';
+import { formatDateKurz, formatDateTimeShort } from '@oberflaeche/shared/date';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import BaseModal from '@oberflaeche/base/BaseModal.vue';
 import { useZurueckEineEbene } from '@oberflaeche/composables/useZurueckEineEbene';
@@ -1017,9 +1017,9 @@ onMounted(async () => {
       <!-- Editor-Ansicht (ersetzt den Explorer, solange eine Notiz offen ist) -->
       <div v-if="openNote" ref="editorKasten" class="karte rounded-t-none shadow-sm flex flex-col overflow-hidden h-[calc(100vh-10rem)] min-h-[24rem]"
         :style="editorHoehe ? { height: editorHoehe + 'px', minHeight: 0 } : null">
-        <div class="h-14 border-b border-linie px-4 sm:px-6 flex items-center justify-between bg-slate-50/50 dark:bg-slate-950/50 gap-3 shrink-0">
+        <div class="notiz-kopf h-14 border-b border-linie px-4 sm:px-6 flex items-center justify-between bg-slate-50/50 dark:bg-slate-950/50 gap-3 shrink-0">
           <input v-model="openNote.title" type="text" :readonly="noteReadOnly" :placeholder="t('notes.noteInput')"
-            class="bg-transparent border-none text-lg font-bold text-schrift placeholder:text-slate-400 focus:outline-none focus:ring-0 w-full" />
+            class="notiz-titel bg-transparent border-none text-lg font-bold text-schrift placeholder:text-slate-400 focus:outline-none focus:ring-0 w-full" />
           <!-- Gespeichert? AUF DEM TELEFON HIER, am Schreibtisch in der Leiste des
                Editors. Die Leiste steht unterhalb von `md` nur bei offener
                Tastatur da; ist sie zu, sähe man sonst nirgends, ob der Text
@@ -1031,7 +1031,7 @@ onMounted(async () => {
             <button v-else-if="saveStatus === 'error'" type="button" @click="retrySave" :title="saveError || t('editor.saveError')"
               class="p-1 text-rose-500"><AlertCircle class="w-4 h-4" /></button>
           </span>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="notiz-werkzeuge flex items-center gap-2 shrink-0">
               <button @click="editorRef?.undo()" :title="t('notes.undo')"
                 class="p-1.5 text-slate-400 hover:text-marke hover:bg-marke-leise rounded-xl transition-colors"><Undo class="w-4 h-4" /></button>
               <button @click="editorRef?.redo()" :title="t('notes.redo')"
@@ -1164,15 +1164,15 @@ onMounted(async () => {
           </template>
 
           <template #meta="{ item }">
-            {{ formatDateShort(item.updated_at) }}
+            {{ formatDateKurz(item.updated_at) }}
           </template>
 
           <template #actions="{ item }">
             <span v-if="item.type !== 'folder'" class="hidden sm:contents"><ActionButtons :actions="noteActions(item)" /></span>
             <!-- Schmal steht hier das Datum, die Aktionen einer Notiz hinter einem Knopf. -->
-            <span v-if="item.type === 'folder'" class="sm:hidden text-xs font-medium text-leise whitespace-nowrap">{{ formatDateTime(item.updated_at) }}</span>
+            <span v-if="item.type === 'folder'" class="sm:hidden text-xs font-medium text-leise whitespace-nowrap">{{ formatDateKurz(item.updated_at) }}</span>
             <span v-else class="sm:hidden flex items-center gap-1 text-xs font-medium text-leise whitespace-nowrap">
-              {{ formatDateShort(item.updated_at) }}
+              {{ formatDateKurz(item.updated_at) }}
               <ZeilenAktionen v-if="noteActions(item).length" :actions="noteActions(item)" :titel="item.name" />
             </span>
           </template>

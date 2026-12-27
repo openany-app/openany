@@ -3,3 +3,9 @@
    im CSS die Klassen, die nur dort vorkommen -- ohne Fehlermeldung. */
 @source "../../packages/oberflaeche";
 @import "@oberflaeche/stil.css";
+/* Das Design „Tinte“ und seine Schriften, beide unter der SIL Open Font
+   License. Geladen werden sie erst, wenn das Design gewählt ist. */
+@import "@oberflaeche/tinte.css";
+@import "@fontsource-variable/onest/wght.css";
+@import "@fontsource-variable/literata/wght.css";
+@import "@fontsource-variable/literata/wght-italic.css";

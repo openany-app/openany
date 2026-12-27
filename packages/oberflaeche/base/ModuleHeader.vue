@@ -34,7 +34,7 @@ defineEmits(['icon']);
     <div class="flex flex-row items-center gap-2 sm:gap-4"
          :class="[fest ? 'py-1.5' : 'p-3 sm:p-4', icon ? 'justify-between' : 'justify-end']">
       <component :is="iconTitel ? 'button' : 'div'" v-if="icon"
-                 class="w-8 h-8 rounded-xl bg-marke text-white items-center justify-center shadow-lg shadow-marke/30 shrink-0"
+                 class="kopf-symbol w-8 h-8 rounded-xl bg-marke text-white items-center justify-center shadow-lg shadow-marke/30 shrink-0"
                  :class="[iconNurBreit ? 'hidden min-[480px]:flex' : 'flex', { 'cursor-pointer': iconTitel }]"
                  v-bind="iconTitel ? { type: 'button', title: iconTitel, 'aria-label': iconTitel } : {}"
                  @click="iconTitel && $emit('icon')">

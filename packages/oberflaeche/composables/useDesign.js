@@ -4,8 +4,9 @@ import { ref, watchEffect } from 'vue';
 // src-admin/composables/useTheme.js.
 //
 // NICHT ZU VERWECHSELN MIT useTheme/'openany_theme': Das ist hell/dunkel. Hier
-// geht es um das Aussehen – 'klar' (Vorgabe: Petrol, kantiger, ohne Tapete)
-// oder 'flieder' (das verspielte). Beide Achsen
+// geht es um das Aussehen – 'klar' (Vorgabe: Petrol, kantiger, ohne Tapete),
+// 'flieder' (das verspielte) oder 'tinte' (Buchschrift, Linien statt Kästen,
+// tinte.css). Beide Achsen
 // haengen unabhaengig voneinander als Klasse am <html>-Element.
 //
 // DIE WAHL BLEIBT AUF DEM GERAET: Wie dieses Geraet aussieht, geht keine
@@ -13,7 +14,7 @@ import { ref, watchEffect } from 'vue';
 // nichts aufblitzt.
 
 const DESIGN_KEY = 'openany_design';
-export const DESIGNS = ['klar', 'flieder'];
+export const DESIGNS = ['klar', 'flieder', 'tinte'];
 const VORGABE = 'klar';
 
 /*
@@ -67,6 +68,7 @@ const farbe = ref(farbeBereinigen(farbeGemerkt));
 watchEffect(() => {
   if (typeof document === 'undefined') return;
   document.documentElement.classList.toggle('design-flieder', design.value === 'flieder');
+  document.documentElement.classList.toggle('design-tinte', design.value === 'tinte');
   const wahl = design.value === 'klar' && farbe.value !== FARB_VORGABE ? farbe.value : null;
   if (wahl) document.documentElement.dataset.farbe = wahl;
   else delete document.documentElement.dataset.farbe;

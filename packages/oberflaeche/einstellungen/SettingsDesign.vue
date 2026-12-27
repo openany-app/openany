@@ -1,5 +1,5 @@
 <script setup>
-// Auswahl des Aussehens. Zwei Kacheln, sofortiges Speichern – wie bei der
+// Auswahl des Aussehens. Eine Kachel je Design, sofortiges Speichern – wie bei der
 // Modul-Auswahl nebenan. Ein Design-Wechsel ist folgenlos und umkehrbar;
 // ein Formular mit Speichern-Knopf waere hier zu viel Zeremonie.
 //
@@ -22,11 +22,12 @@ const tonVon = (d) => (d.id === 'klar' ? (FARBEN.find((f) => f.id === farbe.valu
 // Einer, denn jedes Design hat EINE Farbe (style.css, `--marke`).
 //
 // Fest verdrahtet und nicht aus der Palette gezogen: Die Palette trägt immer
-// nur das gerade aktive Design, hier sollen aber beide nebeneinander stehen.
+// nur das gerade aktive Design, hier sollen aber alle nebeneinander stehen.
 // FOLGT DAMIT NICHT `--marke`; wer dort die Marke ändert, ändert das hier mit.
 const DESIGNS = [
   { id: 'klar', ton: '#2a8d97' },
   { id: 'flieder', ton: '#885c8f' },
+  { id: 'tinte', ton: '#2f4aa0' },
 ];
 
 const waehlen = async (id) => {

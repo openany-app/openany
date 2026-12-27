@@ -1,7 +1,6 @@
 export default {
   zip: {
     vorbereiten: 'Se está preparando el ZIP: la descarga empezará en cuanto esté listo.',
-    fehlgeschlagen: 'No se pudo crear el ZIP.',
   },
   pdf: {
     kommentar: 'Comentario',
@@ -34,7 +33,6 @@ export default {
     weiterBearbeiten: 'Seguir editando',
     vorfassung: 'antes de editar',
     seite: 'Página',
-    von: 'de',
     kleiner: 'Alejar',
     groesser: 'Acercar',
     breite: 'Ajustar al ancho',
@@ -66,7 +64,6 @@ export default {
     keine: 'No se encontró ninguna cámara.',
     verboten: 'openany no puede usar la cámara. Permítelo en los ajustes del sistema e inténtalo de nuevo.',
   },
-  finden: 'Buscar',
   aktionen: 'Acciones',
   // Mehrfachauswahl in Listen (useAuswahl, AuswahlMenue, AuswahlKopf).
   auswahl: {
@@ -114,17 +111,9 @@ export default {
   trash: 'Papelera',
   trashEmptyTitle: 'La papelera está vacía',
   download: 'Descargar',
-  share: 'Compartir',
-  yes: 'Sí',
-  no: 'No',
-  home: 'Inicio',
-  unexpectedError: 'Se ha producido un error inesperado.',
   restoreFailed: 'No se pudo restaurar.',
   deleteFailed: 'No se pudo eliminar.',
   confirmForceDelete: '¿Eliminar «{name}» definitivamente? No se puede deshacer.',
-  confirmMoveToTrash: '¿Mover «{name}» a la papelera?',
-  moveToTrashTitle: '¿A la papelera?',
-  moveAction: 'Mover',
   reallyDeleteTitle: '¿Seguro que quieres eliminarlo?',
   confirmTitle: '¿Seguro?',
   howItWorks: 'Así funciona esta área',

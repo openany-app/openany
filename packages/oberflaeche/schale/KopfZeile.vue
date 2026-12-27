@@ -17,7 +17,7 @@ defineProps({
 });
 defineEmits(['start', 'waehlen']);
 
-const AKTIV = 'bg-marke text-white shadow-sm shadow-marke/30';
+const AKTIV = 'ort-an bg-marke text-white shadow-sm shadow-marke/30';
 </script>
 
 <template>
@@ -38,12 +38,12 @@ const AKTIV = 'bg-marke text-white shadow-sm shadow-marke/30';
           v-for="ort in orte"
           :key="ort.id"
           type="button"
-          class="group px-2.5 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+          class="ort group px-2.5 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer"
           :class="aktiv === ort.id ? AKTIV : 'text-marke hover:bg-marke-leise'"
           @click="$emit('waehlen', ort.id)"
         >
-          <component :is="ort.icon" class="w-4.5 h-4.5" :class="aktiv === ort.id ? 'text-white' : 'text-marke'" />
-          <span>{{ ort.label }}</span>
+          <component :is="ort.icon" class="w-4.5 h-4.5" />
+          <span class="ort-name">{{ ort.label }}</span>
         </button>
       </nav>
 

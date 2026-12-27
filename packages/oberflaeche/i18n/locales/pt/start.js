@@ -6,16 +6,7 @@ export default {
   unterzeile: 'Tudo te pertence, só tu consegues ler – e funciona até sem servidor e sem palavra-passe. Sem rastreio, sem perfis.',
   ladenFuer: 'Transferir para {system}',
   alleDownloads: 'Todas as transferências',
-  iosFolgt: 'O openany para iPhone e iPad está a caminho.',
   merkmale: {
-    verschluesselt: {
-      titel: 'Só tu o podes ler',
-      text: 'Tudo é cifrado no teu dispositivo antes de chegar ao servidor. No servidor ninguém consegue ler os teus conteúdos – nem a openany.',
-    },
-    geraet: {
-      titel: 'Primeiro no teu dispositivo',
-      text: 'O openany funciona sem internet e sem conta. Os teus dispositivos sincronizam-se diretamente na mesma rede Wi-Fi, sem servidor nenhum. A sincronização através do openany.de é uma oferta, não uma obrigação.',
-    },
     alles: {
       titel: 'Tudo num só lugar',
       text: 'Notas ligadas, calendário, contactos, ficheiros, fotos e documentos – mais as tuas mensagens por openany, Matrix e a tua própria caixa de correio, com PGP se quiseres. Numa só app em vez de dez.',
@@ -39,13 +30,12 @@ export default {
     },
     frei: {
       titel: 'Os teus dados não são um modelo de negócio',
-      text: 'Sem rastreio, sem perfis, sem venda de dados. Para começar, cada conta inclui 100 MB de armazenamento em openany.de.',
+      text: 'Sem rastreio, sem perfis, sem venda de dados. O openany também funciona sem internet e sem conta; a sincronização através do openany.de é uma oferta, não uma obrigação. Para começar, uma conta inclui 100 MB de armazenamento.',
     },
   },
   downloadsTitel: 'openany para o teu dispositivo',
   version: 'Versão {version}',
   empfohlen: 'Para o teu dispositivo',
-  beiGithub: 'Os ficheiros estão alojados no GitHub.',
   keineListe: 'A lista atual não pode ser carregada neste momento.',
   dateien: {
     apk: 'Transferir APK',
@@ -74,11 +64,116 @@ export default {
     nurDeutsch: 'Este texto só é válido na versão alemã.',
     fehler: 'Não é possível carregar o texto neste momento. Tenta mais tarde.',
   },
-  plattformen: 'Para Android, Windows, macOS e Linux. iPhone e iPad estão a caminho.',
-  kopfAlt: [
-    'Ecrã inicial da app com hoje, contactos, notas, armazenamento e hubs',
-    'Álbum da secção Multimédia com paisagens',
-  ],
+  weg: {
+    titel: 'Assim funcionam a cifragem e o zero knowledge',
+    text: 'Zero knowledge significa: o servidor guarda os teus conteúdos, mas não os consegue ler.',
+    label: 'O caminho de uma nota',
+    schreiben: 'Escreves no telemóvel.',
+    verschluesseln: 'É cifrado antes de sair do dispositivo.',
+    server: 'É assim que fica no servidor.',
+    schluessel: 'Só os teus dispositivos têm a chave.',
+    lesbar: 'No teu tablet, tudo volta a ser legível.',
+    direkt: 'Sem internet, vai diretamente pelo Wi-Fi, cifrado da mesma forma.',
+    ohneServer: 'O servidor não fica a saber de nada.',
+    serverDa: 'Servidor',
+    serverWeg: 'indisponível',
+    wlan: 'na mesma rede Wi-Fi',
+    internet: 'Internet',
+    feld: 'Escreve algo',
+    losschicken: 'Enviar',
+    anhalten: 'Pausar',
+    abspielen: 'Reproduzir',
+    hinweis: 'Aqui a cifragem é real, no teu navegador. Nada é enviado.',
+  },
+  tausch: {
+    titel: 'Do Mac para o telemóvel Android – e de volta',
+    text: 'O openany funciona em Android, Windows, macOS e Linux. Na mesma rede Wi-Fi ou hotspot, fotos, ficheiros, notas e compromissos vão diretamente de um dispositivo para o outro, sem cabo, sem nuvem e sem conta. Fora de casa, o openany.de mantém atualizados as notas, os compromissos e os contactos, se quiseres.',
+    losschicken: 'Enviar a partir deste dispositivo: {geraet}',
+    foto: 'A foto chega logo a todos os dispositivos.',
+    pdf: 'O PDF também.',
+    notiz: 'Continuas a nota em qualquer dispositivo.',
+    termin: 'O compromisso está em todos os calendários.',
+    fertig: 'Quatro sistemas, todos atualizados.',
+    hinweis: 'Toca num dispositivo e envia tu algo. Na app, o openany tem de estar aberto nos dois dispositivos.',
+  },
+  // Beispielinhalte in den gezeichneten Geräten; kurz halten, die Felder sind schmal.
+  // Das Wort in Backticks markiert die Suche im PDF.
+  beispiel: {
+    notiz: [
+      'Levar o mapa',
+      'Testar o fogão',
+      'Ferry às 9:40',
+      'Ben tem a tenda',
+      'Comprar café',
+      'Ben tem a chave',
+    ],
+    koepfe: [
+      'Acampar em julho',
+      'Ligações',
+      'Julho de 2027',
+      'Board',
+      'Grupo de verão',
+      'Mensagens',
+      'Acampar',
+      'Reserva.pdf',
+    ],
+    liste: [
+      'Reservar o ferry',
+      'Arejar a tenda',
+      'Testar o fogão',
+      'Levar o mapa',
+      'Ligar ao Ben',
+      'Ver o tempo',
+    ],
+    netz: [
+      'Ferry',
+      'Tenda',
+      'Fogão',
+      'Mapa',
+      'Ben',
+      'Tempo',
+    ],
+    termine: [
+      'Ferry',
+      'Tenda',
+      'Acampar',
+      'Jardim',
+      'Festa',
+      'Jogo',
+    ],
+    board: [
+      'Ferry 9:40',
+      'Tenda',
+      'Acampar',
+      'Comida',
+      'Caminhada',
+      'Regresso',
+    ],
+    chat: [
+      'Quem leva o mapa?',
+      'Eu! E o fogão.',
+      'O ferry sai às 9:40.',
+      'Então vemo-nos às 9.',
+      'Fotos no álbum',
+      'Vai ser bom.',
+    ],
+    post: [
+      { von: 'Anna', text: 'Até quinta!', weg: 'openany' },
+      { von: 'Ben', text: 'A tenda está seca', weg: 'por perto' },
+      { von: 'Parque de campismo', text: 'A sua reserva', weg: 'E-mail' },
+      { von: 'Coro', text: 'Não há ensaio', weg: 'Matrix' },
+      { von: 'Carla', text: 'Foto de ontem', weg: 'openany' },
+      { von: 'Associação', text: 'Convite para a festa', weg: 'E-mail' },
+    ],
+    brief: [
+      'Bom dia,',
+      'obrigado pela sua reserva.',
+      'O seu `lugar` é o número 14',
+      'e fica junto ao lago. Pode',
+      'chegar a partir das 14 h.',
+      'Com os melhores cumprimentos',
+    ],
+  },
   rundgangKnopf: 'Ver a visita guiada',
   rundgangLabel: 'Visita guiada',
   sprung: {
@@ -92,7 +187,6 @@ export default {
   },
   rundgang: {
     notizen: {
-      augenbraue: 'Notas',
       titel: 'Escrever e ligar as tuas ideias',
       abschnitte: [
         {
@@ -105,24 +199,16 @@ export default {
             'As `#etiquetas` juntam o que pertence junto',
             'A pesquisa de texto completo encontra cada palavra',
           ],
-          alt: [
-            'Nota com lista, wikiligações, etiquetas e tarefas',
-          ],
         },
         {
           titel: 'Ver como tudo se liga',
           absaetze: [
             'A vista «Ligações» mostra as tuas notas como uma rede. Escolhe uma pasta ou uma etiqueta e as notas correspondentes aparecem.',
           ],
-          alt: [
-            'Lista de notas com pastas e notas, nomes desfocados',
-            'Grafo das ligações entre notas, etiquetas desfocadas',
-          ],
         },
       ],
     },
     kalender: {
-      augenbraue: 'Calendário',
       titel: 'Compromissos para ti e para quem planeia contigo',
       abschnitte: [
         {
@@ -137,18 +223,11 @@ export default {
             'Repetições como «de 2 em 2 semanas à terça, 5 vezes»',
             'No telemóvel: desliza para o lado para mudar de mês; desliza para cima para ver os eventos do dia',
           ],
-          alt: [
-            'Vista mensal com compromissos de exemplo',
-          ],
         },
         {
           titel: 'Partilhar calendários em hubs',
           absaetze: [
             'Com «ver», os membros veem os teus compromissos; com «editar», acrescentam os seus. Só tu alteras o calendário em si.',
-          ],
-          alt: [
-            'Diálogo para partilhar um calendário num hub',
-            'Hub com pasta, calendário, álbum e processo partilhados',
           ],
         },
         {
@@ -164,7 +243,6 @@ export default {
       ],
     },
     hubs: {
-      augenbraue: 'Hubs',
       titel: 'Juntos, não lado a lado',
       abschnitte: [
         {
@@ -175,9 +253,6 @@ export default {
           punkte: [
             'Partilhar pastas, calendários, álbuns e processos',
             'Em cada partilha: ver ou editar',
-          ],
-          alt: [
-            'Lista de membros de um hub com pesquisa para convidar',
           ],
         },
         {
@@ -190,9 +265,6 @@ export default {
             'Integrar imagens, notas e ficheiros partilhados como cartões',
             'Alterações em simultâneo são combinadas',
           ],
-          alt: [
-            'Board com uma planta de canteiros desenhada',
-          ],
         },
         {
           titel: 'Combinar no chat do hub',
@@ -204,14 +276,10 @@ export default {
             'Fixar mensagens importantes',
             'Avisar os membros, se quiseres',
           ],
-          alt: [
-            'Chat do hub com três mensagens de exemplo',
-          ],
         },
       ],
     },
     nachrichten: {
-      augenbraue: 'Mensagens',
       titel: 'Todos os canais numa só lista',
       abschnitte: [
         {
@@ -224,9 +292,6 @@ export default {
             'Por perto funciona mesmo sem servidor',
             'Por conversa ou por contacto',
           ],
-          alt: [
-            'Lista de mensagens com pesquisa e filtros, em parte desfocada',
-          ],
         },
         {
           titel: 'Matrix: chegar também a quem não usa openany',
@@ -238,9 +303,6 @@ export default {
             'O histórico fica no dispositivo',
             'A palavra-passe não é guardada',
           ],
-          alt: [
-            'Definições: ligar uma conta Matrix',
-          ],
         },
         {
           titel: 'E-mail, com PGP se quiseres',
@@ -248,15 +310,10 @@ export default {
             'A tua caixa de correio de sempre torna-se o terceiro canal da lista. O dispositivo fala ele próprio com o servidor de correio.',
             'As chaves públicas OpenPGP ficam no contacto: chegam sozinhas com os e-mails e viajam com vCard e CardDAV. Se escreves encriptado para um endereço novo, o openany cria logo o contacto.',
           ],
-          alt: [
-            'Definições: ligar uma caixa de correio',
-            'Contactos: chave PGP num contacto',
-          ],
         },
       ],
     },
     mediathek: {
-      augenbraue: 'Armazenamento',
       titel: 'Ficheiros, imagens e gravações num só lugar',
       abschnitte: [
         {
@@ -269,9 +326,6 @@ export default {
             'Se uma pasta só tem fotos, a app propõe movê-la para Multimédia como álbum – só se concordares',
             'Decides por pasta o que fica só num dispositivo',
           ],
-          alt: [
-            'Vista geral do armazenamento com ficheiros, multimédia e documentos, um nome desfocado',
-          ],
         },
         {
           titel: 'Fotos, vídeos e som em álbuns',
@@ -282,9 +336,6 @@ export default {
             'As miniaturas são criadas no dispositivo',
             'Os dados de localização mantêm-se, se quiseres',
             'Guardado cifrado',
-          ],
-          alt: [
-            'Álbum da secção Multimédia com paisagens',
           ],
         },
         {
@@ -301,7 +352,6 @@ export default {
       ],
     },
     dokumente: {
-      augenbraue: 'Documentos',
       titel: 'Papelada onde se pode pesquisar',
       abschnitte: [
         {
@@ -313,9 +363,6 @@ export default {
             'Pesquisa também dentro de PDF e ficheiros de escritório',
             'Partilhar processos em hubs',
           ],
-          alt: [
-            'Documentos com uma lista de processos, nomes privados desfocados',
-          ],
         },
         {
           pille: 'Reconhecimento de texto',
@@ -323,10 +370,6 @@ export default {
           absaetze: [
             'Fotografa uma carta e coloca-a num processo. Torna-se um PDF com uma camada de texto invisível: pesquisar, realçar, copiar.',
             'O reconhecimento é feito no teu dispositivo. A imagem não vai para lado nenhum.',
-          ],
-          alt: [
-            'Aviso de que uma fotografia está a ser convertida',
-            'Carta fotografada em PDF, a pesquisa realça uma palavra',
           ],
         },
         {
@@ -341,21 +384,20 @@ export default {
             'Carta segundo a DIN 5008',
             'Versão de impressão com página de rosto',
           ],
-          alt: [
-            'Diálogo para criar um PDF com quatro versões',
-            'Nota como PDF pronto no visualizador',
-          ],
         },
       ],
     },
   },
   versprechen: {
-    augenbraue: 'A promessa',
     titel: 'Só tu consegues ler.',
     text: 'Tudo é cifrado no teu dispositivo antes de chegar ao servidor. Alojado na Alemanha, sem rastreio e sem comércio de dados.',
+    schritte: [
+      { titel: 'O que tu vês', text: 'A tua nota, tal como a escreveste.' },
+      { titel: 'O que o teu dispositivo faz com ela', text: 'Cifra a nota inteira, incluindo o título. Só os teus dispositivos têm a chave.' },
+      { titel: 'O que chega ao openany.de', text: 'Caracteres sem sentido. Lá, ninguém os consegue ler.' },
+    ],
   },
   fragen: {
-    augenbraue: 'Perguntas frequentes',
     titel: 'É bom saber',
     liste: [
       {
@@ -376,7 +418,6 @@ export default {
       },
     ],
   },
-  downloadsAugenbraue: 'Transferências',
   ios: {
     titel: 'iPhone e iPad',
     pille: 'A caminho',

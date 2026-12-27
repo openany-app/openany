@@ -2,7 +2,6 @@ export default {
   dashboard: {
     loadFailed: 'Could not load the home page.',
     showAll: 'Show all',
-    today: 'Today',
     todayTitle: 'Today',
     noEventsToday: 'No events today.',
     allDay: 'all day',

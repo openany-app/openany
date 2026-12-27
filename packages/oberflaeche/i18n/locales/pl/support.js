@@ -10,7 +10,6 @@ export default {
   gesendet: 'Wysłano – odpowiedź pojawi się w twoich wiadomościach.',
   nichtVerbunden: 'Aby wysłać zgłoszenie, to urządzenie musi być połączone z openany.de (Ustawienia → Synchronizacja).',
   keinVerwalter: 'Żaden administrator nie jest teraz dostępny. Spróbuj później.',
-  nurApp: 'Zgłoszenia do pomocy technicznej wysyłasz w aplikacji na końcu pomocy – trafiają tam zaszyfrowane do administratorów. Odpowiedź znajdziesz w swoich wiadomościach.',
   art: {
     email: 'adres e-mail',
     telefon: 'numer telefonu',

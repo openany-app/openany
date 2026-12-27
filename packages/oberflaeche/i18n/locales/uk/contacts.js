@@ -1,5 +1,4 @@
 export default {
-  title: 'Адресна книга',
   search: 'Шукати імена',
   searchPlaceholder: 'Шукати імена',
   noMatch: 'Жоден контакт не називається «{suche}».',
@@ -10,7 +9,6 @@ export default {
   displayName: 'Ім’я',
   displayNamePlaceholder: 'Як особа називається в адресній книзі',
   linkedUser: 'Пов’язаний обліковий запис',
-  linkedUserNone: 'обліковий запис не пов’язано',
   linkedUserHint: 'Лише посилання – воно не дає доступу до хабів чи вмісту.',
   noIdentifiers: 'способів зв’язку ще не додано',
   moreChannels: 'Інші способи зв’язку',

@@ -1,10 +1,8 @@
 export default {
-  placeholder: 'Napisz coś…',
   contentAriaLabel: 'Treść notatki',
   openLink: 'Otwórz',
   wikilink: 'Połącz notatkę [[…]]',
   tag: 'Wstaw tag (#…)',
-  insertImage: 'Wstaw obraz',
   insert: 'Wstaw plik',
   insertCitation: "Wstaw cytowanie [{'@'}…]",
   insertFootnote: 'Wstaw przypis ^[…]',

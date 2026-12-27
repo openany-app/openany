@@ -127,6 +127,65 @@ describe('useCalendarWeek – Belegung', () => {
   });
 });
 
+describe('useCalendarWeek – wenn es eng ist', () => {
+  const eng = (events, ansicht = 'week', platz = 1) => useCalendarWeek(
+    ref(MITTWOCH), ref(events), ref(new Set([10])), ref(ansicht), ref(platz),
+  ).timedMap.value.get('2026-07-15');
+
+  it('macht aus gleichzeitigen Terminen einen Eintrag und zählt die übrigen', () => {
+    const lage = eng([1, 2, 3, 4].map((id) => mkEvent({ id, von: '09:00', bis: id === 3 ? '10:00' : '09:30' })));
+
+    expect(lage).toHaveLength(1);
+    // Den Titel gibt der längste.
+    expect(lage[0]).toMatchObject({ title: 'Termin 3', weitere: 3, width: 100, einzug: 0 });
+    expect(lage[0].height).toBeCloseTo((60 / 1440) * 100);
+  });
+
+  it('legt später Beginnendes eingerückt darüber', () => {
+    const lage = eng([
+      mkEvent({ id: 1, von: '08:00', bis: '12:00' }),
+      mkEvent({ id: 2, von: '09:00', bis: '10:00' }),
+      mkEvent({ id: 3, von: '10:30', bis: '11:00' }),
+    ]);
+
+    expect(lage.map((e) => e.weitere)).toEqual([0, 0, 0]);
+    expect(lage.map((e) => e.width)).toEqual([100, 100, 100]);
+    expect(lage[0].einzug).toBe(0);
+    expect(lage[1].einzug).toBeGreaterThan(0);
+    // Der zweite ist vorbei, seine Stufe wieder frei.
+    expect(lage[2].einzug).toBe(lage[1].einzug);
+  });
+
+  it('zählt mit, was den Titel des früheren verdecken würde', () => {
+    const lage = eng([
+      mkEvent({ id: 1, von: '09:00', bis: '10:00' }),
+      mkEvent({ id: 2, von: '09:10', bis: '11:00' }),
+    ]);
+
+    expect(lage).toHaveLength(1);
+    expect(lage[0]).toMatchObject({ title: 'Termin 2', weitere: 1, vonMinute: 540, bisMinute: 660 });
+  });
+
+  it('bleibt beim Nebeneinander, solange der Platz reicht', () => {
+    const zwei = [mkEvent({ id: 1 }), mkEvent({ id: 2 })];
+    expect(eng(zwei, 'week', 2).map((e) => e.width)).toEqual([50, 50]);
+    expect(eng([...zwei, mkEvent({ id: 3 })], 'week', 2)).toHaveLength(1);
+  });
+
+  it('zeigt in der Tagesansicht jeden einzeln', () => {
+    expect(eng([1, 2, 3, 4].map((id) => mkEvent({ id })), 'day')).toHaveLength(4);
+  });
+
+  it('legt kurze Termine nicht aufeinander', () => {
+    // Beide sind fünf Minuten lang, gezeichnet werden sie höher.
+    const lage = eng([
+      mkEvent({ id: 1, von: '09:00', bis: '09:05' }),
+      mkEvent({ id: 2, von: '09:10', bis: '09:15' }),
+    ], 'week', 2);
+    expect(lage.map((e) => e.left)).toEqual([0, 50]);
+  });
+});
+
 describe('useCalendarWeek – Band über der Achse', () => {
   it('legt ganztägige Termine ins Band, nicht in die Stundenachse', () => {
     const { allDayMap, timedMap } = setup({

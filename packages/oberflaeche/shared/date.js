@@ -19,6 +19,8 @@ const LEER = '–';
 const STILE = {
   date: { day: '2-digit', month: '2-digit', year: 'numeric' },
   dateShort: { day: '2-digit', month: 'short', year: 'numeric' },
+  tagMonat: { day: 'numeric', month: 'short' },
+  tagMonatJahr: { day: 'numeric', month: 'short', year: 'numeric' },
   dateTime: { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' },
   dateTimeShort: { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' },
   // Terminvorschläge: Wochentag trägt die Aussage, das Jahr ist Beiwerk.
@@ -80,6 +82,28 @@ export const formatDate = (wert, leer = LEER) => anzeigen('date', wert, leer);
 
 /** 01. Aug. 2026 */
 export const formatDateShort = (wert, leer = LEER) => anzeigen('dateShort', wert, leer);
+
+// „heute“ und „gestern“ in der eingestellten Sprache.
+const relativ = new Map();
+function tagInWorten(versatz) {
+  const sprache = i18n.global.locale.value;
+  if (!relativ.has(sprache)) relativ.set(sprache, new Intl.RelativeTimeFormat(sprache, { numeric: 'auto' }));
+  return relativ.get(sprache).format(versatz, 'day');
+}
+
+/**
+ * Für Listen: heute, gestern, 20. Dez., aus anderen Jahren 3. Feb. 2025. Die
+ * Uhrzeit steht erst in der geöffneten Notiz.
+ */
+export function formatDateKurz(wert, leer = LEER, jetzt = new Date()) {
+  const d = toDate(wert);
+  if (d === null) return leer;
+  const tag = getLocalDateString(d);
+  if (tag === getLocalDateString(jetzt)) return tagInWorten(0);
+  const gestern = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - 1);
+  if (tag === getLocalDateString(gestern)) return tagInWorten(-1);
+  return formatter(d.getFullYear() === jetzt.getFullYear() ? 'tagMonat' : 'tagMonatJahr').format(d);
+}
 
 /** 01.08.2026, 14:30 */
 export const formatDateTime = (wert, leer = LEER) => anzeigen('dateTime', wert, leer);

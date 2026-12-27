@@ -1,7 +1,6 @@
 export default {
   zip: {
     vorbereiten: 'Le ZIP est en préparation – le téléchargement démarre dès qu\'il est prêt.',
-    fehlgeschlagen: 'Le ZIP n\'a pas pu être créé.',
   },
   pdf: {
     kommentar: 'Commentaire',
@@ -34,7 +33,6 @@ export default {
     weiterBearbeiten: 'Continuer',
     vorfassung: 'avant modification',
     seite: 'Page',
-    von: 'sur',
     kleiner: 'Zoom arrière',
     groesser: 'Zoom avant',
     breite: 'Ajuster à la largeur',
@@ -66,7 +64,6 @@ export default {
     keine: 'Aucune caméra trouvée.',
     verboten: 'openany n’a pas le droit d’utiliser la caméra. Autorise-le dans les paramètres système et réessaie.',
   },
-  finden: 'Rechercher',
   aktionen: 'Actions',
   // Mehrfachauswahl in Listen (useAuswahl, AuswahlMenue, AuswahlKopf).
   auswahl: {
@@ -114,17 +111,9 @@ export default {
   trash: 'Corbeille',
   trashEmptyTitle: 'La corbeille est vide',
   download: 'Télécharger',
-  share: 'Partager',
-  yes: 'Oui',
-  no: 'Non',
-  home: 'Accueil',
-  unexpectedError: 'Une erreur inattendue s’est produite.',
   restoreFailed: 'La restauration a échoué.',
   deleteFailed: 'La suppression a échoué.',
   confirmForceDelete: 'Supprimer « {name} » définitivement ? Cette action est irréversible.',
-  confirmMoveToTrash: 'Déplacer « {name} » dans la corbeille ?',
-  moveToTrashTitle: 'Dans la corbeille ?',
-  moveAction: 'Déplacer',
   reallyDeleteTitle: 'Vraiment supprimer ?',
   confirmTitle: 'Tu es sûr ?',
   howItWorks: 'Comment fonctionne cet espace',

@@ -276,16 +276,16 @@ onBeforeUnmount(schliessen);
   <ModulePage>
     <!-- Ohne Kachel vorn; zur Übersicht führt der aktive Reiter (reiterTippen). -->
     <ModuleHeader>
-      <div class="flex items-center gap-1 sm:gap-1.5 min-w-0">
+      <div class="reiter flex items-center gap-1 sm:gap-1.5 min-w-0">
         <button
           v-for="tab in TABS"
           :key="tab.id"
           @click="reiterTippen(tab.id)"
           :title="tab.label()"
           class="flex items-center justify-center h-8 gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer min-w-0"
-          :class="aktiv === tab.id && !sucheOffen ? 'bg-marke text-white shadow-md shadow-marke/30' : 'text-fliess hover:bg-auflage'"
+          :class="aktiv === tab.id && !sucheOffen ? 'reiter-an bg-marke text-white shadow-md shadow-marke/30' : 'text-fliess hover:bg-auflage'"
         >
-          <component :is="tab.icon" class="w-4 h-4 shrink-0" />
+          <component :is="tab.icon" class="reiter-symbol w-4 h-4 shrink-0" />
           <span class="truncate">{{ tab.label() }}</span>
         </button>
         <BaseButton

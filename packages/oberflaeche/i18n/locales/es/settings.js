@@ -1,8 +1,6 @@
 export default {
   settings: {
     title: 'Ajustes',
-    subtitle: 'Gestiona tu cuenta y tus ajustes',
-    loadFailed: 'Error al cargar los ajustes',
   },
   design: {
     farbe: 'Color',
@@ -15,7 +13,7 @@ export default {
       grau: 'Gris',
     },
     title: 'Apariencia',
-    description: 'Cómo se ve openany. Claro y oscuro se cambian en la cabecera de la página o en el menú; vale para ambos diseños.',
+    description: 'Cómo se ve openany. Claro y oscuro se cambian en la cabecera de la página o en el menú; vale para todos los diseños.',
     klar: {
       label: 'Nítido',
       hint: 'Esquinas más marcadas, superficie tranquila sin patrón, en el color que elijas.',
@@ -23,6 +21,10 @@ export default {
     flieder: {
       label: 'Lila',
       hint: 'El aspecto desenfadado: lila, esquinas redondeadas, fondo con patrón.',
+    },
+    tinte: {
+      label: 'Tinta',
+      hint: 'Letra de libro, líneas finas en vez de recuadros, marcado en amarillo dónde estás.',
     },
     saveFailed: 'No se pudo guardar el diseño',
   },
@@ -151,9 +153,7 @@ export default {
     deleteFailed: 'Error al eliminar el mensaje.',
   },
   matrix: {
-    title: 'Cuenta de Matrix',
     intro: 'Conecta una cuenta de matrix.org u otro homeserver para llegar desde aquí también a personas que no tienen openany. La cuenta se crea allí, no aquí.',
-    consent: 'Importante: openany inicia sesión como dispositivo propio en tu cuenta de Matrix y a partir de entonces puede leer todos los mensajes nuevos de esa cuenta, también los que escribes en otro lugar. Hacia fuera todo sigue cifrado. Puedes desconectar en cualquier momento.',
     homeserver: 'Homeserver',
     user: 'Nombre de usuario',
     userPlaceholder: 'p. ej. tiffy',
@@ -161,13 +161,9 @@ export default {
     passwordHint: 'Se guarda cifrada en este dispositivo y va incluida en la copia de seguridad.',
     connect: 'Conectar',
     connected: 'Cuenta de Matrix conectada.',
-    connectedAs: 'Conectado como',
-    since: 'Desde {wann}',
     disconnect: 'Desconectar',
-    disconnectConfirm: 'El dispositivo se cerrará en tu homeserver. Los mensajes ya recibidos se quedan aquí.',
     disconnected: 'Cuenta de Matrix desconectada.',
     disconnectedButDeviceRemains: 'Desconectada, pero el homeserver no estaba disponible. Cuando puedas, cierra la sesión del dispositivo «openany» en tu programa de Matrix.',
-    error: 'No ha funcionado.',
   },
   konto: {
     loeschen: 'Eliminar cuenta',

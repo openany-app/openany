@@ -1,8 +1,6 @@
 export default {
   settings: {
     title: 'Settings',
-    subtitle: 'Manage your account and settings',
-    loadFailed: 'Failed to load settings',
   },
   design: {
     farbe: 'Colour',
@@ -15,7 +13,7 @@ export default {
       grau: 'Grey',
     },
     title: 'Appearance',
-    description: 'How openany looks. Light and dark are switched in the page header or in the menu – that applies to both designs.',
+    description: 'How openany looks. Light and dark are switched in the page header or in the menu – that applies to all designs.',
     klar: {
       label: 'Clear',
       hint: 'Squarer corners, a calm surface without a pattern, in the colour of your choice.',
@@ -23,6 +21,10 @@ export default {
     flieder: {
       label: 'Lilac',
       hint: 'The playful look: lilac, round corners, patterned background.',
+    },
+    tinte: {
+      label: 'Ink',
+      hint: 'Book type, fine lines instead of boxes, a yellow mark where you are.',
     },
     saveFailed: 'Could not save the design',
   },
@@ -151,9 +153,7 @@ export default {
     deleteFailed: 'Failed to delete message.',
   },
   matrix: {
-    title: 'Matrix account',
     intro: 'Connect an account at matrix.org or another homeserver to reach people who do not have openany. You create the account there, not here.',
-    consent: 'Important: openany signs in as its own device on your Matrix account and can read all new messages of that account from then on — including those you write elsewhere. Everything stays encrypted towards the outside. You can disconnect at any time.',
     homeserver: 'Homeserver',
     user: 'Username',
     userPlaceholder: 'e.g. tiffy',
@@ -161,13 +161,9 @@ export default {
     passwordHint: 'Stays locked on this device and goes into the backup.',
     connect: 'Connect',
     connected: 'Matrix account connected.',
-    connectedAs: 'Connected as',
-    since: 'Since {wann}',
     disconnect: 'Disconnect',
-    disconnectConfirm: 'The device will be signed out at your homeserver. Messages already received stay here.',
     disconnected: 'Matrix account disconnected.',
     disconnectedButDeviceRemains: 'Disconnected — but the homeserver could not be reached. Please sign out the device “openany” in your Matrix app when you get a chance.',
-    error: 'That did not work.',
   },
   konto: {
     loeschen: 'Delete account',

@@ -39,7 +39,7 @@ const isPast = (e) => new Date(e.end_date).getTime() < Date.now();
 </script>
 
 <template>
-  <div ref="liste" data-tagesliste class="karte shadow-md mt-2 flex flex-col overflow-hidden touch-pan-y" :style="rest ? { height: `${rest}px` } : {}">
+  <div ref="liste" data-tagesliste class="karte kasten-randlos shadow-md mt-2 flex flex-col overflow-hidden touch-pan-y" :style="rest ? { height: `${rest}px` } : {}">
     <div class="flex items-center justify-between px-4 py-2 border-b border-linie">
       <span class="text-sm font-extrabold text-schrift truncate">{{ ueberschrift }}</span>
       <button @click="emit('add', tagString)" :title="t('calendar.monthGrid.addEventTitle')" class="p-1.5 rounded-xl text-leise hover:text-marke hover:bg-marke-leise shrink-0"><Plus class="w-4 h-4" /></button>

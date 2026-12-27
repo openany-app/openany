@@ -399,107 +399,49 @@ mod android {
 
 #[cfg(target_os = "android")]
 mod android {
-    use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
+    use crate::system::javaklasse::{sync_lauf, Javaklasse};
+    use jni::objects::{JClass, JString};
     use jni::sys::jstring;
-    use jni::{JNIEnv, JavaVM};
-    use std::panic::{catch_unwind, AssertUnwindSafe};
-    use std::sync::OnceLock;
+    use jni::JNIEnv;
 
-    static KLASSE: OnceLock<(JavaVM, GlobalRef)> = OnceLock::new();
+    static KLASSE: Javaklasse = Javaklasse::neu();
 
     #[no_mangle]
     pub extern "system" fn Java_de_openany_app_Systemkontakte_anmelden(
         env: JNIEnv,
         klasse: JClass,
     ) {
-        if KLASSE.get().is_some() {
-            return;
-        }
-        if let (Ok(vm), Ok(global)) = (env.get_java_vm(), env.new_global_ref(&klasse)) {
-            let _ = KLASSE.set((vm, global));
-        }
+        KLASSE.anmelden(&env, &klasse);
     }
 
-    fn rufen<T>(tun: impl FnOnce(&mut JNIEnv, &JClass) -> jni::errors::Result<T>) -> Option<T> {
-        let (vm, klasse) = KLASSE.get()?;
-        let mut env = vm.attach_current_thread_permanently().ok()?;
-        match env.with_local_frame(16, |env| tun(env, klasse.as_obj().into())) {
-            Ok(r) => Some(r),
-            Err(_) => {
-                if env.exception_check().unwrap_or(false) {
-                    let _ = env.exception_clear();
-                }
-                None
-            }
-        }
-    }
-
+    /// `""` = gelungen, sonst der Grund.
     pub(super) fn spiegeln(text: &str) -> Option<String> {
-        rufen(|env, k| {
-            let t = env.new_string(text)?;
-            let o = env
-                .call_static_method(
-                    k,
-                    "spiegeln",
-                    "(Ljava/lang/String;)Ljava/lang/String;",
-                    &[JValue::Object(&JObject::from(t))],
-                )?
-                .l()?;
-            Ok(env.get_string(&JString::from(o))?.into())
-        })
+        KLASSE.text_mit("spiegeln", text)
     }
 
     pub(super) fn leeren() {
-        let _ = rufen(|env, k| env.call_static_method(k, "leeren", "()V", &[])?.v());
+        KLASSE.tun("leeren");
     }
 
     pub(super) fn aenderungen() -> Option<String> {
-        rufen(|env, k| {
-            let o = env
-                .call_static_method(k, "aenderungen", "()Ljava/lang/String;", &[])?
-                .l()?;
-            Ok(env.get_string(&JString::from(o))?.into())
-        })
+        KLASSE.text("aenderungen")
     }
 
     pub(super) fn bestaetigen(text: &str) {
-        let _ = rufen(|env, k| {
-            let t = env.new_string(text)?;
-            env.call_static_method(
-                k,
-                "bestaetigen",
-                "(Ljava/lang/String;)V",
-                &[JValue::Object(&JObject::from(t))],
-            )?
-            .v()
-        });
+        KLASSE.tun_mit("bestaetigen", text);
     }
 
     /// Der SyncAdapter (`Systemkontakte.kt`): eintragen, auch ohne Fenster.
     #[no_mangle]
     pub extern "system" fn Java_de_openany_app_Systemkontakte_laufen(
-        mut env: JNIEnv,
+        env: JNIEnv,
         _k: JClass,
         daten: JString,
         zwischen: JString,
     ) -> jstring {
-        let daten: String = env.get_string(&daten).map(Into::into).unwrap_or_default();
-        let zwischen: String = env
-            .get_string(&zwischen)
-            .map(Into::into)
-            .unwrap_or_default();
-        let ergebnis = catch_unwind(AssertUnwindSafe(|| {
-            match crate::Zustand::holen(daten.into(), zwischen.into()) {
-                Ok(z) => tauri::async_runtime::block_on(super::spiegeln(&z, true))
-                    .err()
-                    .unwrap_or_default(),
-                Err(e) => e,
-            }
-        }))
-        .unwrap_or_else(|_| "Crash in the phone contacts".into());
-        env.new_string(ergebnis)
-            .map(|s| s.into_raw())
-            .unwrap_or(std::ptr::null_mut())
+        sync_lauf(env, &daten, &zwischen, "Crash in the phone contacts", |z| {
+            tauri::async_runtime::block_on(super::spiegeln(&z, true))
+        })
     }
 }
 

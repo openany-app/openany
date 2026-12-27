@@ -6,16 +6,7 @@ export default {
   unterzeile: 'Alles gehört dir, nur du kannst es lesen – und es läuft auch ohne Server und ohne Passwort. Ohne Tracking, ohne Profile.',
   ladenFuer: 'Für {system} laden',
   alleDownloads: 'Alle Downloads',
-  iosFolgt: 'openany für iPhone und iPad ist in Arbeit.',
   merkmale: {
-    verschluesselt: {
-      titel: 'Nur du kannst es lesen',
-      text: 'Alles wird auf deinem Gerät verschlüsselt, bevor es den Server erreicht. Auf dem Server kann niemand deine Inhalte lesen – auch nicht openany.',
-    },
-    geraet: {
-      titel: 'Zuerst auf deinem Gerät',
-      text: 'openany funktioniert ohne Internet und ohne Konto. Deine Geräte gleichen sich im selben WLAN direkt ab, ganz ohne Server. Der Abgleich über openany.de ist ein Angebot, keine Pflicht.',
-    },
     alles: {
       titel: 'Alles an einem Ort',
       text: 'Verknüpfte Notizen, Kalender, Kontakte, Dateien, Fotos und Dokumente – dazu deine Nachrichten über openany, Matrix und dein eigenes E-Mail-Postfach, auf Wunsch mit PGP. In einer App statt in zehn.',
@@ -39,13 +30,12 @@ export default {
     },
     frei: {
       titel: 'Deine Daten sind kein Geschäftsmodell',
-      text: 'Kein Tracking, keine Profile, kein Verkauf von Daten. Zum Start sind 100 MB Speicher auf openany.de für jedes Konto dabei.',
+      text: 'Kein Tracking, keine Profile, kein Verkauf von Daten. openany funktioniert auch ohne Internet und ohne Konto; der Abgleich über openany.de ist ein Angebot, keine Pflicht. Mit Konto sind zum Start 100 MB Speicher dabei.',
     },
   },
   downloadsTitel: 'openany für dein Gerät',
   version: 'Version {version}',
   empfohlen: 'Für dein Gerät',
-  beiGithub: 'Die Dateien liegen bei GitHub.',
   keineListe: 'Die aktuelle Liste lässt sich gerade nicht laden.',
   dateien: {
     apk: 'APK laden',
@@ -74,11 +64,116 @@ export default {
     nurDeutsch: 'Dieser Text gilt nur in der deutschen Fassung.',
     fehler: 'Der Text lässt sich gerade nicht laden. Versuch es später noch einmal.',
   },
-  plattformen: 'Für Android, Windows, macOS und Linux. iPhone und iPad sind in Arbeit.',
-  kopfAlt: [
-    'Startübersicht der App mit Heute, Adressbuch, Notizen, Speicher und Hubs',
-    'Album unter Medien mit Landschaftsbildern',
-  ],
+  weg: {
+    titel: 'So funktionieren Verschlüsselung und Zero Knowledge',
+    text: 'Zero Knowledge heißt: Der Server bewahrt deine Inhalte auf, kann sie aber nicht lesen.',
+    label: 'Der Weg einer Notiz',
+    schreiben: 'Du schreibst auf dem Telefon.',
+    verschluesseln: 'Verschlüsselt wird, bevor etwas das Gerät verlässt.',
+    server: 'So liegt es auf dem Server.',
+    schluessel: 'Den Schlüssel haben nur deine Geräte.',
+    lesbar: 'Auf deinem Tablet ist alles wieder lesbar.',
+    direkt: 'Ohne Internet geht es direkt übers WLAN, ebenso verschlüsselt.',
+    ohneServer: 'Der Server erfährt davon nichts.',
+    serverDa: 'Server',
+    serverWeg: 'nicht erreichbar',
+    wlan: 'im selben WLAN',
+    internet: 'Internet',
+    feld: 'Schreib selbst etwas',
+    losschicken: 'Losschicken',
+    anhalten: 'Anhalten',
+    abspielen: 'Abspielen',
+    hinweis: 'Verschlüsselt wird hier wirklich, in deinem Browser. Gesendet wird nichts.',
+  },
+  tausch: {
+    titel: 'Vom Mac aufs Android-Telefon – und zurück',
+    text: 'openany läuft auf Android, Windows, macOS und Linux. Im selben WLAN oder Hotspot gehen Fotos, Dateien, Notizen und Termine direkt von Gerät zu Gerät, ohne Kabel, ohne Cloud und ohne Konto. Unterwegs hält openany.de auf Wunsch Notizen, Termine und Kontakte auf dem gleichen Stand.',
+    losschicken: 'Von diesem Gerät losschicken: {geraet}',
+    foto: 'Das Foto ist gleich auf allen Geräten.',
+    pdf: 'Das PDF auch.',
+    notiz: 'Die Notiz schreibst du auf jedem Gerät weiter.',
+    termin: 'Der Termin steht überall im Kalender.',
+    fertig: 'Ein Stand, vier Systeme.',
+    hinweis: 'Tippe auf ein Gerät und schick selbst etwas los. In der App muss openany dafür auf beiden Geräten laufen.',
+  },
+  // Beispielinhalte in den gezeichneten Geräten; kurz halten, die Felder sind schmal.
+  // Das Wort in Backticks markiert die Suche im PDF.
+  beispiel: {
+    notiz: [
+      'Karte einpacken',
+      'Kocher prüfen',
+      'Fähre um 9:40',
+      'Ben hat das Zelt',
+      'Kaffee kaufen',
+      'Schlüssel bei Ben',
+    ],
+    koepfe: [
+      'Zelten im Juli',
+      'Verknüpfungen',
+      'Juli 2027',
+      'Board',
+      'Sommergruppe',
+      'Nachrichten',
+      'Zelten',
+      'Buchung.pdf',
+    ],
+    liste: [
+      'Fähre buchen',
+      'Zelt lüften',
+      'Kocher prüfen',
+      'Karte einpacken',
+      'Ben anrufen',
+      'Wetter ansehen',
+    ],
+    netz: [
+      'Fähre',
+      'Zelt',
+      'Kocher',
+      'Karte',
+      'Ben',
+      'Wetter',
+    ],
+    termine: [
+      'Fähre',
+      'Zelt',
+      'Zelten',
+      'Garten',
+      'Arzt',
+      'Post',
+    ],
+    board: [
+      'Fähre 9:40',
+      'Zelt',
+      'Zelten',
+      'Essen',
+      'Wandern',
+      'Rückweg',
+    ],
+    chat: [
+      'Wer nimmt die Karte mit?',
+      'Ich! Und den Kocher.',
+      'Die Fähre geht um 9:40.',
+      'Dann treffen wir uns um 9.',
+      'Fotos sind im Album',
+      'Das wird gut.',
+    ],
+    post: [
+      { von: 'Anna', text: 'Bis Donnerstag!', weg: 'openany' },
+      { von: 'Ben', text: 'Das Zelt ist trocken', weg: 'vor Ort' },
+      { von: 'Campingplatz', text: 'Ihre Buchung', weg: 'E-Mail' },
+      { von: 'Chor', text: 'Probe fällt aus', weg: 'Matrix' },
+      { von: 'Carla', text: 'Foto von gestern', weg: 'openany' },
+      { von: 'Verein', text: 'Einladung zum Fest', weg: 'E-Mail' },
+    ],
+    brief: [
+      'Guten Tag,',
+      'vielen Dank für Ihre Buchung.',
+      'Ihr `Stellplatz` hat die Nummer 14',
+      'und liegt direkt am See. Anreise',
+      'ist ab 14 Uhr möglich.',
+      'Mit freundlichen Grüßen',
+    ],
+  },
   rundgangKnopf: 'Rundgang ansehen',
   rundgangLabel: 'Rundgang',
   sprung: {
@@ -92,7 +187,6 @@ export default {
   },
   rundgang: {
     notizen: {
-      augenbraue: 'Notizen',
       titel: 'Schreiben und Gedanken verknüpfen',
       abschnitte: [
         {
@@ -105,24 +199,16 @@ export default {
             '`#Tags` sammeln, was zusammengehört',
             'Die Volltextsuche findet jedes Wort',
           ],
-          alt: [
-            'Notiz mit Liste, Wikilinks, Tags und Aufgaben',
-          ],
         },
         {
           titel: 'Sehen, wie alles zusammenhängt',
           absaetze: [
             'Die Ansicht „Verknüpfungen“ zeigt deine Notizen als Netz. Wähle eine Mappe oder einen Tag, und die passenden Notizen erscheinen.',
           ],
-          alt: [
-            'Notizliste mit Mappen und Notizen, Namen verwischt',
-            'Graph der Verknüpfungen zwischen Notizen, Beschriftungen verwischt',
-          ],
         },
       ],
     },
     kalender: {
-      augenbraue: 'Kalender',
       titel: 'Termine für dich und für alle, mit denen du planst',
       abschnitte: [
         {
@@ -137,18 +223,11 @@ export default {
             'Wiederholungen wie „alle 2 Wochen dienstags, 5 Mal“',
             'Am Telefon: Monat zur Seite wischen, hochwischen zeigt die Termine des Tages',
           ],
-          alt: [
-            'Monatsansicht mit Beispielterminen',
-          ],
         },
         {
           titel: 'Kalender in Hubs teilen',
           absaetze: [
             'Mit „ansehen“ sehen die Mitglieder deine Termine, mit „bearbeiten“ legen sie selbst welche an. Den Kalender selbst änderst nur du.',
-          ],
-          alt: [
-            'Dialog zum Teilen eines Kalenders im Hub',
-            'Hub mit geteilter Mappe, Kalender, Album und Akte',
           ],
         },
         {
@@ -164,7 +243,6 @@ export default {
       ],
     },
     hubs: {
-      augenbraue: 'Hubs',
       titel: 'Gemeinsam statt nebeneinander',
       abschnitte: [
         {
@@ -175,9 +253,6 @@ export default {
           punkte: [
             'Mappen, Kalender, Alben, Ordner und Akten teilen',
             'Je Freigabe: ansehen oder bearbeiten',
-          ],
-          alt: [
-            'Mitgliederliste eines Hubs mit Suche zum Einladen',
           ],
         },
         {
@@ -190,9 +265,6 @@ export default {
             'Geteilte Bilder, Notizen und Dateien als Karte einbinden',
             'Gleichzeitige Änderungen werden zusammengeführt',
           ],
-          alt: [
-            'Board mit gezeichnetem Beetplan',
-          ],
         },
         {
           titel: 'Absprechen im Hub-Chat',
@@ -204,14 +276,10 @@ export default {
             'Wichtige Nachrichten anheften',
             'Mitglieder auf Wunsch per Hinweis benachrichtigen',
           ],
-          alt: [
-            'Hub-Chat mit drei Beispielnachrichten',
-          ],
         },
       ],
     },
     nachrichten: {
-      augenbraue: 'Nachrichten',
       titel: 'Alle Wege in einem Verlauf',
       abschnitte: [
         {
@@ -224,9 +292,6 @@ export default {
             'Vor Ort auch ganz ohne Server',
             'Nach Verlauf oder nach Kontakt',
           ],
-          alt: [
-            'Nachrichtenliste mit Suche und Filtern, Inhalte teilweise verwischt',
-          ],
         },
         {
           titel: 'Matrix: auch Menschen ohne openany erreichen',
@@ -238,9 +303,6 @@ export default {
             'Der Verlauf bleibt auf dem Gerät',
             'Das Passwort wird nicht gespeichert',
           ],
-          alt: [
-            'Einstellungen: Matrix-Konto verbinden',
-          ],
         },
         {
           titel: 'E-Mail, auf Wunsch mit PGP',
@@ -248,15 +310,10 @@ export default {
             'Dein vorhandenes Postfach wird zum dritten Weg im Verlauf. Das Gerät spricht selbst mit dem Mailserver.',
             'Öffentliche OpenPGP-Schlüssel hängen am Kontakt: Sie kommen von selbst aus Mails und reisen mit vCard und CardDAV mit. Schreibst du verschlüsselt an eine neue Adresse, legt openany den Kontakt gleich an.',
           ],
-          alt: [
-            'Einstellungen: E-Mail-Postfach verbinden',
-            'Adressbuch: PGP-Schlüssel am Kontakt',
-          ],
         },
       ],
     },
     mediathek: {
-      augenbraue: 'Speicher',
       titel: 'Dateien, Bilder und Aufnahmen an einem Ort',
       abschnitte: [
         {
@@ -269,9 +326,6 @@ export default {
             'Liegen in einem Ordner nur Fotos, schlägt die App vor, ihn als Album zu den Medien zu verschieben – nur wenn du zustimmst',
             'Was nur auf einem Gerät liegen soll, entscheidest du je Ordner',
           ],
-          alt: [
-            'Speicher-Übersicht mit Dateien, Medien und Dokumenten, ein Name verwischt',
-          ],
         },
         {
           titel: 'Fotos, Videos und Ton in Alben',
@@ -282,9 +336,6 @@ export default {
             'Vorschaubilder entstehen auf dem Gerät',
             'Standortdaten bleiben auf Wunsch erhalten',
             'Verschlüsselt gespeichert',
-          ],
-          alt: [
-            'Album unter Medien mit Landschaftsbildern',
           ],
         },
         {
@@ -301,7 +352,6 @@ export default {
       ],
     },
     dokumente: {
-      augenbraue: 'Dokumente',
       titel: 'Papierkram, der sich durchsuchen lässt',
       abschnitte: [
         {
@@ -313,9 +363,6 @@ export default {
             'Suche auch im Text von PDFs und Office-Dateien',
             'Akten in Hubs teilen',
           ],
-          alt: [
-            'Dokumente mit einer Liste von Akten, private Namen verwischt',
-          ],
         },
         {
           pille: 'Texterkennung',
@@ -323,10 +370,6 @@ export default {
           absaetze: [
             'Fotografiere einen Brief ab und lege ihn in eine Akte. Daraus wird ein PDF mit unsichtbarer Textebene: durchsuchen, markieren, kopieren.',
             'Die Erkennung läuft auf deinem Gerät. Das Bild geht nirgendwohin.',
-          ],
-          alt: [
-            'Hinweis, dass ein Foto umgewandelt wird',
-            'Abfotografierter Brief als PDF, die Suche markiert ein Wort',
           ],
         },
         {
@@ -341,21 +384,20 @@ export default {
             'Brief nach DIN 5008',
             'Druckfassung mit Titelblatt',
           ],
-          alt: [
-            'Dialog „PDF erstellen“ mit vier Fassungen',
-            'Notiz als fertiges PDF im Betrachter',
-          ],
         },
       ],
     },
   },
   versprechen: {
-    augenbraue: 'Das Versprechen',
     titel: 'Nur du kannst es lesen.',
     text: 'Alles wird auf deinem Gerät verschlüsselt, bevor es den Server erreicht. Gehostet in Deutschland, ohne Tracking und ohne Datenhandel.',
+    schritte: [
+      { titel: 'Was du siehst', text: 'Deine Notiz, wie du sie geschrieben hast.' },
+      { titel: 'Was dein Gerät daraus macht', text: 'Es verschlüsselt die ganze Notiz, auch die Überschrift. Den Schlüssel haben nur deine Geräte.' },
+      { titel: 'Was auf openany.de ankommt', text: 'Zeichen ohne Sinn. Lesen kann sie dort niemand.' },
+    ],
   },
   fragen: {
-    augenbraue: 'Häufige Fragen',
     titel: 'Gut zu wissen',
     liste: [
       {
@@ -376,7 +418,6 @@ export default {
       },
     ],
   },
-  downloadsAugenbraue: 'Downloads',
   ios: {
     titel: 'iPhone und iPad',
     pille: 'In Arbeit',

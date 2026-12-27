@@ -9,14 +9,10 @@ export default {
     projects: { label: 'Хаби' },
   },
   header: {
-    greeting: 'Привіт, {name}',
-    logout: 'Вийти',
     themeAuto: 'Автоматично',
     themeLight: 'Світла',
     themeDark: 'Темна',
     themeLabel: 'Тема: {mode}',
-    themeAutoShort: 'Авто',
-    newMessageFrom: 'Нове повідомлення від {name}',
     home: 'На головну',
     messages: 'Повідомлення',
     settings: 'Налаштування',
@@ -24,10 +20,6 @@ export default {
   footer: {
     menu: 'Меню',
     help: 'Довідка',
-    about: 'Про Openany',
     imprint: 'Вихідні дані',
-    terms: 'Умови користування',
-    privacy: 'Конфіденційність',
-    contact: 'Контакт',
   },
 };

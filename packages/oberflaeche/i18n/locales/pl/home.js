@@ -2,7 +2,6 @@ export default {
   dashboard: {
     loadFailed: 'Nie udało się wczytać strony startowej.',
     showAll: 'Pokaż wszystko',
-    today: 'Dzisiaj',
     todayTitle: 'Dzisiaj',
     noEventsToday: 'Dziś brak terminów.',
     allDay: 'cały dzień',

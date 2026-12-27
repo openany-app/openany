@@ -80,41 +80,18 @@ fn schoener_name(machine_info: &str) -> Option<String> {
 
 #[cfg(target_os = "android")]
 mod android {
-    use jni::objects::{GlobalRef, JClass, JString};
-    use jni::{JNIEnv, JavaVM};
-    use std::sync::OnceLock;
+    use crate::system::javaklasse::Javaklasse;
+    use jni::{objects::JClass, JNIEnv};
 
-    static KLASSE: OnceLock<(JavaVM, GlobalRef)> = OnceLock::new();
+    static KLASSE: Javaklasse = Javaklasse::neu();
 
     #[no_mangle]
     pub extern "system" fn Java_de_openany_app_Systemname_anmelden(env: JNIEnv, klasse: JClass) {
-        if KLASSE.get().is_some() {
-            return;
-        }
-        if let (Ok(vm), Ok(global)) = (env.get_java_vm(), env.new_global_ref(&klasse)) {
-            let _ = KLASSE.set((vm, global));
-        }
+        KLASSE.anmelden(&env, &klasse);
     }
 
     pub(super) fn name() -> Option<String> {
-        let (vm, klasse) = KLASSE.get()?;
-        let mut env = vm.attach_current_thread_permanently().ok()?;
-        let erg = env.with_local_frame(4, |env| -> jni::errors::Result<String> {
-            let k: &JClass = klasse.as_obj().into();
-            let o = env
-                .call_static_method(k, "name", "()Ljava/lang/String;", &[])?
-                .l()?;
-            Ok(env.get_string(&JString::from(o))?.into())
-        });
-        match erg {
-            Ok(n) => Some(n),
-            Err(_) => {
-                if env.exception_check().unwrap_or(false) {
-                    let _ = env.exception_clear();
-                }
-                None
-            }
-        }
+        KLASSE.text("name")
     }
 }
 

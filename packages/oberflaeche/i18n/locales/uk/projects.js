@@ -4,7 +4,6 @@ export default {
     noAccess: 'Немає доступу до цього хабу.',
     loadError: 'Не вдалося завантажити хаб.',
     backToList: 'Назад до списку хабів',
-    defaultDescription: 'Спільний робочий простір',
     tabs: {
       contents: 'Елементи',
       chat: 'Чат',
@@ -13,7 +12,6 @@ export default {
     },
     editTitle: 'Редагувати хаб',
     namePlaceholder: 'Назва хабу',
-    descriptionPlaceholder: 'Опис (необов’язково)',
     saveError: 'Не вдалося зберегти.',
     deleteError: 'Не вдалося видалити.',
     deleteTitle: 'Видалити хаб «{name}»?',
@@ -51,7 +49,6 @@ export default {
       album: 'Альбом',
       photo: 'Зображення',
     },
-    noteGone: 'Доступу до цього вмісту більше немає.',
     suggestHint: 'Послатися',
   },
   members: {
@@ -73,7 +70,6 @@ export default {
     roleFailed: 'Не вдалося змінити роль.',
     inviteLabel: 'Запросити учасника',
     searchPlaceholder: 'Пошук за іменем…',
-    remove: 'Вилучити',
     joinedSince: 'у хабі з {date}',
     me: '(я)',
     ownerBadge: 'Власник',

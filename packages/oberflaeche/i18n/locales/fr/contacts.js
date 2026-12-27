@@ -1,5 +1,4 @@
 export default {
-  title: 'Carnet d’adresses',
   search: 'Rechercher des noms',
   searchPlaceholder: 'Rechercher des noms',
   noMatch: 'Aucun contact ne s’appelle « {suche} ».',
@@ -10,7 +9,6 @@ export default {
   displayName: 'Nom',
   displayNamePlaceholder: 'Nom de la personne dans le carnet d’adresses',
   linkedUser: 'Compte lié',
-  linkedUserNone: 'aucun compte lié',
   linkedUserHint: 'Simple référence – elle ne donne aucun accès aux hubs ni aux contenus.',
   noIdentifiers: 'aucun moyen de contact enregistré',
   moreChannels: 'Autres moyens',

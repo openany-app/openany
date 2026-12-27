@@ -22,7 +22,7 @@ const { t } = useI18n();
 
 <template>
   <div
-    class="flex items-center justify-between bg-flaeche border border-linie transition-colors duration-300"
+    class="pfad flex items-center justify-between bg-flaeche border border-linie transition-colors duration-300"
     :class="attached
       ? 'p-2 sm:p-2.5 rounded-t-xl rounded-b-none border-b-0'
       : 'p-2.5 sm:p-4 rounded-xl shadow-sm'"
@@ -36,7 +36,7 @@ const { t } = useI18n();
         <button
           @click="$emit('navigate', bc.id)"
           class="px-1.5 py-2 -my-1 hover:text-marke transition-colors cursor-pointer"
-          :class="idx === crumbs.length - 1 && !tail ? 'text-schrift' : 'text-leise'"
+          :class="idx === crumbs.length - 1 && !tail ? 'pfad-hier text-schrift' : 'text-leise'"
         >
           {{ bc.name }}
         </button>

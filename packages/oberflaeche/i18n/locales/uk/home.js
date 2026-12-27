@@ -2,7 +2,6 @@ export default {
   dashboard: {
     loadFailed: 'Не вдалося завантажити головну сторінку.',
     showAll: 'Показати все',
-    today: 'Сьогодні',
     todayTitle: 'Сьогодні',
     noEventsToday: 'Сьогодні подій немає.',
     allDay: 'весь день',

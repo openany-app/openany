@@ -4,7 +4,6 @@ export default {
     noAccess: 'Sem acesso a este hub.',
     loadError: 'Não foi possível carregar o hub.',
     backToList: 'Voltar à lista de hubs',
-    defaultDescription: 'Espaço de trabalho partilhado',
     tabs: {
       contents: 'Elementos',
       chat: 'Chat',
@@ -13,7 +12,6 @@ export default {
     },
     editTitle: 'Editar hub',
     namePlaceholder: 'Nome do hub',
-    descriptionPlaceholder: 'Descrição (opcional)',
     saveError: 'Não foi possível guardar.',
     deleteError: 'Não foi possível eliminar.',
     deleteTitle: 'Eliminar o hub «{name}»?',
@@ -51,7 +49,6 @@ export default {
       album: 'Álbum',
       photo: 'Imagem',
     },
-    noteGone: 'A partilha deste conteúdo já não existe.',
     suggestHint: 'Ligar',
   },
   members: {
@@ -73,7 +70,6 @@ export default {
     roleFailed: 'Não foi possível alterar o papel.',
     inviteLabel: 'Convidar membro',
     searchPlaceholder: 'Pesquisar por nome…',
-    remove: 'Remover',
     joinedSince: 'membro desde {date}',
     me: '(eu)',
     ownerBadge: 'Proprietário',

@@ -59,20 +59,15 @@ pub fn vorschau(pfad: &Path) -> Option<Vec<u8>> {
 
 #[cfg(target_os = "android")]
 mod android {
-    use jni::objects::{GlobalRef, JByteArray, JClass, JObject, JValue};
-    use jni::{JNIEnv, JavaVM};
-    use std::sync::OnceLock;
+    use crate::system::javaklasse::Javaklasse;
+    use jni::objects::{JByteArray, JClass, JObject, JValue};
+    use jni::JNIEnv;
 
-    static STANDBILD: OnceLock<(JavaVM, GlobalRef)> = OnceLock::new();
+    static KLASSE: Javaklasse = Javaklasse::neu();
 
     #[no_mangle]
     pub extern "system" fn Java_de_openany_app_Standbild_anmelden(env: JNIEnv, klasse: JClass) {
-        if STANDBILD.get().is_some() {
-            return;
-        }
-        if let (Ok(vm), Ok(global)) = (env.get_java_vm(), env.new_global_ref(&klasse)) {
-            let _ = STANDBILD.set((vm, global));
-        }
+        KLASSE.anmelden(&env, &klasse);
     }
 
     pub(super) fn vorschau(pfad: &str) -> Option<Vec<u8>> {
@@ -84,13 +79,8 @@ mod android {
     }
 
     fn bytes_von(methode: &str, pfad: &str) -> Option<Vec<u8>> {
-        let (vm, klasse) = STANDBILD.get()?;
-        // Dauerhaft angehängt wie beim Tresor; die lokalen Referenzen räumt
-        // der Rahmen ab.
-        let mut env = vm.attach_current_thread_permanently().ok()?;
-        let ergebnis = env.with_local_frame(8, |env| -> jni::errors::Result<Option<Vec<u8>>> {
+        KLASSE.rufen(|env, klasse| {
             let text = env.new_string(pfad)?;
-            let klasse: &JClass = klasse.as_obj().into();
             let antwort = env
                 .call_static_method(
                     klasse,
@@ -103,16 +93,7 @@ mod android {
                 return Ok(None);
             }
             Ok(Some(env.convert_byte_array(JByteArray::from(antwort))?))
-        });
-        match ergebnis {
-            Ok(r) => r,
-            Err(_) => {
-                if env.exception_check().unwrap_or(false) {
-                    let _ = env.exception_clear();
-                }
-                None
-            }
-        }
+        })?
     }
 }
 

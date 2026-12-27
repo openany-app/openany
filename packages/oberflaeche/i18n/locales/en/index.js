@@ -1,5 +1,4 @@
 import common from './common';
-import auth from './auth';
 import shell from './shell';
 import home from './home';
 import notes from './notes';
@@ -15,15 +14,13 @@ import shares from './shares';
 import settings from './settings';
 import help from './help';
 import trash from './trash';
-import offline from './offline';
 import app from './app';
 import support from './support';
 import melden from './melden';
 
 export default {
-  common, auth, shell, home, notes, files, documents, editor,
+  common, shell, home, notes, files, documents, editor,
   calendar, contacts, albums, projects, planning, shares, settings, help, trash,
-  offline,
   app,
   support,
   melden,

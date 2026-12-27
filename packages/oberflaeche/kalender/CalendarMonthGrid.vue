@@ -79,29 +79,30 @@ const isToday = (date) => {
 // Verstrichene Termine (Ende liegt in der Vergangenheit) werden ausgegraut.
 const isPast = (event) => new Date(event.end_date).getTime() < Date.now();
 
-// Mehrtägige Balken bekommen an Anfang/Ende gerundete Ecken; Zwischentage
-// überlappen leicht (negative Ränder), damit der Balken durchgehend wirkt.
+// Mehrtägige Balken laufen über die Tage durch: Zwischentage reichen einen
+// Pixel über den Zellrand hinaus (p-1, ab md p-0.5), damit keine Fuge bleibt.
+// Den Strich in der Kalenderfarbe trägt nur der Anfang (`termin-weiter`).
 const getEventClasses = (event, cell) => {
   const startStr = getLocalDateString(new Date(event.start_date));
   const endStr = getLocalDateString(new Date(event.end_date));
   const isMulti = endStr !== startStr;
 
   let classes = '';
-  if (!isMulti) return classes + 'mx-1 rounded-xl px-1.5';
+  if (!isMulti) return classes + 'px-1';
 
   const isStart = cell.dateString === startStr;
   const isEnd = cell.dateString === endStr;
 
   if (isStart) {
-    classes += 'ml-1 rounded-l-xl pl-1.5 ';
+    classes += 'pl-1 rounded-r-none ';
   } else {
-    classes += '-ml-[6px] rounded-l-none pl-2 relative z-10 ';
+    classes += 'termin-weiter -ml-[5px] md:-ml-[3px] pl-1.5 rounded-l-none ';
   }
 
   if (isEnd) {
-    classes += 'mr-1 rounded-r-xl pr-1.5';
+    classes += 'pr-1';
   } else {
-    classes += '-mr-[6px] rounded-r-none pr-2 relative z-10 ';
+    classes += '-mr-1 md:-mr-0.5 rounded-r-none ';
   }
   return classes;
 };
@@ -118,19 +119,19 @@ const showEventText = (event, cell) => {
 </script>
 
 <template>
-  <div ref="raster" class="karte shadow-md overflow-hidden flex flex-col" :style="hoehe">
-    <div ref="kopf" class="grid grid-cols-7 border-b border-linie bg-marke-leise/30 dark:bg-slate-800/50 text-center" :class="gestaucht ? 'py-1.5' : 'py-3 md:py-1.5'">
-      <div v-for="day in WEEKDAYS" :key="day" class="text-xs font-extrabold text-marke uppercase">{{ day }}</div>
+  <div ref="raster" class="karte kasten-randlos shadow-md overflow-hidden flex flex-col" :style="hoehe">
+    <div ref="kopf" class="grid grid-cols-7 text-center" :class="gestaucht ? 'py-1.5' : 'py-2 md:py-1.5'">
+      <div v-for="day in WEEKDAYS" :key="day" class="text-xs font-medium text-leise">{{ day }}</div>
     </div>
     <!-- Zeilenzahl ergibt sich aus dem Monat (4–6 Wochen) – keine feste
          grid-rows-6, sonst bleibt bei 5-Wochen-Monaten eine leere Zeile. -->
-    <div class="flex-1 grid grid-cols-7 auto-rows-fr divide-x divide-y divide-linie bg-vertieft">
+    <!-- Nur waagrechte Linien, je Woche eine; die Tage trennt der Abstand. -->
+    <div class="flex-1 grid grid-cols-7 auto-rows-fr">
       <div
         v-for="(cell, idx) in grid" :key="idx"
         @click="tippen(cell)"
-        class="flex flex-col p-1 md:p-0.5 min-w-0 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer group"
+        class="flex flex-col p-1 md:p-0.5 min-w-0 border-t border-linie hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer group"
         :class="[
-          cell.isCurrentMonth ? 'bg-flaeche' : 'bg-auflage',
           gestaucht ? 'h-11 items-center' : 'min-h-[72px] md:min-h-0',
           gestaucht && cell.dateString === gewaehlt ? 'bg-marke-leise/60 dark:bg-slate-700/60' : '',
         ]"
@@ -138,21 +139,21 @@ const showEventText = (event, cell) => {
         <!-- Gestaucht: Zahl und darunter ein Farbpunkt je Termin. -->
         <template v-if="gestaucht">
           <button @click.stop="zahlTippen(cell)"
-            class="text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full"
-            :class="isToday(cell.date) ? 'bg-marke text-white' : cell.dateString === gewaehlt ? 'ring-2 ring-marke text-marke' : cell.isCurrentMonth ? 'text-slate-500' : 'text-slate-300 dark:text-slate-600'">{{ cell.date.getDate() }}</button>
-          <div class="flex gap-0.5 mt-0.5 h-1.5">
+            class="text-[13px] font-bold w-6 h-6 flex items-center justify-center"
+            :class="[isToday(cell.date) ? 'heute-marke' : cell.dateString === gewaehlt ? 'rounded-md text-schrift ring-2 ring-marke' : 'rounded-full text-schrift', cell.isCurrentMonth ? '' : 'opacity-40']">{{ cell.date.getDate() }}</button>
+          <div class="flex gap-0.5 mt-0.5 h-1.5" :class="cell.isCurrentMonth ? '' : 'opacity-40'">
             <span v-for="event in punkte(cell)" :key="event.id" class="w-1.5 h-1.5 rounded-full" :class="isPast(event) ? 'opacity-40' : ''" :style="{ backgroundColor: event.color }"></span>
           </div>
         </template>
         <template v-else>
-        <div class="flex items-center gap-1 p-0.5 sm:max-md:p-1 md:p-0">
+        <div class="relative flex items-center justify-center p-0.5 sm:max-md:p-1 md:p-0">
           <!-- Die Tageszahl öffnet die Durchsicht dieses Tages („was braucht
                das Kind morgen?"), die Zelle daneben weiterhin einen neuen
                Termin. Zwei Ziele in einer Zelle, aber das kleinere Ziel ist
                das seltenere. -->
           <button @click.stop="zahlTippen(cell)" :title="t('calendar.monthGrid.openDayTitle')"
-            class="text-xs font-bold w-5 h-5 sm:w-6 sm:h-6 md:w-5 md:h-5 shrink-0 flex items-center justify-center rounded-full hover:ring-2 hover:ring-marke"
-            :class="isToday(cell.date) ? 'bg-marke text-white' : cell.isCurrentMonth ? 'text-slate-500' : 'text-slate-300 dark:text-slate-600'">{{ cell.date.getDate() }}</button>
+            class="text-[13px] font-bold w-5 h-5 sm:w-6 sm:h-6 md:w-5 md:h-5 shrink-0 flex items-center justify-center hover:ring-2 hover:ring-marke"
+            :class="[isToday(cell.date) ? 'heute-marke' : 'rounded-full text-schrift', cell.isCurrentMonth ? '' : 'opacity-40']">{{ cell.date.getDate() }}</button>
           <!-- Bleibt beim Überfahren verborgen, anders als die Knöpfe im Chat
                und in der Kalenderliste: Die ganze Zelle löst dasselbe aus
                (@click am Zellen-div), das Plus ist nur ein Hinweis darauf.
@@ -163,20 +164,22 @@ const showEventText = (event, cell) => {
                Telefon öffnet es den Tag unter dem gestauchten Monat, breit
                die Tagesansicht. -->
           <button v-if="verborgen(cell)" @click.stop="emit('mehr', cell.date)" :title="t('calendar.monthGrid.moreTitle')"
-            class="px-1 rounded-lg text-[10px] sm:text-xs font-bold text-leise hover:text-marke hover:bg-marke-leise">+{{ verborgen(cell) }}</button>
-          <button @click.stop="emit('add', cell.dateString)" class="ml-auto opacity-0 group-hover:opacity-100 p-0.5 hover:bg-marke-leise rounded-xl transition-all text-slate-400 hover:text-marke cursor-pointer" :title="t('calendar.monthGrid.addEventTitle')"><Plus class="w-3.5 h-3.5" /></button>
+            class="absolute right-0 md:right-5 sm:px-1 rounded-lg text-[10px] sm:text-xs font-bold text-leise hover:text-marke hover:bg-marke-leise">+{{ verborgen(cell) }}</button>
+          <button @click.stop="emit('add', cell.dateString)" class="hidden md:block absolute right-0 opacity-0 group-hover:opacity-100 p-0.5 hover:bg-marke-leise rounded-xl transition-all text-slate-400 hover:text-marke cursor-pointer" :title="t('calendar.monthGrid.addEventTitle')"><Plus class="w-3.5 h-3.5" /></button>
         </div>
-        <div class="mt-0.5 sm:max-md:mt-1 flex-1 overflow-visible space-y-0.5 sm:max-md:space-y-1">
+        <div class="mt-0.5 sm:max-md:mt-1 flex-1 overflow-visible space-y-0.5 sm:max-md:space-y-1" :class="cell.isCurrentMonth ? '' : 'opacity-40'">
           <template v-for="(event, i) in sichtbar(cell)" :key="event ? event.id : 'empty-'+i">
             <div
               v-if="event"
               @click.stop="emit('open', event)"
-              class="h-[17px] sm:h-[24px] md:h-5 flex items-center text-[9px] sm:text-xs md:text-[11px] font-bold text-white truncate cursor-pointer hover:brightness-95 transition-all shadow-sm"
-              :class="[getEventClasses(event, cell), isPast(event) ? 'opacity-40' : '']"
-              :style="{ backgroundColor: event.color }"
+              class="termin h-[17px] sm:h-[24px] md:h-5 flex items-center text-[10.5px] sm:text-xs md:text-[11px]"
+              :class="[getEventClasses(event, cell), isPast(event) ? 'termin-vorbei' : '']"
+              :style="{ '--termin': event.color || '#6366f1' }"
             >
               <span :class="{'opacity-0': !showEventText(event, cell)}" class="flex items-center gap-1 min-w-0">
-                <span v-if="!event.is_all_day" class="font-medium opacity-85 shrink-0 text-[9px] sm:text-[10px]">
+                <!-- Die Uhrzeit erst, wo die Zelle breit genug ist: am Telefon
+                     ginge sie auf Kosten des Namens. -->
+                <span v-if="!event.is_all_day" class="hidden sm:inline opacity-75 shrink-0 text-[10px]">
                   {{ formatTime(event.start_date) }}
                 </span>
                 <span class="truncate">{{ event.title }}</span>

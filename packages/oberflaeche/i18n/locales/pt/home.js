@@ -2,7 +2,6 @@ export default {
   dashboard: {
     loadFailed: 'Não foi possível carregar a página inicial.',
     showAll: 'Ver tudo',
-    today: 'Hoje',
     todayTitle: 'Hoje',
     noEventsToday: 'Sem compromissos hoje.',
     allDay: 'todo o dia',

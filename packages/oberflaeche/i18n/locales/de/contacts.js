@@ -1,5 +1,4 @@
 export default {
-  title: 'Adressbuch',
   search: 'Namen suchen',
   searchPlaceholder: 'Namen suchen',
   noMatch: 'Kein Kontakt heißt „{suche}".',
@@ -12,7 +11,6 @@ export default {
   displayName: 'Name',
   displayNamePlaceholder: 'Wie die Person im Adressbuch heißt',
   linkedUser: 'Verknüpftes Konto',
-  linkedUserNone: 'kein Konto verknüpft',
   // Der Satz steht bewusst im Formular und nicht in der Hilfe: Ein Verweis
   // auf ein Konto sieht nach einer Freigabe aus und ist keine.
   linkedUserHint: 'Nur ein Verweis – er gibt keinen Zugriff auf Hubs oder Inhalte.',

@@ -171,7 +171,8 @@ With an account, openany.de and its sign-in service know:
 - your devices with the names you gave them, their public keys and when they
   were last used
 - for each item: its kind (such as note, event, file or folder), its size and
-  times, which device last changed it, and which share it belongs to
+  times, which device last changed it, the calendar an event is in, and the
+  share an item belongs to, but not how your folders are named or nested
 - who writes direct messages to whom, when, how large they are, and when they
   were read
 - your hubs with members and roles, but not their names

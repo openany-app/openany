@@ -1,5 +1,4 @@
 export default {
-  title: 'Książka adresowa',
   search: 'Szukaj nazwisk',
   searchPlaceholder: 'Szukaj nazwisk',
   noMatch: 'Żaden kontakt nie nazywa się „{suche}”.',
@@ -10,7 +9,6 @@ export default {
   displayName: 'Nazwa',
   displayNamePlaceholder: 'Jak osoba nazywa się w książce adresowej',
   linkedUser: 'Powiązane konto',
-  linkedUserNone: 'brak powiązanego konta',
   linkedUserHint: 'Tylko odnośnik – nie daje dostępu do hubów ani treści.',
   noIdentifiers: 'brak zapisanego sposobu kontaktu',
   moreChannels: 'Inne sposoby kontaktu',

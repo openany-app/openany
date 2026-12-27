@@ -69,7 +69,7 @@ const kopfMobil = computed(() => (props.mobileActions && props.columns.metaMobil
   >
 
     <!-- Tabellenkopf -->
-    <div class="grid grid-cols-12 bg-slate-50 dark:bg-slate-800/40 border-b border-linie px-3 py-2.5 sm:px-6 sm:py-4 text-xs font-bold text-leise uppercase tracking-wider">
+    <div class="liste-kopf grid grid-cols-12 bg-slate-50 dark:bg-slate-800/40 border-b border-linie px-3 py-2.5 sm:px-6 sm:py-4 text-xs font-bold text-leise uppercase tracking-wider">
       <div :class="nameClass">{{ columns.name }}</div>
       <div v-if="hasSize" class="col-span-2 hidden sm:block text-center">{{ columns.size }}</div>
       <div :class="metaClass" class="text-center">{{ columns.meta }}</div>
@@ -80,7 +80,7 @@ const kopfMobil = computed(() => (props.mobileActions && props.columns.metaMobil
     </div>
 
     <!-- Zeilen -->
-    <div v-if="items.length > 0" class="divide-y divide-slate-100 dark:divide-slate-800/50">
+    <div v-if="items.length > 0" class="liste divide-y divide-slate-100 dark:divide-slate-800/50">
       <div
         v-for="item in items"
         :key="item.type + '-' + item.id"

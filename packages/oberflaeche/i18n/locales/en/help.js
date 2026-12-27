@@ -347,7 +347,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Appearance and language',
-          p1: 'Under "Appearance" you choose between two designs: "Clear" with squarer corners and a calm surface, in one of six colours, or "Lilac" with round corners and a patterned background. Both come in light and dark – you switch that independently with the toggle in the header or in the phone menu. Under "Language" you set which language Openany speaks to you in: German, English, Spanish, French, Portuguese, Polish or Ukrainian. Until you choose, it follows the language of your device or browser; if that one is not available, Openany speaks English.',
+          p1: 'Under "Appearance" you choose between three designs: "Clear" with squarer corners and a calm surface, in one of six colours, "Lilac" with round corners and a patterned background, or "Ink" with book type and fine lines instead of boxes. All come in light and dark – you switch that independently with the toggle in the header or in the phone menu. Under "Language" you set which language Openany speaks to you in: German, English, Spanish, French, Portuguese, Polish or Ukrainian. Until you choose, it follows the language of your device or browser; if that one is not available, Openany speaks English.',
         },
         abgleich: {
           title: 'Syncing with Openany',

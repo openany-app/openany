@@ -1,5 +1,4 @@
 export default {
-  title: 'Address book',
   search: 'Search names',
   searchPlaceholder: 'Search names',
   noMatch: 'No contact is called “{suche}”.',
@@ -10,7 +9,6 @@ export default {
   displayName: 'Name',
   displayNamePlaceholder: 'How this person appears in your address book',
   linkedUser: 'Linked account',
-  linkedUserNone: 'no account linked',
   linkedUserHint: 'A reference only – it grants no access to hubs or content.',
   noIdentifiers: 'nothing stored yet',
 

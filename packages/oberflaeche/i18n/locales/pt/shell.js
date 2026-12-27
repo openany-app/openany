@@ -9,14 +9,10 @@ export default {
     projects: { label: 'Hubs' },
   },
   header: {
-    greeting: 'Olá, {name}',
-    logout: 'Terminar sessão',
     themeAuto: 'Automático',
     themeLight: 'Claro',
     themeDark: 'Escuro',
     themeLabel: 'Tema: {mode}',
-    themeAutoShort: 'Auto',
-    newMessageFrom: 'Nova mensagem de {name}',
     home: 'Ir para a página inicial',
     messages: 'Mensagens',
     settings: 'Definições',
@@ -24,10 +20,6 @@ export default {
   footer: {
     menu: 'Menu',
     help: 'Ajuda',
-    about: 'Sobre o Openany',
     imprint: 'Informação legal',
-    terms: 'Termos de utilização',
-    privacy: 'Privacidade',
-    contact: 'Contacto',
   },
 };

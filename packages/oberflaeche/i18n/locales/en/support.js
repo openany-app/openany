@@ -10,7 +10,6 @@ export default {
   gesendet: 'Sent – the answer will arrive in your messages.',
   nichtVerbunden: 'To send a request, this device must be connected to openany.de (Settings → Sync).',
   keinVerwalter: 'No administrator is reachable right now. Please try again later.',
-  nurApp: 'You send support requests in the app at the end of the help – there they go encrypted to the administrators. You will find the answer in your messages.',
   art: {
     email: 'an email address',
     telefon: 'a phone number',

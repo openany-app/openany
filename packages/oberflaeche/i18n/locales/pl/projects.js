@@ -4,7 +4,6 @@ export default {
     noAccess: 'Brak dostępu do tego hubu.',
     loadError: 'Nie udało się wczytać hubu.',
     backToList: 'Wróć do listy hubów',
-    defaultDescription: 'Wspólna przestrzeń robocza',
     tabs: {
       contents: 'Elementy',
       chat: 'Czat',
@@ -13,7 +12,6 @@ export default {
     },
     editTitle: 'Edytuj hub',
     namePlaceholder: 'Nazwa hubu',
-    descriptionPlaceholder: 'Opis (opcjonalnie)',
     saveError: 'Zapis nie powiódł się.',
     deleteError: 'Usuwanie nie powiodło się.',
     deleteTitle: 'Usunąć hub „{name}”?',
@@ -51,7 +49,6 @@ export default {
       album: 'Album',
       photo: 'Zdjęcie',
     },
-    noteGone: 'Udostępnienie tej treści już nie istnieje.',
     suggestHint: 'Linkuj',
   },
   members: {
@@ -73,7 +70,6 @@ export default {
     roleFailed: 'Nie udało się zmienić roli.',
     inviteLabel: 'Zaproś członka',
     searchPlaceholder: 'Szukaj po imieniu…',
-    remove: 'Usuń',
     joinedSince: 'w hubie od {date}',
     me: '(ja)',
     ownerBadge: 'Właściciel',

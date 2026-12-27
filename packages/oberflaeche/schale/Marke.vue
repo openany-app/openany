@@ -13,7 +13,7 @@ defineProps({
 </script>
 
 <template>
-  <div class="rounded-full bg-marke flex items-center justify-center text-white shrink-0"
+  <div class="zeichen rounded-full bg-marke flex items-center justify-center text-white shrink-0"
        :class="[groesse === 'blatt' ? 'w-9 h-9' : 'w-10 h-10', groesse === 'kopf' && verbunden ? 'animate-pulse-glow' : '']">
     <span class="rounded-full"
           :class="[groesse === 'blatt' ? 'w-3 h-3' : 'w-3.5 h-3.5', verbunden ? 'animate-pulse-white' : 'bg-white/70']"></span>

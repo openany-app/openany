@@ -1,10 +1,8 @@
 export default {
-  placeholder: 'Escreve alguma coisa…',
   contentAriaLabel: 'Conteúdo da nota',
   openLink: 'Abrir',
   wikilink: 'Ligar nota [[…]]',
   tag: 'Inserir etiqueta (#…)',
-  insertImage: 'Inserir imagem',
   insert: 'Inserir ficheiro',
   insertCitation: "Inserir citação [{'@'}…]",
   insertFootnote: 'Inserir nota de rodapé ^[…]',

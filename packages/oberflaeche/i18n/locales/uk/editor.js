@@ -1,10 +1,8 @@
 export default {
-  placeholder: 'Напиши щось…',
   contentAriaLabel: 'Вміст нотатки',
   openLink: 'Відкрити',
   wikilink: 'Пов’язати нотатку [[…]]',
   tag: 'Вставити тег (#…)',
-  insertImage: 'Вставити зображення',
   insert: 'Вставити файл',
   insertCitation: "Вставити цитування [{'@'}…]",
   insertFootnote: 'Вставити виноску ^[…]',

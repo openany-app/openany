@@ -327,54 +327,24 @@ mod android {
 
 #[cfg(target_os = "android")]
 mod android {
-    use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
-    use jni::{JNIEnv, JavaVM};
+    use crate::system::javaklasse::Javaklasse;
+    use jni::objects::{JClass, JObject, JString, JValue};
+    use jni::JNIEnv;
     use std::os::fd::FromRawFd;
-    use std::sync::OnceLock;
 
-    static MEDIEN: OnceLock<(JavaVM, GlobalRef)> = OnceLock::new();
+    static KLASSE: Javaklasse = Javaklasse::neu();
 
     #[no_mangle]
     pub extern "system" fn Java_de_openany_app_Medien_anmelden(env: JNIEnv, klasse: JClass) {
-        if MEDIEN.get().is_some() {
-            return;
-        }
-        if let (Ok(vm), Ok(global)) = (env.get_java_vm(), env.new_global_ref(&klasse)) {
-            let _ = MEDIEN.set((vm, global));
-        }
-    }
-
-    /// Eine statische Methode von `Medien` rufen; räumt eine Ausnahme ab.
-    fn rufen<T>(tun: impl FnOnce(&mut JNIEnv, &JClass) -> jni::errors::Result<T>) -> Option<T> {
-        let (vm, klasse) = MEDIEN.get()?;
-        let mut env = vm.attach_current_thread_permanently().ok()?;
-        let ergebnis = env.with_local_frame(16, |env| tun(env, klasse.as_obj().into()));
-        match ergebnis {
-            Ok(r) => Some(r),
-            Err(_) => {
-                if env.exception_check().unwrap_or(false) {
-                    let _ = env.exception_clear();
-                }
-                None
-            }
-        }
-    }
-
-    fn text(env: &mut JNIEnv, o: JObject) -> jni::errors::Result<String> {
-        Ok(env.get_string(&JString::from(o))?.into())
+        KLASSE.anmelden(&env, &klasse);
     }
 
     pub(super) fn uebersicht() -> Option<String> {
-        rufen(|env, k| {
-            let o = env
-                .call_static_method(k, "uebersicht", "()Ljava/lang/String;", &[])?
-                .l()?;
-            text(env, o)
-        })
+        KLASSE.text("uebersicht")
     }
 
     pub(super) fn liste(alben: &str, ab: i64) -> Option<String> {
-        rufen(|env, k| {
+        KLASSE.rufen(|env, k| {
             let a = env.new_string(alben)?;
             let o = env
                 .call_static_method(
@@ -384,20 +354,22 @@ mod android {
                     &[JValue::Object(&JObject::from(a)), JValue::Long(ab)],
                 )?
                 .l()?;
-            text(env, o)
+            Ok(env.get_string(&JString::from(o))?.into())
         })
     }
 
     pub(super) fn gemessen() -> bool {
-        rufen(|env, k| env.call_static_method(k, "gemessen", "()Z", &[])?.z()).unwrap_or(false)
+        KLASSE
+            .rufen(|env, k| env.call_static_method(k, "gemessen", "()Z", &[])?.z())
+            .unwrap_or(false)
     }
 
     pub(super) fn dienst_starten() {
-        let _ = rufen(|env, k| env.call_static_method(k, "dienstStarten", "()V", &[])?.v());
+        KLASSE.tun("dienstStarten");
     }
 
     pub(super) fn waechter_einplanen(an: bool, nur_wlan: bool, nur_laden: bool) {
-        let _ = rufen(|env, k| {
+        let _ = KLASSE.rufen(|env, k| {
             env.call_static_method(
                 k,
                 "waechterEinplanen",
@@ -413,7 +385,7 @@ mod android {
     }
 
     pub(super) fn oeffnen(adresse: &str) -> Option<std::fs::File> {
-        let fd = rufen(|env, k| {
+        let fd = KLASSE.rufen(|env, k| {
             let a = env.new_string(adresse)?;
             env.call_static_method(
                 k,

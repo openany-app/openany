@@ -30,7 +30,7 @@ defineProps({
 });
 defineEmits(['menue', 'waehlen']);
 
-const AKTIV = 'bg-marke text-white shadow-sm shadow-marke/30';
+const AKTIV = 'ort-an bg-marke text-white shadow-sm shadow-marke/30';
 </script>
 
 <template>
@@ -41,7 +41,7 @@ const AKTIV = 'bg-marke text-white shadow-sm shadow-marke/30';
         @click="$emit('menue')"
         :aria-label="menueLabel"
         :title="menueLabel"
-        class="relative flex items-center justify-center py-2 pl-4 pr-6 shrink-0 border-r border-linie text-marke transition-colors cursor-pointer"
+        class="ort relative flex items-center justify-center py-2 pl-4 pr-6 shrink-0 border-r border-linie text-marke transition-colors cursor-pointer"
       >
         <component :is="menueOffen ? X : Menu" class="w-9 h-9" />
         <span v-if="zaehler > 0 && !menueOffen" class="absolute top-1 right-3 min-w-[1.1rem] h-[1.1rem] px-1 flex items-center justify-center text-[10px] font-extrabold bg-rose-500 text-white rounded-full leading-none border-2 border-white dark:border-slate-900">
@@ -55,10 +55,10 @@ const AKTIV = 'bg-marke text-white shadow-sm shadow-marke/30';
         class="flex items-center justify-center min-w-0 flex-1 px-0.5 text-xs font-bold cursor-pointer"
         @click="$emit('waehlen', ort.id)"
       >
-        <span class="flex flex-col items-center justify-center gap-0.5 w-full max-w-28 h-14 rounded-xl transition-colors"
+        <span class="ort flex flex-col items-center justify-center gap-0.5 w-full max-w-28 h-14 rounded-xl transition-colors"
               :class="aktiv === ort.id && !menueOffen ? AKTIV : 'text-marke'">
           <component :is="ort.icon" class="w-7 h-7 shrink-0" />
-          <span class="truncate max-w-full">{{ ort.label }}</span>
+          <span class="ort-name truncate max-w-full">{{ ort.label }}</span>
         </span>
       </button>
     </div>

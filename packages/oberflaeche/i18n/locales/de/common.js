@@ -1,7 +1,6 @@
 export default {
   zip: {
     vorbereiten: 'Das ZIP wird vorbereitet – der Download startet, sobald es fertig ist.',
-    fehlgeschlagen: 'Das ZIP ließ sich nicht erstellen.',
   },
   pdf: {
     kommentar: 'Kommentar',
@@ -34,7 +33,6 @@ export default {
     weiterBearbeiten: 'Weiter bearbeiten',
     vorfassung: 'vor Bearbeitung',
     seite: 'Seite',
-    von: 'von',
     kleiner: 'Verkleinern',
     groesser: 'Vergrößern',
     breite: 'An Breite anpassen',
@@ -66,7 +64,6 @@ export default {
     keine: 'Keine Kamera gefunden.',
     verboten: 'openany darf die Kamera nicht benutzen. Erlaube es in den Systemeinstellungen und versuche es noch einmal.',
   },
-  finden: 'Finden',
   aktionen: 'Aktionen',
   // Mehrfachauswahl in Listen (useAuswahl, AuswahlMenue, AuswahlKopf).
   auswahl: {
@@ -114,17 +111,9 @@ export default {
   trash: 'Papierkorb',
   trashEmptyTitle: 'Der Papierkorb ist leer',
   download: 'Herunterladen',
-  share: 'Freigeben',
-  yes: 'Ja',
-  no: 'Nein',
-  home: 'Home',
-  unexpectedError: 'Ein unerwarteter Fehler ist aufgetreten.',
   restoreFailed: 'Wiederherstellen fehlgeschlagen.',
   deleteFailed: 'Löschen fehlgeschlagen.',
   confirmForceDelete: '"{name}" endgültig löschen? Das kann nicht rückgängig gemacht werden.',
-  confirmMoveToTrash: '"{name}" in den Papierkorb verschieben?',
-  moveToTrashTitle: 'In den Papierkorb?',
-  moveAction: 'Verschieben',
   reallyDeleteTitle: 'Wirklich löschen?',
   confirmTitle: 'Bist du sicher?',
   howItWorks: 'So funktioniert dieser Bereich',

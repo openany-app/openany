@@ -83,7 +83,7 @@ onMounted(async () => {
     <EinstellungenVerzeichnis :wurzel="gruppenWurzel" />
     <div ref="gruppenWurzel" class="space-y-8 min-w-0">
       <section id="einstellungen-abgleich" data-gruppe="abgleich" :data-titel="t('app.einstellungenGruppe.abgleich')" class="hidden has-[.karte]:block scroll-mt-20">
-        <h2 class="mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.abgleich') }}</h2>
+        <h2 class="gruppen-titel mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.abgleich') }}</h2>
         <div class="randlos-stapel grid grid-cols-1 lg:grid-cols-2 gap-6">
           <AbgleichKachel :lage="lage" @lage-geaendert="emit('lage-geaendert')" />
           <NachrichtenschluesselKachel class="lg:col-span-2" @lage-geaendert="emit('lage-geaendert')" />
@@ -93,7 +93,7 @@ onMounted(async () => {
         </div>
       </section>
       <section id="einstellungen-speicher" data-gruppe="speicher" :data-titel="t('app.einstellungenGruppe.speicher')" class="hidden has-[.karte]:block scroll-mt-20">
-        <h2 class="mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.speicher') }}</h2>
+        <h2 class="gruppen-titel mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.speicher') }}</h2>
         <div class="randlos-stapel grid grid-cols-1 gap-6">
           <SpeicherKachel />
           <SicherungKachel />
@@ -101,7 +101,7 @@ onMounted(async () => {
         </div>
       </section>
       <section id="einstellungen-nachrichten" data-gruppe="nachrichten" :data-titel="t('app.einstellungenGruppe.nachrichten')" class="hidden has-[.karte]:block scroll-mt-20">
-        <h2 class="mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.nachrichten') }}</h2>
+        <h2 class="gruppen-titel mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.nachrichten') }}</h2>
         <div class="randlos-stapel grid grid-cols-1 gap-6">
           <SignalKachel />
           <PostfachKachel />
@@ -109,7 +109,7 @@ onMounted(async () => {
         </div>
       </section>
       <section id="einstellungen-adressbuch" data-gruppe="adressbuch" :data-titel="t('app.einstellungenGruppe.adressbuch')" class="hidden has-[.karte]:block scroll-mt-20">
-        <h2 class="mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.adressbuch') }}</h2>
+        <h2 class="gruppen-titel mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.adressbuch') }}</h2>
         <div class="randlos-stapel grid grid-cols-1 gap-6">
           <KalenderKachel />
           <AdressbuchKachel />
@@ -117,14 +117,14 @@ onMounted(async () => {
         </div>
       </section>
       <section id="einstellungen-ansicht" data-gruppe="ansicht" :data-titel="t('app.einstellungenGruppe.ansicht')" class="hidden has-[.karte]:block scroll-mt-20">
-        <h2 class="mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.ansicht') }}</h2>
+        <h2 class="gruppen-titel mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.ansicht') }}</h2>
         <div class="randlos-stapel grid grid-cols-1 gap-6">
           <SettingsDesign />
           <SettingsLanguage />
         </div>
       </section>
       <section id="einstellungen-programm" data-gruppe="programm" :data-titel="t('app.einstellungenGruppe.programm')" class="hidden has-[.karte]:block scroll-mt-20">
-        <h2 class="mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.programm') }}</h2>
+        <h2 class="gruppen-titel mb-3 md:ml-6 lg:ml-8 inline-block px-3 py-1 rounded-full bg-flaeche border border-linie shadow-sm text-xs font-extrabold uppercase tracking-wider text-schrift">{{ t('app.einstellungenGruppe.programm') }}</h2>
         <div class="randlos-stapel grid grid-cols-1 gap-6">
           <AktualisierungKachel />
         </div>

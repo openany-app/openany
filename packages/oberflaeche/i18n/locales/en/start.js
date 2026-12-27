@@ -6,16 +6,7 @@ export default {
   unterzeile: 'It all belongs to you, only you can read it – and it works even without a server and without a password. No tracking, no profiles.',
   ladenFuer: 'Download for {system}',
   alleDownloads: 'All downloads',
-  iosFolgt: 'openany for iPhone and iPad is in the works.',
   merkmale: {
-    verschluesselt: {
-      titel: 'Only you can read it',
-      text: 'Everything is encrypted on your device before it reaches the server. No one on the server can read your content – not even openany.',
-    },
-    geraet: {
-      titel: 'On your device first',
-      text: 'openany works without internet and without an account. Your devices sync directly on the same Wi-Fi, with no server at all. Syncing via openany.de is an offer, not a requirement.',
-    },
     alles: {
       titel: 'Everything in one place',
       text: 'Linked notes, calendar, contacts, files, photos and documents – plus your messages via openany, Matrix and your own email account, with PGP if you want. In one app instead of ten.',
@@ -39,13 +30,12 @@ export default {
     },
     frei: {
       titel: 'Your data is not a business model',
-      text: 'No tracking, no profiles, no selling of data. Every account comes with 100 MB of storage on openany.de to start.',
+      text: 'No tracking, no profiles, no selling of data. openany also works without internet and without an account; syncing via openany.de is an offer, not a requirement. An account comes with 100 MB of storage to start.',
     },
   },
   downloadsTitel: 'openany for your device',
   version: 'Version {version}',
   empfohlen: 'For your device',
-  beiGithub: 'The files are hosted on GitHub.',
   keineListe: 'The current list cannot be loaded right now.',
   dateien: {
     apk: 'Download APK',
@@ -74,11 +64,116 @@ export default {
     nurDeutsch: 'This text is only valid in its German version.',
     fehler: 'The text cannot be loaded right now. Please try again later.',
   },
-  plattformen: 'For Android, Windows, macOS and Linux. iPhone and iPad are in the works.',
-  kopfAlt: [
-    'Home screen of the app with today, address book, notes, storage and hubs',
-    'Album in Media with landscape pictures',
-  ],
+  weg: {
+    titel: 'How encryption and zero knowledge work',
+    text: 'Zero knowledge means: the server stores your content but cannot read it.',
+    label: 'The path of a note',
+    schreiben: 'You write on your phone.',
+    verschluesseln: 'It is encrypted before anything leaves the device.',
+    server: 'This is how it sits on the server.',
+    schluessel: 'Only your devices have the key.',
+    lesbar: 'On your tablet, everything is readable again.',
+    direkt: 'Without internet it goes straight over Wi-Fi, encrypted just the same.',
+    ohneServer: 'The server learns nothing about it.',
+    serverDa: 'Server',
+    serverWeg: 'not reachable',
+    wlan: 'on the same Wi-Fi',
+    internet: 'Internet',
+    feld: 'Write something yourself',
+    losschicken: 'Send',
+    anhalten: 'Pause',
+    abspielen: 'Play',
+    hinweis: 'The encryption here is real, in your browser. Nothing is sent.',
+  },
+  tausch: {
+    titel: 'From your Mac to your Android phone – and back',
+    text: 'openany runs on Android, Windows, macOS and Linux. On the same Wi-Fi or hotspot, photos, files, notes and events go straight from device to device, with no cable, no cloud and no account. When you are out and about, openany.de can keep notes, events and contacts up to date if you want.',
+    losschicken: 'Send from this device: {geraet}',
+    foto: 'The photo is on every device in no time.',
+    pdf: 'So is the PDF.',
+    notiz: 'Pick up the note on any device.',
+    termin: 'The event is in every calendar.',
+    fertig: 'Four systems, all up to date.',
+    hinweis: 'Tap a device to send something yourself. In the app, openany has to be running on both devices.',
+  },
+  // Beispielinhalte in den gezeichneten Geräten; kurz halten, die Felder sind schmal.
+  // Das Wort in Backticks markiert die Suche im PDF.
+  beispiel: {
+    notiz: [
+      'Pack the map',
+      'Check the stove',
+      'Ferry at 9:40',
+      'Ben has the tent',
+      'Buy coffee',
+      'Ben has the key',
+    ],
+    koepfe: [
+      'Camping in July',
+      'Links',
+      'July 2027',
+      'Board',
+      'Summer group',
+      'Messages',
+      'Camping',
+      'Booking.pdf',
+    ],
+    liste: [
+      'Book the ferry',
+      'Air the tent',
+      'Check the stove',
+      'Pack the map',
+      'Call Ben',
+      'Check the weather',
+    ],
+    netz: [
+      'Ferry',
+      'Tent',
+      'Stove',
+      'Map',
+      'Ben',
+      'Weather',
+    ],
+    termine: [
+      'Ferry',
+      'Tent',
+      'Camping',
+      'Garden',
+      'Vet',
+      'Post',
+    ],
+    board: [
+      'Ferry 9:40',
+      'Tent',
+      'Camping',
+      'Food',
+      'Hiking',
+      'Way back',
+    ],
+    chat: [
+      'Who is bringing the map?',
+      'Me! And the stove.',
+      'The ferry leaves at 9:40.',
+      'Then let’s meet at 9.',
+      'Photos are in the album',
+      'This will be good.',
+    ],
+    post: [
+      { von: 'Anna', text: 'See you Thursday!', weg: 'openany' },
+      { von: 'Ben', text: 'The tent is dry', weg: 'nearby' },
+      { von: 'Campsite', text: 'Your booking', weg: 'Email' },
+      { von: 'Choir', text: 'Rehearsal is off', weg: 'Matrix' },
+      { von: 'Carla', text: 'Photo from yesterday', weg: 'openany' },
+      { von: 'Club', text: 'Party invitation', weg: 'Email' },
+    ],
+    brief: [
+      'Hello,',
+      'thank you for your booking.',
+      'Your `pitch` is number 14',
+      'and right by the lake. You can',
+      'arrive from 2 pm.',
+      'Kind regards',
+    ],
+  },
   rundgangKnopf: 'Take the tour',
   rundgangLabel: 'Tour',
   sprung: {
@@ -92,7 +187,6 @@ export default {
   },
   rundgang: {
     notizen: {
-      augenbraue: 'Notes',
       titel: 'Write and connect your thoughts',
       abschnitte: [
         {
@@ -105,24 +199,16 @@ export default {
             '`#Tags` gather what belongs together',
             'Full-text search finds every word',
           ],
-          alt: [
-            'Note with a list, wikilinks, tags and tasks',
-          ],
         },
         {
           titel: 'See how everything connects',
           absaetze: [
             'The “Links” view shows your notes as a network. Pick a folder or a tag, and the matching notes appear.',
           ],
-          alt: [
-            'Note list with folders and notes, names blurred',
-            'Graph of links between notes, labels blurred',
-          ],
         },
       ],
     },
     kalender: {
-      augenbraue: 'Calendar',
       titel: 'Events for you and everyone you plan with',
       abschnitte: [
         {
@@ -137,18 +223,11 @@ export default {
             'Repeats such as “every 2 weeks on Tuesday, 5 times”',
             'On the phone: swipe sideways to change the month, swipe up to see the day’s events',
           ],
-          alt: [
-            'Month view with example events',
-          ],
         },
         {
           titel: 'Share calendars in hubs',
           absaetze: [
             'With “view”, members see your events; with “edit”, they add their own. Only you change the calendar itself.',
-          ],
-          alt: [
-            'Dialog for sharing a calendar in a hub',
-            'Hub with a shared folder, calendar, album and record',
           ],
         },
         {
@@ -164,7 +243,6 @@ export default {
       ],
     },
     hubs: {
-      augenbraue: 'Hubs',
       titel: 'Together, not side by side',
       abschnitte: [
         {
@@ -175,9 +253,6 @@ export default {
           punkte: [
             'Share folders, calendars, albums and records',
             'Per share: view or edit',
-          ],
-          alt: [
-            'Member list of a hub with search for inviting',
           ],
         },
         {
@@ -190,9 +265,6 @@ export default {
             'Embed shared pictures, notes and files as cards',
             'Simultaneous changes are merged',
           ],
-          alt: [
-            'Board with a drawn garden bed plan',
-          ],
         },
         {
           titel: 'Coordinate in the hub chat',
@@ -204,14 +276,10 @@ export default {
             'Pin important messages',
             'Notify members if you like',
           ],
-          alt: [
-            'Hub chat with three example messages',
-          ],
         },
       ],
     },
     nachrichten: {
-      augenbraue: 'Messages',
       titel: 'Every channel in one conversation list',
       abschnitte: [
         {
@@ -224,9 +292,6 @@ export default {
             'Nearby works without any server',
             'By conversation or by contact',
           ],
-          alt: [
-            'Message list with search and filters, partly blurred',
-          ],
         },
         {
           titel: 'Matrix: reach people without openany',
@@ -238,9 +303,6 @@ export default {
             'The history stays on the device',
             'The password is not stored',
           ],
-          alt: [
-            'Settings: connect a Matrix account',
-          ],
         },
         {
           titel: 'Email, with PGP if you want',
@@ -248,15 +310,10 @@ export default {
             'Your existing mailbox becomes the third channel in the list. The device talks to the mail server itself.',
             'Public OpenPGP keys belong to the contact: they arrive with emails by themselves and travel along with vCard and CardDAV. When you write encrypted to a new address, openany creates the contact right away.',
           ],
-          alt: [
-            'Settings: connect an email mailbox',
-            'Address book: PGP key on a contact',
-          ],
         },
       ],
     },
     mediathek: {
-      augenbraue: 'Storage',
       titel: 'Files, pictures and recordings in one place',
       abschnitte: [
         {
@@ -269,9 +326,6 @@ export default {
             'If a folder contains only photos, the app suggests moving it to Media as an album – only if you agree',
             'You decide per folder what is kept on just one device',
           ],
-          alt: [
-            'Storage overview with files, media and documents, one name blurred',
-          ],
         },
         {
           titel: 'Photos, videos and audio in albums',
@@ -282,9 +336,6 @@ export default {
             'Thumbnails are made on your device',
             'Location data kept if you want',
             'Stored encrypted',
-          ],
-          alt: [
-            'Album in Media with landscape pictures',
           ],
         },
         {
@@ -301,7 +352,6 @@ export default {
       ],
     },
     dokumente: {
-      augenbraue: 'Documents',
       titel: 'Paperwork you can search',
       abschnitte: [
         {
@@ -313,9 +363,6 @@ export default {
             'Search inside PDFs and office files',
             'Share records in hubs',
           ],
-          alt: [
-            'Documents with a list of records, private names blurred',
-          ],
         },
         {
           pille: 'Text recognition',
@@ -323,10 +370,6 @@ export default {
           absaetze: [
             'Take a photo of a letter and put it in a record. It becomes a PDF with an invisible text layer: search, highlight, copy.',
             'Recognition runs on your device. The image goes nowhere.',
-          ],
-          alt: [
-            'Notice that a photo is being converted',
-            'Photographed letter as a PDF, search highlights a word',
           ],
         },
         {
@@ -341,21 +384,20 @@ export default {
             'Letter, DIN 5008 layout',
             'Print version with a title page',
           ],
-          alt: [
-            'Dialog for creating a PDF with four versions',
-            'Note as a finished PDF in the viewer',
-          ],
         },
       ],
     },
   },
   versprechen: {
-    augenbraue: 'The promise',
     titel: 'Only you can read it.',
     text: 'Everything is encrypted on your device before it reaches the server. Hosted in Germany, without tracking and without data trading.',
+    schritte: [
+      { titel: 'What you see', text: 'Your note, just as you wrote it.' },
+      { titel: 'What your device turns it into', text: 'It encrypts the whole note, including the title. Only your devices have the key.' },
+      { titel: 'What reaches openany.de', text: 'Characters without meaning. No one there can read them.' },
+    ],
   },
   fragen: {
-    augenbraue: 'Questions',
     titel: 'Good to know',
     liste: [
       {
@@ -376,7 +418,6 @@ export default {
       },
     ],
   },
-  downloadsAugenbraue: 'Downloads',
   ios: {
     titel: 'iPhone and iPad',
     pille: 'In the works',

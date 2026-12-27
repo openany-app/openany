@@ -1,8 +1,6 @@
 export default {
   settings: {
     title: 'Paramètres',
-    subtitle: 'Gère ton compte et tes paramètres',
-    loadFailed: 'Erreur lors du chargement des paramètres',
   },
   design: {
     farbe: 'Couleur',
@@ -15,7 +13,7 @@ export default {
       grau: 'Gris',
     },
     title: 'Apparence',
-    description: 'L’aspect d’openany. Clair et sombre se changent dans l’en-tête de la page ou dans le menu – cela vaut pour les deux designs.',
+    description: 'L’aspect d’openany. Clair et sombre se changent dans l’en-tête de la page ou dans le menu – cela vaut pour tous les designs.',
     klar: {
       label: 'Net',
       hint: 'Angles plus marqués, surface calme sans motif, dans la couleur de ton choix.',
@@ -23,6 +21,10 @@ export default {
     flieder: {
       label: 'Lilas',
       hint: 'L’aspect ludique : lilas, angles arrondis, fond à motif.',
+    },
+    tinte: {
+      label: 'Encre',
+      hint: 'Caractères de livre, lignes fines au lieu de cadres, un repère jaune là où tu es.',
     },
     saveFailed: 'Impossible d’enregistrer le design',
   },
@@ -151,9 +153,7 @@ export default {
     deleteFailed: 'Erreur lors de la suppression du message.',
   },
   matrix: {
-    title: 'Compte Matrix',
     intro: 'Connecte un compte sur matrix.org ou un autre homeserver pour joindre aussi d’ici des personnes qui n’ont pas openany. Le compte se crée là-bas, pas ici.',
-    consent: 'Important : openany se connecte comme appareil distinct à ton compte Matrix et peut dès lors lire tous les nouveaux messages de ce compte — y compris ceux que tu écris ailleurs. Vers l’extérieur, tout reste chiffré. Tu peux couper la connexion à tout moment.',
     homeserver: 'Homeserver',
     user: 'Nom d’utilisateur',
     userPlaceholder: 'p. ex. tiffy',
@@ -161,13 +161,9 @@ export default {
     passwordHint: 'Reste verrouillé sur cet appareil et fait partie de la sauvegarde.',
     connect: 'Connecter',
     connected: 'Compte Matrix connecté.',
-    connectedAs: 'Connecté en tant que',
-    since: 'Depuis {wann}',
     disconnect: 'Couper la connexion',
-    disconnectConfirm: 'L’appareil sera déconnecté de ton homeserver. Les messages déjà reçus restent ici.',
     disconnected: 'Compte Matrix déconnecté.',
     disconnectedButDeviceRemains: 'Déconnecté — mais le homeserver était injoignable. Pense à déconnecter l’appareil « openany » dans ton programme Matrix.',
-    error: 'Ça n’a pas marché.',
   },
   konto: {
     loeschen: 'Supprimer le compte',

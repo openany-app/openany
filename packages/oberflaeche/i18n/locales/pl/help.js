@@ -343,7 +343,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Wygląd i język',
-          p1: 'W „Wygląd” wybierasz jeden z dwóch wyglądów: „Klarowny” z ostrzejszymi rogami i spokojnym tłem, w jednym z sześciu kolorów, albo „Liliowy” z zaokrąglonymi rogami i tłem we wzór. Oba są w wersji jasnej i ciemnej – to przełączasz niezależnie przełącznikiem w nagłówku lub w menu na telefonie. W „Język” ustawiasz, w jakim języku Openany do ciebie mówi: niemieckim, angielskim, hiszpańskim, francuskim, portugalskim, polskim lub ukraińskim. Dopóki nie wybierzesz, podąża za językiem urządzenia lub przeglądarki; jeśli go tu nie ma, Openany mówi po angielsku.',
+          p1: 'W „Wygląd” wybierasz jeden z trzech wyglądów: „Klarowny” z ostrzejszymi rogami i spokojnym tłem, w jednym z sześciu kolorów, „Liliowy” z zaokrąglonymi rogami i tłem we wzór albo „Atrament” z książkową czcionką i cienkimi liniami zamiast ramek. Wszystkie są w wersji jasnej i ciemnej – to przełączasz niezależnie przełącznikiem w nagłówku lub w menu na telefonie. W „Język” ustawiasz, w jakim języku Openany do ciebie mówi: niemieckim, angielskim, hiszpańskim, francuskim, portugalskim, polskim lub ukraińskim. Dopóki nie wybierzesz, podąża za językiem urządzenia lub przeglądarki; jeśli go tu nie ma, Openany mówi po angielsku.',
         },
         abgleich: {
           title: 'Synchronizacja z Openany',

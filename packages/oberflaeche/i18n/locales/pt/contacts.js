@@ -1,5 +1,4 @@
 export default {
-  title: 'Contactos',
   search: 'Pesquisar nomes',
   searchPlaceholder: 'Pesquisar nomes',
   noMatch: 'Nenhum contacto se chama «{suche}».',
@@ -10,7 +9,6 @@ export default {
   displayName: 'Nome',
   displayNamePlaceholder: 'Como a pessoa se chama nos contactos',
   linkedUser: 'Conta associada',
-  linkedUserNone: 'nenhuma conta associada',
   linkedUserHint: 'Apenas uma referência – não dá acesso a hubs nem a conteúdos.',
   noIdentifiers: 'ainda sem nenhuma via registada',
   moreChannels: 'Outras vias',

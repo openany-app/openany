@@ -242,20 +242,20 @@ async function abgleichen() {
       <p class="text-sm text-leise max-w-md">{{ t('app.projekte.keineHinweis') }}</p>
     </Willkommen>
 
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+    <div v-else class="hubs grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       <button
         v-for="p in projekte" :key="p.id" type="button"
-        class="text-left karte shadow-sm p-6 space-y-3 hover:border-marke hover:shadow-md transition-all cursor-pointer"
+        class="hub text-left karte shadow-sm p-6 space-y-3 hover:border-marke hover:shadow-md transition-all cursor-pointer"
         @click="ausListeOeffnen(p)"
       >
         <!-- Online: liegt (auch) auf openany.de. Ohne das Zeichen gleicht er nur vor Ort ab. -->
-        <div class="flex items-center gap-2">
+        <div class="hub-kopf flex items-center gap-2">
           <h3 class="flex-1 min-w-0 font-extrabold text-lg text-schrift truncate">{{ p.name }}</h3>
           <span v-if="!p.lokal" :title="t('app.projekte.ortServer')"
-            class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-marke/10 text-marke"
+            class="hub-schild shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-marke/10 text-marke"
           ><Cloud class="w-3 h-3" /> {{ t('app.projekte.online') }}</span>
           <span v-if="p.rolle === 'owner'"
-            class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+            class="hub-schild shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
           ><Crown class="w-3 h-3" /> {{ t('app.projekte.eigentuemer') }}</span>
         </div>
       </button>

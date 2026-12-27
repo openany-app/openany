@@ -1,7 +1,6 @@
 export default {
   zip: {
     vorbereiten: 'The ZIP is being prepared – the download starts as soon as it is ready.',
-    fehlgeschlagen: 'The ZIP could not be created.',
   },
   pdf: {
     kommentar: 'Comment',
@@ -34,7 +33,6 @@ export default {
     weiterBearbeiten: 'Keep editing',
     vorfassung: 'before editing',
     seite: 'Page',
-    von: 'of',
     kleiner: 'Zoom out',
     groesser: 'Zoom in',
     breite: 'Fit to width',
@@ -66,7 +64,6 @@ export default {
     keine: 'No camera found.',
     verboten: 'openany is not allowed to use the camera. Allow it in the system settings and try again.',
   },
-  finden: 'Find',
   aktionen: 'Actions',
   // Mehrfachauswahl in Listen (useAuswahl, AuswahlMenue, AuswahlKopf).
   auswahl: {
@@ -114,17 +111,9 @@ export default {
   trash: 'Trash',
   trashEmptyTitle: 'The trash is empty',
   download: 'Download',
-  share: 'Share',
-  yes: 'Yes',
-  no: 'No',
-  home: 'Home',
-  unexpectedError: 'An unexpected error occurred.',
   restoreFailed: 'Restore failed.',
   deleteFailed: 'Delete failed.',
   confirmForceDelete: 'Delete "{name}" forever? This cannot be undone.',
-  confirmMoveToTrash: 'Move "{name}" to trash?',
-  moveToTrashTitle: 'Move to trash?',
-  moveAction: 'Move',
   reallyDeleteTitle: 'Really delete?',
   confirmTitle: 'Are you sure?',
   howItWorks: 'How this area works',

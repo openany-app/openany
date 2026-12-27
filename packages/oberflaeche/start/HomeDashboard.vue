@@ -10,7 +10,7 @@ import { formatTime, getLocalDateString } from '@oberflaeche/shared/date';
 import { formatBytes } from '@oberflaeche/shared/format';
 import { DEFAULT_CALENDAR_COLOR } from '@oberflaeche/shared/calendarColors';
 import { ausgeblendetLesen } from '@oberflaeche/kalender/ausgeblendet';
-import { formatDateShort } from '@oberflaeche/shared/date';
+import { formatDateKurz } from '@oberflaeche/shared/date';
 import { passt } from '@oberflaeche/shared/textsuche';
 import {
   CalendarDays, FileText, HardDrive, Orbit, ArrowRight, Loader2,
@@ -123,16 +123,16 @@ const initialen = (name) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 
     <div v-else class="columns-1 md:columns-2 gap-px">
 
       <!-- Kalender: nächste Termine -->
-      <section v-if="show('calendar')" class="karte p-4 transition-colors mb-px break-inside-avoid">
+      <section v-if="show('calendar')" class="kachel karte p-4 transition-colors mb-px break-inside-avoid">
         <div class="flex items-center justify-between mb-2">
           <h2 class="flex items-center gap-2.5 font-extrabold text-schrift">
-            <span class="w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><CalendarDays class="w-4.5 h-4.5" /></span>
+            <span class="kachel-symbol w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><CalendarDays class="w-4.5 h-4.5" /></span>
             {{ t('home.dashboard.todayTitle') }}
           </h2>
-          <button type="button" @click="emit('oeffnen', '/calendar')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
+          <button type="button" @click="emit('oeffnen', '/calendar')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="kachel-pfeil w-3.5 h-3.5" /></button>
         </div>
         <p v-if="!heute.length" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noEventsToday') }}</p>
-        <ul v-else class="space-y-1">
+        <ul v-else class="kachel-liste space-y-1">
           <li v-for="e in heute" :key="e.id">
             <button type="button" @click="emit('oeffnen', terminZiel(e))"
               class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
@@ -145,13 +145,13 @@ const initialen = (name) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 
       </section>
 
       <!-- Adressbuch: Suchfeld, Anzahl, neuer Kontakt -->
-      <section v-if="show('contacts')" class="karte p-4 transition-colors mb-px break-inside-avoid">
+      <section v-if="show('contacts')" class="kachel karte p-4 transition-colors mb-px break-inside-avoid">
         <div class="flex items-center justify-between mb-2">
           <h2 class="flex items-center gap-2.5 font-extrabold text-schrift">
-            <span class="w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><Contact class="w-4.5 h-4.5" /></span>
+            <span class="kachel-symbol w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><Contact class="w-4.5 h-4.5" /></span>
             {{ t('home.dashboard.contactsTitle') }}
           </h2>
-          <button type="button" @click="emit('oeffnen', '/contacts')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
+          <button type="button" @click="emit('oeffnen', '/contacts')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="kachel-pfeil w-3.5 h-3.5" /></button>
         </div>
         <p v-if="data.contacts.total === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noContacts') }}</p>
         <!-- Namen erst, wenn man tippt: darunter die Treffer, Enter führt
@@ -189,37 +189,37 @@ const initialen = (name) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 
       </section>
 
       <!-- Notizen: zuletzt bearbeitet -->
-      <section v-if="show('notes')" class="karte p-4 transition-colors mb-px break-inside-avoid">
+      <section v-if="show('notes')" class="kachel karte p-4 transition-colors mb-px break-inside-avoid">
         <div class="flex items-center justify-between mb-2">
           <h2 class="flex items-center gap-2.5 font-extrabold text-schrift">
-            <span class="w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><FileText class="w-4.5 h-4.5" /></span>
+            <span class="kachel-symbol w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><FileText class="w-4.5 h-4.5" /></span>
             {{ t('home.dashboard.notesTitle') }}
           </h2>
-          <button type="button" @click="emit('oeffnen', '/notes')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
+          <button type="button" @click="emit('oeffnen', '/notes')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="kachel-pfeil w-3.5 h-3.5" /></button>
         </div>
         <p v-if="data.notes.length === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noNotes') }}</p>
-        <ul v-else class="space-y-1">
+        <ul v-else class="kachel-liste space-y-1">
           <li v-for="n in data.notes.slice(0, DREI)" :key="n.id">
             <button type="button" @click="emit('oeffnen', `/notes?note=${n.id}`)" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
               <FileText class="w-4 h-4 text-slate-400 shrink-0" />
               <span class="flex-1 min-w-0 text-sm font-bold text-schrift truncate">{{ n.title || t('home.dashboard.untitledNote') }}</span>
-              <span class="text-xs font-semibold text-slate-400 shrink-0">{{ formatDateShort(n.updated_at) }}</span>
+              <span class="text-xs font-semibold text-slate-400 shrink-0">{{ formatDateKurz(n.updated_at) }}</span>
             </button>
           </li>
         </ul>
       </section>
 
       <!-- Speicher: zuletzt geänderte Einträge -->
-      <section v-if="show('files')" class="karte p-4 transition-colors mb-px break-inside-avoid">
+      <section v-if="show('files')" class="kachel karte p-4 transition-colors mb-px break-inside-avoid">
         <div class="flex items-center justify-between mb-2">
           <h2 class="flex items-center gap-2.5 font-extrabold text-schrift">
-            <span class="w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><HardDrive class="w-4.5 h-4.5" /></span>
+            <span class="kachel-symbol w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><HardDrive class="w-4.5 h-4.5" /></span>
             {{ t('home.dashboard.storageTitle') }}
           </h2>
-          <button type="button" @click="emit('oeffnen', '/files')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
+          <button type="button" @click="emit('oeffnen', '/files')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="kachel-pfeil w-3.5 h-3.5" /></button>
         </div>
         <p v-if="data.files.length === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noFiles') }}</p>
-        <ul v-else class="space-y-1">
+        <ul v-else class="kachel-liste space-y-1">
           <li v-for="f in data.files.slice(0, DREI)" :key="f.id">
             <button type="button" @click="emit('oeffnen', dateiZiel(f))" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
               <component :is="zoneIcon(f.zone)" class="w-4 h-4 text-slate-400 shrink-0" />
@@ -231,24 +231,24 @@ const initialen = (name) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 
       </section>
 
       <!-- Nachrichten: Posteingang mit Ungelesen-Zähler -->
-      <section v-if="show('messages')" class="karte p-4 transition-colors mb-px break-inside-avoid">
+      <section v-if="show('messages')" class="kachel karte p-4 transition-colors mb-px break-inside-avoid">
         <div class="flex items-center justify-between mb-2">
           <h2 class="flex items-center gap-2.5 font-extrabold text-schrift">
-            <span class="w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><Mail class="w-4.5 h-4.5" /></span>
+            <span class="kachel-symbol w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><Mail class="w-4.5 h-4.5" /></span>
             {{ t('home.dashboard.messagesTitle') }}
             <span v-if="data.messages.unread > 0" class="px-1.5 py-0.5 text-[10px] font-extrabold bg-rose-500 text-white rounded-full leading-none">{{ t('home.dashboard.unreadCount', { count: data.messages.unread }) }}</span>
           </h2>
-          <button type="button" @click="emit('oeffnen', '/messages')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
+          <button type="button" @click="emit('oeffnen', '/messages')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="kachel-pfeil w-3.5 h-3.5" /></button>
         </div>
         <p v-if="data.messages.latest.length === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noMessages') }}</p>
-        <ul v-else class="space-y-1">
+        <ul v-else class="kachel-liste space-y-1">
           <li v-for="m in data.messages.latest" :key="m.id">
             <button type="button" @click="emit('oeffnen', '/messages')" class="w-full text-left flex items-start gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
               <span class="w-2 h-2 mt-1.5 rounded-full shrink-0" :class="m.read_at ? 'bg-transparent' : 'bg-rose-500'"></span>
               <span class="flex-1 min-w-0">
                 <span class="flex items-center gap-2 min-w-0">
                   <span class="flex-1 min-w-0 text-sm truncate" :class="m.read_at ? 'font-bold text-fliess' : 'font-extrabold text-schrift'">{{ senderName(m) }}</span>
-                  <span class="text-xs font-semibold text-slate-400 shrink-0">{{ formatDateShort(m.created_at) }}</span>
+                  <span class="text-xs font-semibold text-slate-400 shrink-0">{{ formatDateKurz(m.created_at) }}</span>
                 </span>
                 <span class="block text-xs text-leise truncate">{{ m.body }}</span>
               </span>
@@ -259,16 +259,16 @@ const initialen = (name) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 
 
 
       <!-- Projekte: Ungelesenes + Aktivität -->
-      <section v-if="show('projects')" class="karte p-4 transition-colors mb-px break-inside-avoid">
+      <section v-if="show('projects')" class="kachel karte p-4 transition-colors mb-px break-inside-avoid">
         <div class="flex items-center justify-between mb-2">
           <h2 class="flex items-center gap-2.5 font-extrabold text-schrift">
-            <span class="w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><Orbit class="w-4.5 h-4.5" /></span>
+            <span class="kachel-symbol w-9 h-9 rounded-xl bg-marke-leise text-marke flex items-center justify-center"><Orbit class="w-4.5 h-4.5" /></span>
             {{ t('home.dashboard.projectsTitle') }}
           </h2>
-          <button type="button" @click="emit('oeffnen', '/projects')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="w-3.5 h-3.5" /></button>
+          <button type="button" @click="emit('oeffnen', '/projects')" class="flex items-center gap-1 text-xs font-bold text-marke hover:underline">{{ t('home.dashboard.showAll') }} <ArrowRight class="kachel-pfeil w-3.5 h-3.5" /></button>
         </div>
         <p v-if="data.projects.length === 0" class="py-3 text-center text-sm text-slate-400">{{ t('home.dashboard.noProjects') }}</p>
-        <ul v-else class="space-y-1">
+        <ul v-else class="kachel-liste space-y-1">
           <li v-for="p in data.projects.slice(0, DREI)" :key="p.id">
             <button type="button" @click="emit('oeffnen', `/projects/${p.id}`)" class="w-full text-left flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
               <span class="flex-1 min-w-0 text-sm font-bold text-schrift truncate">{{ p.name }}</span>

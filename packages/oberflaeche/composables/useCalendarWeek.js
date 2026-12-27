@@ -14,6 +14,18 @@ const TAG_MINUTEN = 24 * 60;
 // Erinnerung wäre sonst ein Strich, den man nicht treffen kann.
 const MINDESTDAUER = 30;
 
+// Wo ein Eintrag auf der Achse endet: bei seiner Endzeit, mindestens aber so
+// weit unten, wie er gezeichnet wird. Sonst läge der nächste darauf.
+const endeAufAchse = (e) => Math.max(e.bisMinute, e.vonMinute + MINDESTDAUER);
+
+// Versetzte Einträge: Wer weniger als so viele Minuten nach einem anderen
+// beginnt, würde dessen Titel verdecken und wird deshalb mitgezählt.
+const TITELHOEHE = 20;
+// Um so viele Pixel rückt jede Stufe ein, höchstens so oft -- sonst bliebe
+// vom Titel nichts.
+const EINZUG_PX = 7;
+const STUFEN = 3;
+
 // Die Achse trägt den GANZEN Tag, 0 bis 24 Uhr. Sichtbar ist davon ein
 // Ausschnitt; die Ansicht startet bei 7 Uhr und lässt scrollen (siehe
 // CalendarWeekGrid).
@@ -70,56 +82,80 @@ function eintraegeAusTerminen(events, sichtbareKalender) {
   return liste;
 }
 
-// Überlappende Einträge eines Tages nebeneinanderstellen: Wer sich zeitlich
-// berührt, teilt sich die Breite; wer allein steht, bekommt sie ganz. Die
-// Spaltenzahl gilt für den ganzen Block überlappender Einträge, nicht je
-// Eintrag – sonst wären zwei Termine derselben Stunde verschieden breit.
-function verteileAufSpalten(eintraege) {
+// Einträge eines Tages in Blöcke teilen: Wer sich zeitlich berührt, gehört
+// zusammen; wer allein steht, bildet seinen eigenen Block.
+function inBloecke(eintraege) {
   const sortiert = [...eintraege].sort(
     (a, b) => a.vonMinute - b.vonMinute || b.bisMinute - a.bisMinute,
   );
 
-  const ergebnis = [];
-  let block = [];      // die gerade offene Gruppe sich berührender Einträge
-  let spaltenEnde = []; // Endminute je Spalte innerhalb des Blocks
+  const bloecke = [];
   let blockEnde = -1;
-
-  const blockAbschliessen = () => {
-    for (const e of block) e.spaltenZahl = spaltenEnde.length;
-    block = [];
-    spaltenEnde = [];
-    blockEnde = -1;
-  };
-
   for (const e of sortiert) {
-    if (block.length && e.vonMinute >= blockEnde) blockAbschliessen();
+    if (e.vonMinute >= blockEnde) bloecke.push([]);
+    bloecke.at(-1).push(e);
+    blockEnde = Math.max(blockEnde, endeAufAchse(e));
+  }
+  return bloecke;
+}
 
+// Nebeneinander: Die Einträge eines Blocks teilen sich die Breite. Die
+// Spaltenzahl gilt für den ganzen Block, nicht je Eintrag – sonst wären zwei
+// Termine derselben Stunde verschieden breit.
+function nebeneinander(block) {
+  const spaltenEnde = []; // Endminute je Spalte
+  const platziert = block.map((e) => {
     let spalte = spaltenEnde.findIndex((ende) => ende <= e.vonMinute);
-    if (spalte === -1) {
-      spaltenEnde.push(e.bisMinute);
-      spalte = spaltenEnde.length - 1;
-    } else {
-      spaltenEnde[spalte] = e.bisMinute;
-    }
+    if (spalte === -1) spalte = spaltenEnde.length;
+    spaltenEnde[spalte] = endeAufAchse(e);
+    return { ...e, spalte };
+  });
+  const breite = 100 / spaltenEnde.length;
+  return platziert.map((e) => ({ ...e, left: e.spalte * breite, width: breite, einzug: 0, weitere: 0 }));
+}
 
-    const platziert = { ...e, spalte, spaltenZahl: 1 };
-    block.push(platziert);
-    ergebnis.push(platziert);
-    blockEnde = Math.max(blockEnde, e.bisMinute);
+// Versetzt: Jeder Eintrag nimmt die volle Breite, ein späterer liegt
+// eingerückt über dem früheren. Was (fast) gleichzeitig beginnt, wird zu einem
+// Eintrag mit dem Titel des längsten; `weitere` zählt die übrigen.
+function versetzt(block) {
+  const gruppen = [];
+  for (const e of block) {
+    const letzte = gruppen.at(-1);
+    if (letzte && e.vonMinute < letzte[0].vonMinute + TITELHOEHE) letzte.push(e);
+    else gruppen.push([e]);
   }
 
-  if (block.length) blockAbschliessen();
-
-  return ergebnis;
+  const stufenEnde = []; // Endminute je Stufe
+  return gruppen.map((gruppe) => {
+    const laengster = gruppe.reduce((a, b) => (b.bisMinute - b.vonMinute > a.bisMinute - a.vonMinute ? b : a));
+    const eintrag = {
+      ...laengster,
+      vonMinute: gruppe[0].vonMinute,
+      bisMinute: Math.max(...gruppe.map((e) => e.bisMinute)),
+      weitere: gruppe.length - 1,
+    };
+    let stufe = stufenEnde.findIndex((ende) => ende <= eintrag.vonMinute);
+    if (stufe === -1) stufe = stufenEnde.length;
+    stufenEnde[stufe] = Math.max(...gruppe.map(endeAufAchse));
+    return { ...eintrag, left: 0, width: 100, einzug: Math.min(stufe, STUFEN) * EINZUG_PX };
+  });
 }
+
+// Nebeneinander, solange der Platz reicht, sonst versetzt.
+const verteile = (eintraege, hoechstens) => inBloecke(eintraege).flatMap((block) => {
+  const reihe = nebeneinander(block);
+  return Math.max(...reihe.map((e) => e.spalte)) < hoechstens ? reihe : versetzt(block);
+});
 
 /**
  * @param focusedDate       ref<Date>   – irgendein Tag der gezeigten Woche
  * @param events            ref<Array>  – eigene Termine (roh, mit RRULE)
  * @param visibleCalendarIds ref<Set>   – sichtbare eigene Kalender
  * @param ansicht           ref<String> – 'week' oder 'day'
+ * @param nebeneinanderMax  ref<Number> – so viele Einträge passen in der Woche
+ *                          lesbar nebeneinander in einen Tag
  */
-export function useCalendarWeek(focusedDate, events, visibleCalendarIds, ansicht = ref('week')) {
+export function useCalendarWeek(focusedDate, events, visibleCalendarIds, ansicht = ref('week'), nebeneinanderMax = ref(Infinity)) {
   // Die sieben Tage der Woche, beginnend am Montag -- in der Tagesansicht
   // nur der eine Tag; alles Weitere rechnet gleich.
   const weekDays = computed(() => {
@@ -179,21 +215,19 @@ export function useCalendarWeek(focusedDate, events, visibleCalendarIds, ansicht
     const { start, end } = hourRange.value;
     const fensterVon = start * 60;
     const fensterMinuten = (end - start) * 60;
+    // Die Tagesansicht zeigt immer jeden einzeln: Dorthin führt, was in der
+    // Woche nur mitgezählt wird.
+    const hoechstens = ansicht.value === 'day' ? Infinity : nebeneinanderMax.value;
     const map = new Map();
 
     for (const tag of tagesSchluessel.value) {
       const desTages = zeitgebunden.value.filter((e) => e.startTag === tag);
 
-      map.set(tag, verteileAufSpalten(desTages).map((e) => {
-        const dauer = Math.max(e.bisMinute - e.vonMinute, MINDESTDAUER);
-        return {
-          ...e,
-          top: ((e.vonMinute - fensterVon) / fensterMinuten) * 100,
-          height: (dauer / fensterMinuten) * 100,
-          left: (e.spalte / e.spaltenZahl) * 100,
-          width: (1 / e.spaltenZahl) * 100,
-        };
-      }));
+      map.set(tag, verteile(desTages, hoechstens).map((e) => ({
+        ...e,
+        top: ((e.vonMinute - fensterVon) / fensterMinuten) * 100,
+        height: ((endeAufAchse(e) - e.vonMinute) / fensterMinuten) * 100,
+      })));
     }
 
     return map;

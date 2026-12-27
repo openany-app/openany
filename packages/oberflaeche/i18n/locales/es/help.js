@@ -343,7 +343,7 @@ export default {
       subs: {
         spracheDesign: {
           title: 'Apariencia e idioma',
-          p1: 'En «Apariencia» eliges entre dos diseños: «Nítido», con esquinas más marcadas y superficie tranquila, en uno de seis colores, o «Lila», con esquinas redondeadas y fondo con patrón. Ambos existen en claro y oscuro; eso lo cambias por separado con el interruptor de la cabecera o del menú del móvil. En «Idioma» eliges en qué idioma te habla Openany: alemán, inglés, español, francés, portugués, polaco o ucraniano. Mientras no elijas, sigue el idioma de tu dispositivo o navegador; si no está disponible, Openany habla inglés.',
+          p1: 'En «Apariencia» eliges entre tres diseños: «Nítido», con esquinas más marcadas y superficie tranquila, en uno de seis colores, «Lila», con esquinas redondeadas y fondo con patrón, o «Tinta», con letra de libro y líneas finas en vez de recuadros. Todos existen en claro y oscuro; eso lo cambias por separado con el interruptor de la cabecera o del menú del móvil. En «Idioma» eliges en qué idioma te habla Openany: alemán, inglés, español, francés, portugués, polaco o ucraniano. Mientras no elijas, sigue el idioma de tu dispositivo o navegador; si no está disponible, Openany habla inglés.',
         },
         abgleich: {
           title: 'Sincronizar con Openany',

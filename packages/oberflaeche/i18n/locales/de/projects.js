@@ -4,7 +4,6 @@ export default {
     noAccess: 'Kein Zugriff auf diesen Hub.',
     loadError: 'Hub konnte nicht geladen werden.',
     backToList: 'Zurück zur Hub-Liste',
-    defaultDescription: 'Gemeinsamer Arbeitsbereich',
     tabs: {
       contents: 'Elemente',
       chat: 'Chat',
@@ -13,7 +12,6 @@ export default {
     },
     editTitle: 'Hub bearbeiten',
     namePlaceholder: 'Hub-Name',
-    descriptionPlaceholder: 'Beschreibung (optional)',
     saveError: 'Speichern fehlgeschlagen.',
     deleteError: 'Löschen fehlgeschlagen.',
     deleteTitle: 'Hub „{name}" löschen?',
@@ -51,7 +49,6 @@ export default {
       album: 'Album',
       photo: 'Bild',
     },
-    noteGone: 'Die Freigabe zu diesem Inhalt gibt es nicht mehr.',
     suggestHint: 'Verlinken',
   },
   members: {
@@ -76,7 +73,6 @@ export default {
     roleFailed: 'Die Rolle konnte nicht geändert werden.',
     inviteLabel: 'Mitglied einladen',
     searchPlaceholder: 'Nach Name suchen…',
-    remove: 'Entfernen',
     joinedSince: 'dabei seit {date}',
     me: '(ich)',
     ownerBadge: 'Owner',

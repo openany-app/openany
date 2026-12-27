@@ -1,8 +1,6 @@
 export default {
   settings: {
     title: 'Definições',
-    subtitle: 'Gere a tua conta e as tuas definições',
-    loadFailed: 'Erro ao carregar as definições',
   },
   design: {
     farbe: 'Cor',
@@ -15,7 +13,7 @@ export default {
       grau: 'Cinzento',
     },
     title: 'Aspeto',
-    description: 'Como o openany se apresenta. Claro e escuro mudam-se no cabeçalho da página ou no menu – vale para ambos os designs.',
+    description: 'Como o openany se apresenta. Claro e escuro mudam-se no cabeçalho da página ou no menu – vale para todos os designs.',
     klar: {
       label: 'Nítido',
       hint: 'Cantos mais marcados, superfície calma sem padrão, na cor que escolheres.',
@@ -23,6 +21,10 @@ export default {
     flieder: {
       label: 'Lilás',
       hint: 'O aspeto divertido: lilás, cantos arredondados, fundo com padrão.',
+    },
+    tinte: {
+      label: 'Tinta',
+      hint: 'Letra de livro, linhas finas em vez de caixas, marcado a amarelo onde estás.',
     },
     saveFailed: 'Não foi possível guardar o design',
   },
@@ -151,9 +153,7 @@ export default {
     deleteFailed: 'Erro ao eliminar a mensagem.',
   },
   matrix: {
-    title: 'Conta Matrix',
     intro: 'Liga uma conta do matrix.org ou de outro homeserver para chegar, a partir daqui, também a pessoas que não têm openany. A conta cria-se lá, não aqui.',
-    consent: 'Importante: o openany inicia sessão como dispositivo próprio na tua conta Matrix e a partir daí pode ler todas as mensagens novas dessa conta — também as que escreves noutro lado. Para fora, tudo continua cifrado. Podes desligar a ligação a qualquer momento.',
     homeserver: 'Homeserver',
     user: 'Nome de utilizador',
     userPlaceholder: 'p. ex. tiffy',
@@ -161,13 +161,9 @@ export default {
     passwordHint: 'Fica trancada neste dispositivo e vai na cópia de segurança.',
     connect: 'Ligar',
     connected: 'Conta Matrix ligada.',
-    connectedAs: 'Ligado como',
-    since: 'Desde {wann}',
     disconnect: 'Desligar',
-    disconnectConfirm: 'O dispositivo terminará sessão no teu homeserver. As mensagens já recebidas ficam aqui.',
     disconnected: 'Conta Matrix desligada.',
     disconnectedButDeviceRemains: 'Desligada — mas o homeserver não estava acessível. Quando puderes, termina a sessão do dispositivo «openany» no teu programa Matrix.',
-    error: 'Não funcionou.',
   },
   konto: {
     loeschen: 'Eliminar conta',

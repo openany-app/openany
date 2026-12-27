@@ -9,14 +9,10 @@ export default {
     projects: { label: 'Huby' },
   },
   header: {
-    greeting: 'Cześć, {name}',
-    logout: 'Wyloguj się',
     themeAuto: 'Automatycznie',
     themeLight: 'Jasny',
     themeDark: 'Ciemny',
     themeLabel: 'Motyw: {mode}',
-    themeAutoShort: 'Auto',
-    newMessageFrom: 'Nowa wiadomość od {name}',
     home: 'Do strony głównej',
     messages: 'Wiadomości',
     settings: 'Ustawienia',
@@ -24,10 +20,6 @@ export default {
   footer: {
     menu: 'Menu',
     help: 'Pomoc',
-    about: 'O Openany',
     imprint: 'Nota prawna',
-    terms: 'Warunki korzystania',
-    privacy: 'Prywatność',
-    contact: 'Kontakt',
   },
 };

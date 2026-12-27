@@ -4,7 +4,6 @@ export default {
     noAccess: "You don't have access to this hub.",
     loadError: 'Could not load hub.',
     backToList: 'Back to hub list',
-    defaultDescription: 'Shared workspace',
     tabs: {
       contents: 'Items',
       chat: 'Chat',
@@ -13,7 +12,6 @@ export default {
     },
     editTitle: 'Edit hub',
     namePlaceholder: 'Hub name',
-    descriptionPlaceholder: 'Description (optional)',
     saveError: 'Save failed.',
     deleteError: 'Delete failed.',
     deleteTitle: 'Delete hub "{name}"?',
@@ -51,7 +49,6 @@ export default {
       album: 'Album',
       photo: 'Image',
     },
-    noteGone: 'The share for this content no longer exists.',
     suggestHint: 'Insert link',
   },
   members: {
@@ -73,7 +70,6 @@ export default {
     roleFailed: 'The role could not be changed.',
     inviteLabel: 'Invite member',
     searchPlaceholder: 'Search by name…',
-    remove: 'Remove',
     joinedSince: 'joined {date}',
     me: '(you)',
     ownerBadge: 'Owner',

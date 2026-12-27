@@ -141,7 +141,9 @@ const isSyncing = ref(false);
 const isImporting = ref(false);
 
 const { calendarGrid, gridEventsMap } = useCalendarGrid(focusedDate, events, visibleCalendarIds);
-const { weekDays, hours, allDayMap, timedMap } = useCalendarWeek(focusedDate, events, visibleCalendarIds, viewMode);
+// Meldet das Wochenraster nach seiner Breite.
+const nebeneinanderMax = ref(Infinity);
+const { weekDays, hours, allDayMap, timedMap } = useCalendarWeek(focusedDate, events, visibleCalendarIds, viewMode, nebeneinanderMax);
 
 const monatJahr = computed(() => `${MONTH_NAMES[focusedDate.value.getMonth()]} ${focusedDate.value.getFullYear()}`);
 // In der Tagesansicht das ganze Datum: „Sonntag, 1. November 2026“.
@@ -209,10 +211,12 @@ function monatWechseln(delta) {
 // Monat, breit die Tagesansicht.
 function mehrZeigen(tag) {
   if (schmal.value) teilen(tag);
-  else {
-    focusedDate.value = new Date(tag);
-    setViewMode('day');
-  }
+  else tagZeigen(tag);
+}
+
+function tagZeigen(tag) {
+  focusedDate.value = new Date(tag);
+  setViewMode('day');
 }
 
 const tagesTermine = computed(() => (gridEventsMap.value.get(gewaehltString.value) || []).filter(Boolean));
@@ -513,7 +517,7 @@ async function deleteEvent(event) {
       -->
       <!-- Monat und Jahr links, die Bedienelemente bleiben rechts. -->
       <div class="flex-1 flex items-center justify-end gap-1.5 sm:gap-3 min-w-0">
-        <span class="md:hidden mr-auto px-1 text-sm font-extrabold text-schrift truncate min-w-0">{{ viewMode === 'day' ? tagVoll : monatJahr }}</span>
+        <span class="kalender-titel md:hidden mr-auto px-1 text-sm font-extrabold text-schrift truncate min-w-0">{{ viewMode === 'day' ? tagVoll : monatJahr }}</span>
         <div class="hidden md:flex items-center h-8 bg-auflage rounded-xl p-0.5 sm:p-1 border border-slate-200/60 dark:border-slate-700 min-w-0">
           <button @click="changeFocus(-1)" :aria-label="t('common.previous')" class="p-0.5 sm:p-1 hover:bg-white dark:hover:bg-slate-900 rounded-xl text-fliess shrink-0"><ChevronLeft class="w-4 h-4" /></button>
           <span class="px-4 text-xs font-extrabold text-schrift text-center min-w-[150px] truncate">{{ viewHeaderLabel }}</span>
@@ -522,17 +526,17 @@ async function deleteEvent(event) {
 
         <!-- Monat/Woche: zwei Knöpfe statt eines Umschalters, damit die
              gezeigte Auflösung ablesbar ist, ohne sie zu betätigen. -->
-        <div class="flex items-center h-8 bg-auflage rounded-xl p-0.5 sm:p-1 border border-slate-200/60 dark:border-slate-700 shrink-0">
+        <div class="kalender-wahl flex items-center h-8 bg-auflage rounded-xl p-0.5 sm:p-1 border border-slate-200/60 dark:border-slate-700 shrink-0">
           <button v-for="modus in ANSICHTEN" :key="modus" @click="setViewMode(modus)"
             class="px-1.5 sm:px-3 h-6 text-xs font-extrabold rounded-lg"
             :class="viewMode === modus
-              ? 'bg-flaeche text-marke shadow-sm'
+              ? 'wahl-an bg-flaeche text-marke shadow-sm'
               : 'text-leise'">
             {{ t(ANSICHT_TEXT[modus]) }}
           </button>
         </div>
 
-        <button @click="isSidebarOpen = !isSidebarOpen" :title="t('calendar.calendar.calendars')" class="flex items-center justify-center h-8 gap-1.5 px-2 sm:px-3.5 py-1.5 border border-linie bg-flaeche text-fliess text-sm font-bold rounded-xl shadow-sm hover:bg-auflage shrink-0" :class="isSidebarOpen ? 'ring-2 ring-marke' : ''"><CalendarDays class="w-4 h-4 shrink-0" /> <span class="hidden sm:inline">{{ t('calendar.calendar.calendars') }}</span></button>
+        <button @click="isSidebarOpen = !isSidebarOpen" :title="t('calendar.calendar.calendars')" class="flex items-center justify-center h-8 gap-1.5 px-2 sm:px-3.5 py-1.5 border border-linie bg-flaeche text-fliess text-sm font-bold rounded-xl shadow-sm hover:bg-auflage shrink-0 kopf-knopf" :class="isSidebarOpen ? 'ring-2 ring-marke' : ''"><CalendarDays class="w-4 h-4 shrink-0" /> <span class="hidden sm:inline">{{ t('calendar.calendar.calendars') }}</span></button>
         <BaseButton @click="openAdd(istGeteilt ? gewaehltString : '')" :title="t('calendar.calendar.newEvent')" variant="secondary" class="shrink-0" groesse="kopf"><Plus class="w-4 h-4 shrink-0" /> <span class="hidden sm:inline">{{ t('calendar.calendar.newEvent') }}</span></BaseButton>
       </div>
     </ModuleHeader>
@@ -577,6 +581,8 @@ async function deleteEvent(event) {
       @add="openAdd"
       @open="openDetail"
       @open-day="openAdd"
+      @mehr="tagZeigen"
+      @platz="nebeneinanderMax = $event"
     />
     <template v-else>
       <div ref="monatFlaeche" class="max-md:touch-none">

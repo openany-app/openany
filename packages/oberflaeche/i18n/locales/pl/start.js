@@ -6,16 +6,7 @@ export default {
   unterzeile: 'Wszystko należy do ciebie, tylko ty możesz to przeczytać – i działa nawet bez serwera i bez hasła. Bez śledzenia, bez profili.',
   ladenFuer: 'Pobierz na {system}',
   alleDownloads: 'Wszystkie pliki',
-  iosFolgt: 'openany na iPhone’a i iPada jest w przygotowaniu.',
   merkmale: {
-    verschluesselt: {
-      titel: 'Tylko ty możesz to przeczytać',
-      text: 'Wszystko jest szyfrowane na twoim urządzeniu, zanim trafi na serwer. Na serwerze nikt nie może czytać twoich treści – nawet openany.',
-    },
-    geraet: {
-      titel: 'Najpierw na twoim urządzeniu',
-      text: 'openany działa bez internetu i bez konta. Twoje urządzenia synchronizują się bezpośrednio w tej samej sieci Wi-Fi, zupełnie bez serwera. Synchronizacja przez openany.de to propozycja, nie obowiązek.',
-    },
     alles: {
       titel: 'Wszystko w jednym miejscu',
       text: 'Połączone notatki, kalendarz, kontakty, pliki, zdjęcia i dokumenty – do tego wiadomości przez openany, Matrix i twoją własną skrzynkę pocztową, w razie potrzeby z PGP. W jednej aplikacji zamiast dziesięciu.',
@@ -39,13 +30,12 @@ export default {
     },
     frei: {
       titel: 'Twoje dane to nie model biznesowy',
-      text: 'Bez śledzenia, bez profili, bez sprzedaży danych. Na start każde konto ma 100 MB miejsca na openany.de.',
+      text: 'Bez śledzenia, bez profili, bez sprzedaży danych. openany działa też bez internetu i bez konta; synchronizacja przez openany.de to propozycja, nie obowiązek. Konto ma na start 100 MB miejsca.',
     },
   },
   downloadsTitel: 'openany na twoje urządzenie',
   version: 'Wersja {version}',
   empfohlen: 'Na twoje urządzenie',
-  beiGithub: 'Pliki są przechowywane w serwisie GitHub.',
   keineListe: 'Nie można teraz wczytać aktualnej listy.',
   dateien: {
     apk: 'Pobierz APK',
@@ -74,11 +64,116 @@ export default {
     nurDeutsch: 'Ten tekst obowiązuje tylko w wersji niemieckiej.',
     fehler: 'Nie można teraz wczytać tekstu. Spróbuj później.',
   },
-  plattformen: 'Na Androida, Windows, macOS i Linuksa. iPhone i iPad są w przygotowaniu.',
-  kopfAlt: [
-    'Ekran startowy aplikacji z dzisiejszym dniem, książką adresową, notatkami, pamięcią i hubami',
-    'Album w sekcji Multimedia z krajobrazami',
-  ],
+  weg: {
+    titel: 'Tak działają szyfrowanie i zero knowledge',
+    text: 'Zero knowledge oznacza: serwer przechowuje twoje treści, ale nie może ich odczytać.',
+    label: 'Droga notatki',
+    schreiben: 'Piszesz na telefonie.',
+    verschluesseln: 'Szyfrowanie następuje, zanim cokolwiek opuści urządzenie.',
+    server: 'Tak to wygląda na serwerze.',
+    schluessel: 'Klucz mają tylko twoje urządzenia.',
+    lesbar: 'Na twoim tablecie wszystko znów można przeczytać.',
+    direkt: 'Bez internetu idzie prosto przez Wi-Fi, tak samo zaszyfrowane.',
+    ohneServer: 'Serwer nic o tym nie wie.',
+    serverDa: 'Serwer',
+    serverWeg: 'nieosiągalny',
+    wlan: 'w tej samej sieci Wi-Fi',
+    internet: 'Internet',
+    feld: 'Napisz coś',
+    losschicken: 'Wyślij',
+    anhalten: 'Zatrzymaj',
+    abspielen: 'Odtwórz',
+    hinweis: 'Szyfrowanie dzieje się tu naprawdę, w twojej przeglądarce. Nic nie jest wysyłane.',
+  },
+  tausch: {
+    titel: 'Z Maca na telefon z Androidem – i z powrotem',
+    text: 'openany działa na Androidzie, Windows, macOS i Linuksie. W tej samej sieci Wi-Fi lub hotspocie zdjęcia, pliki, notatki i terminy przechodzą bezpośrednio z urządzenia na urządzenie, bez kabla, bez chmury i bez konta. Poza domem openany.de na życzenie dba o aktualność notatek, terminów i kontaktów.',
+    losschicken: 'Wyślij z tego urządzenia: {geraet}',
+    foto: 'Zdjęcie szybko trafia na wszystkie urządzenia.',
+    pdf: 'PDF też.',
+    notiz: 'Notatkę piszesz dalej na dowolnym urządzeniu.',
+    termin: 'Termin jest w każdym kalendarzu.',
+    fertig: 'Cztery systemy, wszystko aktualne.',
+    hinweis: 'Dotknij urządzenia i wyślij coś. W aplikacji openany musi działać na obu urządzeniach.',
+  },
+  // Beispielinhalte in den gezeichneten Geräten; kurz halten, die Felder sind schmal.
+  // Das Wort in Backticks markiert die Suche im PDF.
+  beispiel: {
+    notiz: [
+      'Spakować mapę',
+      'Sprawdzić palnik',
+      'Prom o 9:40',
+      'Ben ma namiot',
+      'Kupić kawę',
+      'Ben ma klucz',
+    ],
+    koepfe: [
+      'Biwak w lipcu',
+      'Powiązania',
+      'Lipiec 2027',
+      'Board',
+      'Letnia grupa',
+      'Wiadomości',
+      'Biwak',
+      'Rezerwacja.pdf',
+    ],
+    liste: [
+      'Zarezerwować prom',
+      'Wywietrzyć namiot',
+      'Sprawdzić palnik',
+      'Spakować mapę',
+      'Zadzwonić do Bena',
+      'Sprawdzić pogodę',
+    ],
+    netz: [
+      'Prom',
+      'Namiot',
+      'Palnik',
+      'Mapa',
+      'Ben',
+      'Pogoda',
+    ],
+    termine: [
+      'Prom',
+      'Obóz',
+      'Biwak',
+      'Ogród',
+      'Kino',
+      'Targ',
+    ],
+    board: [
+      'Prom 9:40',
+      'Namiot',
+      'Biwak',
+      'Jedzenie',
+      'Wędrówka',
+      'Powrót',
+    ],
+    chat: [
+      'Kto bierze mapę?',
+      'Ja! I palnik.',
+      'Prom odpływa o 9:40.',
+      'To spotkajmy się o 9.',
+      'Zdjęcia są w albumie',
+      'Będzie dobrze.',
+    ],
+    post: [
+      { von: 'Anna', text: 'Do czwartku!', weg: 'openany' },
+      { von: 'Ben', text: 'Namiot jest suchy', weg: 'w pobliżu' },
+      { von: 'Kemping', text: 'Państwa rezerwacja', weg: 'E-mail' },
+      { von: 'Chór', text: 'Próba odwołana', weg: 'Matrix' },
+      { von: 'Carla', text: 'Zdjęcie z wczoraj', weg: 'openany' },
+      { von: 'Klub', text: 'Zaproszenie na festyn', weg: 'E-mail' },
+    ],
+    brief: [
+      'Dzień dobry,',
+      'dziękujemy za rezerwację.',
+      'Państwa `miejsce` ma numer 14',
+      'i leży nad samym jeziorem.',
+      'Przyjazd możliwy od godz. 14.',
+      'Z poważaniem',
+    ],
+  },
   rundgangKnopf: 'Zobacz przewodnik',
   rundgangLabel: 'Przewodnik',
   sprung: {
@@ -92,7 +187,6 @@ export default {
   },
   rundgang: {
     notizen: {
-      augenbraue: 'Notatki',
       titel: 'Pisz i łącz swoje myśli',
       abschnitte: [
         {
@@ -105,24 +199,16 @@ export default {
             '`#Tagi` zbierają to, co do siebie pasuje',
             'Wyszukiwanie pełnotekstowe znajdzie każde słowo',
           ],
-          alt: [
-            'Notatka z listą, wikilinkami, tagami i zadaniami',
-          ],
         },
         {
           titel: 'Zobacz, jak wszystko się łączy',
           absaetze: [
             'Widok „Powiązania” pokazuje twoje notatki jako sieć. Wybierz teczkę albo tag, a pojawią się pasujące notatki.',
           ],
-          alt: [
-            'Lista notatek z teczkami i notatkami, nazwy rozmyte',
-            'Graf powiązań między notatkami, etykiety rozmyte',
-          ],
         },
       ],
     },
     kalender: {
-      augenbraue: 'Kalendarz',
       titel: 'Terminy dla ciebie i dla wszystkich, z którymi planujesz',
       abschnitte: [
         {
@@ -137,18 +223,11 @@ export default {
             'Powtórzenia, np. „co 2 tygodnie we wtorek, 5 razy”',
             'Na telefonie: przesuń w bok, aby zmienić miesiąc; przesuń w górę, aby zobaczyć wydarzenia dnia',
           ],
-          alt: [
-            'Widok miesiąca z przykładowymi terminami',
-          ],
         },
         {
           titel: 'Udostępniaj kalendarze w hubach',
           absaetze: [
             'Z prawem „podgląd” członkowie widzą twoje terminy, z prawem „edycja” sami je dodają. Sam kalendarz zmieniasz tylko ty.',
-          ],
-          alt: [
-            'Okno udostępniania kalendarza w hubie',
-            'Hub z udostępnioną teczką, kalendarzem, albumem i aktami',
           ],
         },
         {
@@ -164,7 +243,6 @@ export default {
       ],
     },
     hubs: {
-      augenbraue: 'Huby',
       titel: 'Razem, a nie obok siebie',
       abschnitte: [
         {
@@ -175,9 +253,6 @@ export default {
           punkte: [
             'Udostępniaj teczki, kalendarze, albumy i akta',
             'Przy każdym udostępnieniu: podgląd lub edycja',
-          ],
-          alt: [
-            'Lista członków hubu z wyszukiwaniem do zapraszania',
           ],
         },
         {
@@ -190,9 +265,6 @@ export default {
             'Udostępnione obrazy, notatki i pliki jako karty',
             'Równoczesne zmiany są scalane',
           ],
-          alt: [
-            'Board z narysowanym planem grządek',
-          ],
         },
         {
           titel: 'Ustalenia na czacie hubu',
@@ -204,14 +276,10 @@ export default {
             'Przypinanie ważnych wiadomości',
             'Powiadamianie członków na życzenie',
           ],
-          alt: [
-            'Czat hubu z trzema przykładowymi wiadomościami',
-          ],
         },
       ],
     },
     nachrichten: {
-      augenbraue: 'Wiadomości',
       titel: 'Wszystkie kanały na jednej liście',
       abschnitte: [
         {
@@ -224,9 +292,6 @@ export default {
             'W pobliżu działa nawet bez serwera',
             'Według rozmowy lub kontaktu',
           ],
-          alt: [
-            'Lista wiadomości z wyszukiwaniem i filtrami, częściowo rozmyta',
-          ],
         },
         {
           titel: 'Matrix: dotrzyj też do osób bez openany',
@@ -238,9 +303,6 @@ export default {
             'Historia zostaje na urządzeniu',
             'Hasło nie jest zapisywane',
           ],
-          alt: [
-            'Ustawienia: połączenie konta Matrix',
-          ],
         },
         {
           titel: 'E-mail, na życzenie z PGP',
@@ -248,15 +310,10 @@ export default {
             'Twoja dotychczasowa skrzynka staje się trzecim kanałem na liście. Urządzenie samo łączy się z serwerem poczty.',
             'Publiczne klucze OpenPGP są przypisane do kontaktu: przychodzą same z e-mailami i przenoszą się z vCard i CardDAV. Gdy piszesz zaszyfrowaną wiadomość na nowy adres, openany od razu zakłada kontakt.',
           ],
-          alt: [
-            'Ustawienia: połączenie skrzynki e-mail',
-            'Książka adresowa: klucz PGP przy kontakcie',
-          ],
         },
       ],
     },
     mediathek: {
-      augenbraue: 'Pamięć',
       titel: 'Pliki, obrazy i nagrania w jednym miejscu',
       abschnitte: [
         {
@@ -269,9 +326,6 @@ export default {
             'Jeśli w folderze są same zdjęcia, aplikacja proponuje przeniesienie go do Multimediów jako album – tylko jeśli się zgodzisz',
             'Dla każdego folderu decydujesz, co zostaje tylko na jednym urządzeniu',
           ],
-          alt: [
-            'Przegląd pamięci z plikami, multimediami i dokumentami, jedna nazwa rozmyta',
-          ],
         },
         {
           titel: 'Zdjęcia, filmy i dźwięk w albumach',
@@ -282,9 +336,6 @@ export default {
             'Miniatury powstają na urządzeniu',
             'Dane o lokalizacji zostają, jeśli chcesz',
             'Zapisane w postaci zaszyfrowanej',
-          ],
-          alt: [
-            'Album w sekcji Multimedia z krajobrazami',
           ],
         },
         {
@@ -301,7 +352,6 @@ export default {
       ],
     },
     dokumente: {
-      augenbraue: 'Dokumenty',
       titel: 'Papiery, które da się przeszukać',
       abschnitte: [
         {
@@ -313,9 +363,6 @@ export default {
             'Wyszukiwanie także w treści PDF-ów i plików biurowych',
             'Udostępnianie akt w hubach',
           ],
-          alt: [
-            'Dokumenty z listą akt, prywatne nazwy rozmyte',
-          ],
         },
         {
           pille: 'Rozpoznawanie tekstu',
@@ -323,10 +370,6 @@ export default {
           absaetze: [
             'Zrób zdjęcie listu i włóż je do akt. Powstaje PDF z niewidoczną warstwą tekstu: można go przeszukiwać, zaznaczać i kopiować.',
             'Rozpoznawanie działa na twoim urządzeniu. Obraz nigdzie nie trafia.',
-          ],
-          alt: [
-            'Komunikat o konwersji zdjęcia',
-            'Sfotografowany list jako PDF, wyszukiwanie zaznacza słowo',
           ],
         },
         {
@@ -341,21 +384,20 @@ export default {
             'List według DIN 5008',
             'Wersja do druku ze stroną tytułową',
           ],
-          alt: [
-            'Okno tworzenia PDF z czterema wersjami',
-            'Notatka jako gotowy PDF w przeglądarce',
-          ],
         },
       ],
     },
   },
   versprechen: {
-    augenbraue: 'Obietnica',
     titel: 'Tylko ty możesz to przeczytać.',
     text: 'Wszystko jest szyfrowane na twoim urządzeniu, zanim trafi na serwer. Hosting w Niemczech, bez śledzenia i bez handlu danymi.',
+    schritte: [
+      { titel: 'Co widzisz', text: 'Twoja notatka, dokładnie tak, jak ją zapisano.' },
+      { titel: 'Co robi z niej twoje urządzenie', text: 'Szyfruje całą notatkę, także tytuł. Klucz mają tylko twoje urządzenia.' },
+      { titel: 'Co dociera do openany.de', text: 'Znaki bez sensu. Nikt tam nie może ich odczytać.' },
+    ],
   },
   fragen: {
-    augenbraue: 'Częste pytania',
     titel: 'Dobrze wiedzieć',
     liste: [
       {
@@ -376,7 +418,6 @@ export default {
       },
     ],
   },
-  downloadsAugenbraue: 'Pobieranie',
   ios: {
     titel: 'iPhone i iPad',
     pille: 'W przygotowaniu',

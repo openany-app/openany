@@ -10,7 +10,6 @@ export default {
   gesendet: 'Envoyé – la réponse arrivera dans tes messages.',
   nichtVerbunden: 'Pour envoyer une demande, cet appareil doit être connecté à openany.de (Réglages → Synchronisation).',
   keinVerwalter: 'Aucun administrateur n’est joignable pour le moment. Réessaie plus tard.',
-  nurApp: 'Tu envoies les demandes d’assistance dans l’application, à la fin de l’aide – elles y partent chiffrées aux administrateurs. Tu trouveras la réponse dans tes messages.',
   art: {
     email: 'une adresse e-mail',
     telefon: 'un numéro de téléphone',
