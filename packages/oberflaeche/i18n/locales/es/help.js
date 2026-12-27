@@ -265,7 +265,7 @@ export default {
           title: 'Mensajes directos',
           p1: 'Abres tus mensajes desde el menú. Con «Mensaje» arriba a la derecha escribes directamente a cualquier otro usuario – como destinatario escribes su nombre de la libreta de direcciones o su nombre de Openany. Los enlaces de los mensajes se pueden pulsar. Arriba están también «Libreta de direcciones» y «Ajustes»; este último lleva directamente a los ajustes de mensajes, donde conectas Matrix y el correo.',
           p2: 'Debajo de cada mensaje recibido, «Responder» abre el editor con el remitente ya puesto, por el mismo canal por el que llegó el mensaje. Los mensajes largos aparecen plegados; «Leer más» los muestra enteros. El contador de no leídos en el botón de menú indica si hay algo nuevo.',
-          p3: 'Los mensajes directos están cifrados de extremo a extremo: openany.de solo guarda datos ilegibles y solo tus dispositivos pueden leerlos. Todos tus dispositivos comparten una clave. Un dispositivo nuevo muestra 6 dígitos; los introduces en otro ya configurado y queda conectado y con la clave. La clave también está en tu archivo de copia de seguridad. Si pierdes un dispositivo, lo retiras en los ajustes en «Dispositivos vinculados»; al hacerlo, la clave cambia. Puedes escribir a cualquiera que haya abierto la app al menos una vez.',
+          p3: 'Los mensajes directos están cifrados de extremo a extremo: openany.de solo guarda datos ilegibles y solo tus dispositivos pueden leerlos. Todos tus dispositivos comparten una clave. Un dispositivo nuevo muestra 6 dígitos; los introduces en otro ya configurado y queda conectado y con la clave. La clave también está en tu archivo de copia de seguridad. Si pierdes un dispositivo, lo retiras en los ajustes en «Dispositivos vinculados»; al hacerlo, la clave cambia. Puedes escribir a cualquiera. Si todavía falta la clave confirmada de alguien, el mensaje espera y sale solo en cuanto esa persona abra la versión actual de la app; los adjuntos no pueden esperar.',
         },
         suche: {
           title: 'Buscar y filtrar',
@@ -330,7 +330,7 @@ export default {
         },
         sicherheitsnummer: {
           title: 'Número de seguridad',
-          p1: 'Con el número de seguridad compruebas que nadie lee en medio, ni siquiera openany.de. Ábrelo en el contacto, en «Seguridad», o en los mensajes tras abrir una conversación desde «Por contacto». Comparad los doce grupos de cifras en vuestros dos dispositivos; si coinciden, pulsa «Coincide». Los mensajes de esa persona llevarán entonces una marca junto al candado. Si su clave cambia más adelante, por ejemplo tras perder un dispositivo, la marca desaparece y un aviso os pide comparar de nuevo.',
+          p1: 'Con el número de seguridad compruebas que nadie lee en medio, ni siquiera openany.de. Ábrelo en el contacto, en «Seguridad», o en los mensajes tras abrir una conversación desde «Por contacto». Comparad los doce grupos de cifras en vuestros dos dispositivos; si coinciden, pulsa «Coincide». Los mensajes de esa persona llevarán entonces una marca junto al candado. Si su clave cambia más adelante, por ejemplo tras perder un dispositivo, la marca desaparece y un aviso os pide comparar de nuevo. Hasta entonces no sale ningún mensaje directo hacia esa persona. Si ahora no podéis comparar, «Aceptar sin comparar» acepta la clave nueva.',
         },
         schluessel: {
           title: 'Claves PGP',

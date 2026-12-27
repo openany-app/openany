@@ -122,6 +122,12 @@ impl Art {
     }
 }
 
+/// Die frueheren Fassungen, von denen der geschickte Stand abstammt, als
+/// Klartext-Abdruecke, die juengste zuerst. **Nur zwischen den eigenen
+/// Geraeten:** An einen Server gehen sie im verschluesselten Inhalt, in einer
+/// Freigabe gar nicht.
+pub const VORFAHREN: &str = "vorfahren";
+
 /// Ein Eintrag im Delta -- die drei festen Felder und der Rest als Tasche.
 #[derive(Debug, Clone)]
 pub struct Eintrag {

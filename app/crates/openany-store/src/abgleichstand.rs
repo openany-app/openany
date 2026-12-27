@@ -30,6 +30,11 @@ pub struct Marke {
     pub letzter_fehler: Option<String>,
 }
 
+/// So viele fruehere Fassungen einer Sache merkt sich ein Geraet. Wer noch
+/// weiter zurueckliegt, bekommt eine Konfliktkopie -- unnoetig, aber ohne
+/// Verlust.
+pub const VORFAHREN: usize = 8;
+
 /// Die fremde Marke nach dem Einspielen einer Sicherung: noch nichts gelesen,
 /// und auch das selbst Geschickte fehlt wieder.
 pub const EINGESPIELT: i64 = -1;
@@ -137,10 +142,16 @@ impl Speicher {
     /// **Der Fehler bleibt stehen, die Marken auch.** Was bis dahin gelaufen
     /// ist, ist gelaufen, und der naechste Versuch setzt dort an statt von
     /// vorn zu beginnen.
+    ///
+    /// `letzter_lauf` ist die Zeit des letzten Laufs, der durchlief: Daran
+    /// liest ein Mensch ab, wie alt der Stand hier ist.
     pub fn lauf_beendet(&self, gegenstelle: &str, fehler: Option<&str>) -> Ergebnis<()> {
         self.marke(gegenstelle)?;
         self.db().execute(
-            "UPDATE marken SET letzter_lauf = ?2, letzter_fehler = ?3 WHERE gegenstelle = ?1",
+            "UPDATE marken
+             SET letzter_lauf = CASE WHEN ?3 IS NULL THEN ?2 ELSE letzter_lauf END,
+                 letzter_fehler = ?3
+             WHERE gegenstelle = ?1",
             params![gegenstelle, Utc::now().to_rfc3339(), fehler],
         )?;
 
@@ -220,6 +231,57 @@ impl Speicher {
                 |z| z.get(0),
             )
             .optional()?)
+    }
+
+    /// Die frueheren Fassungen dieser Sache, die schon einmal ein Geraet
+    /// verlassen haben -- und die jetzige, wenn auch sie hinausging.
+    ///
+    /// **Von jeder stammt der hiesige Stand ab** (oder ihr Text liegt als
+    /// Konfliktkopie daneben). Taucht eine davon drueben auf, ist sie die
+    /// aeltere -- gleich, ueber welchen Umweg sie dorthin kam. Der Ursprung je
+    /// Gegenstelle allein weiss das nicht: Zwei Geraete, die sich nie
+    /// direkt trafen, haben keinen, und die Fassung davor steht nirgends mehr.
+    pub fn vorfahren(&self, art: &Art, schluessel: &str) -> Ergebnis<Vec<String>> {
+        let db = self.db();
+        let mut abfrage = db.prepare_cached(
+            "SELECT abdruck FROM vorfahren WHERE art = ?1 AND schluessel = ?2
+             ORDER BY at DESC",
+        )?;
+        let liste = abfrage
+            .query_map(params![art.ueber_die_leitung(), schluessel], |z| z.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(liste)
+    }
+
+    /// Diese Fassungen gibt es auch anderswo, die aelteste zuerst. Sind es
+    /// zu viele, fallen die am laengsten bekannten heraus.
+    pub fn vorfahren_merken<'a>(
+        &self,
+        art: &Art,
+        schluessel: &str,
+        abdruecke: impl IntoIterator<Item = &'a str>,
+    ) -> Ergebnis<()> {
+        let art = art.ueber_die_leitung();
+        let db = self.db();
+        for abdruck in abdruecke {
+            db.execute(
+                "INSERT INTO vorfahren (art, schluessel, abdruck, at) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (art, schluessel, abdruck) DO UPDATE SET at = excluded.at",
+                params![
+                    art,
+                    schluessel,
+                    abdruck,
+                    Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true),
+                ],
+            )?;
+        }
+        db.execute(
+            "DELETE FROM vorfahren WHERE art = ?1 AND schluessel = ?2 AND abdruck NOT IN (
+                 SELECT abdruck FROM vorfahren WHERE art = ?1 AND schluessel = ?2
+                 ORDER BY at DESC LIMIT ?3)",
+            params![art, schluessel, VORFAHREN as i64],
+        )?;
+        Ok(())
     }
 
     /// Beim Loeschen: Ein Ursprung zu etwas, das es nicht mehr gibt,
@@ -391,5 +453,19 @@ mod tests {
 
         s.lauf_beendet("g", None).unwrap();
         assert_eq!(s.marke("g").unwrap().letzter_fehler, None);
+    }
+
+    #[test]
+    fn ein_gescheiterter_lauf_laesst_die_zeit_stehen() {
+        let s = speicher();
+        s.lauf_beendet("g", Some("Netz weg")).unwrap();
+        assert_eq!(s.marke("g").unwrap().letzter_lauf, None);
+
+        s.lauf_beendet("g", None).unwrap();
+        let durch = s.marke("g").unwrap().letzter_lauf;
+        assert!(durch.is_some());
+
+        s.lauf_beendet("g", Some("Netz weg")).unwrap();
+        assert_eq!(s.marke("g").unwrap().letzter_lauf, durch);
     }
 }

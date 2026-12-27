@@ -16,7 +16,7 @@ use rusqlite::Connection;
 
 /// Der Stand, den dieses Programm kennt. Jede Aenderung am Aufbau erhoeht ihn
 /// und bekommt einen Schritt in [`SCHRITTE`].
-pub const STAND: i64 = 41;
+pub const STAND: i64 = 42;
 
 /// Ein Schritt je Stand. Der Index ist der Stand davor: `SCHRITTE[0]` fuehrt
 /// von 0 nach 1.
@@ -26,7 +26,7 @@ const SCHRITTE: [&str; STAND as usize] = [
     SCHRITT_17, SCHRITT_18, SCHRITT_19, SCHRITT_20, SCHRITT_21, SCHRITT_22, SCHRITT_23, SCHRITT_24,
     SCHRITT_25, SCHRITT_26, SCHRITT_27, SCHRITT_28, SCHRITT_29, SCHRITT_30, SCHRITT_31, SCHRITT_32,
     SCHRITT_33, SCHRITT_34, SCHRITT_35, SCHRITT_36, SCHRITT_37, SCHRITT_38, SCHRITT_39, SCHRITT_40,
-    SCHRITT_41,
+    SCHRITT_41, SCHRITT_42,
 ];
 
 pub fn stand(db: &Connection) -> Ergebnis<i64> {
@@ -901,6 +901,23 @@ const SCHRITT_41: &str = "
 DROP TABLE IF EXISTS pgp_schluessel;
 ";
 
+/// Stand 42 -- `vorfahren`: aeltere Fassungen einer Notiz, eines Termins oder
+/// einer Datei, die schon einmal mit jemandem geteilt waren
+/// ([`crate::Speicher::vorfahren`]). `ursprung` haelt je Gegenstelle nur die letzte.
+const SCHRITT_42: &str = "
+CREATE TABLE vorfahren (
+    art        TEXT NOT NULL,
+    schluessel TEXT NOT NULL,
+    abdruck    TEXT NOT NULL,
+    at         TEXT NOT NULL,
+    PRIMARY KEY (art, schluessel, abdruck)
+) WITHOUT ROWID;
+
+INSERT OR IGNORE INTO vorfahren (art, schluessel, abdruck, at)
+SELECT art, schluessel, abdruck, COALESCE(at, '') FROM ursprung
+WHERE art IN ('note', 'event', 'file_node');
+";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1124,6 +1141,7 @@ mod tests {
                 "uebernahmen",
                 "uebernommen",
                 "ursprung",
+                "vorfahren",
             ]
         );
     }

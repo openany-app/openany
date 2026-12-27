@@ -265,7 +265,7 @@ export default {
           title: 'Wiadomości bezpośrednie',
           p1: 'Wiadomości otwierasz z menu. Przyciskiem „Wiadomość" w prawym górnym rogu piszesz bezpośrednio do każdego innego użytkownika – jako odbiorcę wpisujesz jego imię z książki adresowej albo nazwę w Openany. Linki w wiadomościach są klikalne. Na górze są też „Książka adresowa” i „Ustawienia”; to drugie prowadzi prosto do ustawień wiadomości, gdzie łączysz Matrix i e-mail.',
           p2: 'Pod każdą odebraną wiadomością „Odpowiedz" otwiera edytor z wpisanym już nadawcą, tym samym kanałem, którym przyszła wiadomość. Długie wiadomości są zwinięte; „Czytaj dalej" pokazuje je w całości. Licznik nieprzeczytanych na przycisku menu pokazuje, czy czeka coś nowego.',
-          p3: 'Wiadomości bezpośrednie są szyfrowane end-to-end: openany.de przechowuje tylko nieczytelne dane, a czytać je mogą tylko twoje urządzenia. Wszystkie twoje urządzenia dzielą jeden klucz. Nowe urządzenie pokazuje 6 cyfr; wpisujesz je na już skonfigurowanym i jest zalogowane oraz ma klucz. Klucz jest też w twoim pliku kopii zapasowej. Jeśli zgubisz urządzenie, wycofaj je w ustawieniach w sekcji „Powiązane urządzenia"; klucz się wtedy zmienia. Możesz pisać do każdego, kto choć raz otworzył aplikację.',
+          p3: 'Wiadomości bezpośrednie są szyfrowane end-to-end: openany.de przechowuje tylko nieczytelne dane, a czytać je mogą tylko twoje urządzenia. Wszystkie twoje urządzenia dzielą jeden klucz. Nowe urządzenie pokazuje 6 cyfr; wpisujesz je na już skonfigurowanym i jest zalogowane oraz ma klucz. Klucz jest też w twoim pliku kopii zapasowej. Jeśli zgubisz urządzenie, wycofaj je w ustawieniach w sekcji „Powiązane urządzenia"; klucz się wtedy zmienia. Możesz pisać do każdego. Jeśli brakuje jeszcze czyjegoś potwierdzonego klucza, wiadomość czeka i wychodzi sama, gdy ta osoba otworzy aktualną wersję aplikacji; załączniki nie mogą czekać.',
         },
         suche: {
           title: 'Wyszukiwanie i filtry',
@@ -330,7 +330,7 @@ export default {
         },
         sicherheitsnummer: {
           title: 'Numer bezpieczeństwa',
-          p1: 'Numerem bezpieczeństwa sprawdzasz, że nikt nie czyta po drodze – nawet openany.de. Otwórz go w kontakcie w sekcji „Bezpieczeństwo” albo w wiadomościach po otwarciu rozmowy z widoku „Według kontaktu”. Porównajcie dwanaście grup cyfr na obu urządzeniach; jeśli się zgadzają, stuknij „Zgadza się”. Wiadomości tej osoby mają wtedy znaczek przy kłódce. Jeśli jej klucz później się zmieni, np. po utracie urządzenia, znaczek znika, a komunikat prosi o ponowne porównanie.',
+          p1: 'Numerem bezpieczeństwa sprawdzasz, że nikt nie czyta po drodze – nawet openany.de. Otwórz go w kontakcie w sekcji „Bezpieczeństwo” albo w wiadomościach po otwarciu rozmowy z widoku „Według kontaktu”. Porównajcie dwanaście grup cyfr na obu urządzeniach; jeśli się zgadzają, stuknij „Zgadza się”. Wiadomości tej osoby mają wtedy znaczek przy kłódce. Jeśli jej klucz później się zmieni, np. po utracie urządzenia, znaczek znika, a komunikat prosi o ponowne porównanie. Do tego czasu żadna wiadomość bezpośrednia do tej osoby nie wychodzi. Jeśli nie możecie teraz porównać, „Przyjmij bez porównania” przyjmuje nowy klucz.',
         },
         schluessel: {
           title: 'Klucze PGP',

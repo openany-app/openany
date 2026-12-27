@@ -139,6 +139,8 @@ export default {
     youPrefix: 'Du: ',
     fillFields: 'Bitte Empfänger und Nachricht eingeben.',
     sendSuccess: 'Nachricht erfolgreich gesendet.',
+    wartetNetzHinweis: 'Noch nicht gesendet: Die Nachricht wartet auf Netz und geht dann von selbst hinaus.',
+    nahWartetHinweis: 'Noch nicht gesendet: Die Nachricht wartet auf das andere Gerät und geht dann von selbst hinaus.',
     sendFailed: 'Fehler beim Senden der Nachricht.',
     markReadFailed: 'Fehler beim Markieren als gelesen.',
     deleteConfirm: 'Nachricht wirklich löschen?',

@@ -17,9 +17,3 @@ export function bereichFuer(mime, name) {
       || m === 'application/rtf' || DOKUMENT_ENDUNGEN.includes(endung)) return 'documents';
   return 'files';
 }
-
-/** Für mehrere Dateien: ihr gemeinsamer Bereich, gemischt oder keine `files`. */
-export function bereichFuerAlle(dateien) {
-  const bereiche = new Set(Array.from(dateien, (d) => bereichFuer(d.type, d.name)));
-  return bereiche.size === 1 ? [...bereiche][0] : 'files';
-}

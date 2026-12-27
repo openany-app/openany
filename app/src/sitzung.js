@@ -1,7 +1,7 @@
 /*
  * Gemeinsam schreiben in der App (docs/plan-gemeinsam-schreiben.md):
  * einer Sitzung beitreten und den Provider aus dem gemeinsamen Paket mit
- * den Tauri-Befehlen verbinden (src-tauri/src/sitzungsbefehle.rs). Ob der
+ * den Tauri-Befehlen verbinden (src-tauri/src/notizen/sitzungsbefehle.rs). Ob der
  * Knoten dieses Gerät ist oder ein anderes im Netz, entscheidet die Schale;
  * hier reist `geraet` nur mit.
  *

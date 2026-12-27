@@ -269,7 +269,7 @@ export default {
           title: 'Direktnachrichten',
           p1: 'Die Nachrichten öffnest du über das Menü. Mit „Nachricht" oben rechts schreibst du jedem anderen Nutzer direkt – als Empfänger tippst du seinen Namen aus dem Adressbuch oder seinen Openany-Namen. Links in Nachrichten sind anklickbar. Oben stehen außerdem „Adressbuch“ und „Einstellungen“; Letzteres führt direkt zu den Einstellungen für Nachrichten, wo du Matrix und E-Mail verbindest.',
           p2: 'Unter jeder empfangenen Nachricht öffnet „Antworten" das Schreibfeld mit dem Absender schon eingetragen, auf demselben Weg, auf dem die Nachricht kam. Lange Nachrichten sind eingeklappt; „Weiterlesen" zeigt sie ganz. Der Ungelesen-Zähler am Menü-Knopf zeigt, ob etwas Neues wartet.',
-          p3: 'Direktnachrichten sind Ende-zu-Ende verschlüsselt: openany.de speichert nur Unlesbares, lesen können sie nur deine Geräte. Alle deine Geräte teilen dafür einen Schlüssel. Ein neues Gerät zeigt 6 Ziffern; du tippst sie auf einem schon eingerichteten ein, und es ist angemeldet und hat den Schlüssel. Der Schlüssel steckt auch in deiner Sicherungsdatei. Geht ein Gerät verloren, ziehst du es in den Einstellungen unter „Gekoppelte Geräte" zurück; dabei wechselt der Schlüssel. Schreiben kannst du jedem, der die App mindestens einmal geöffnet hat.',
+          p3: 'Direktnachrichten sind Ende-zu-Ende verschlüsselt: openany.de speichert nur Unlesbares, lesen können sie nur deine Geräte. Alle deine Geräte teilen dafür einen Schlüssel. Ein neues Gerät zeigt 6 Ziffern; du tippst sie auf einem schon eingerichteten ein, und es ist angemeldet und hat den Schlüssel. Der Schlüssel steckt auch in deiner Sicherungsdatei. Geht ein Gerät verloren, ziehst du es in den Einstellungen unter „Gekoppelte Geräte" zurück; dabei wechselt der Schlüssel. Schreiben kannst du jedem. Fehlt von jemandem noch ein bestätigter Schlüssel, wartet die Nachricht und geht von selbst hinaus, sobald diese Person die App in der aktuellen Fassung öffnet; Anhänge können nicht warten.',
         },
         suche: {
           title: 'Suchen und filtern',
@@ -334,7 +334,7 @@ export default {
         },
         sicherheitsnummer: {
           title: 'Sicherheitsnummer',
-          p1: 'Mit der Sicherheitsnummer prüfst du, dass niemand dazwischen mitliest – auch nicht openany.de. Öffne sie im Kontakt unter „Sicherheit“ oder in den Nachrichten, wenn du eine Unterhaltung aus „Nach Kontakt“ geöffnet hast. Vergleicht die zwölf Zahlengruppen auf euren beiden Geräten; stimmen sie überein, tippe „Stimmt überein“. Nachrichten dieses Menschen tragen dann ein Häkchen am Schloss. Ändert sich sein Schlüssel später, etwa nach einem verlorenen Gerät, verschwindet das Häkchen, und ein Hinweis bittet euch, neu zu vergleichen.',
+          p1: 'Mit der Sicherheitsnummer prüfst du, dass niemand dazwischen mitliest – auch nicht openany.de. Öffne sie im Kontakt unter „Sicherheit“ oder in den Nachrichten, wenn du eine Unterhaltung aus „Nach Kontakt“ geöffnet hast. Vergleicht die zwölf Zahlengruppen auf euren beiden Geräten; stimmen sie überein, tippe „Stimmt überein“. Nachrichten dieses Menschen tragen dann ein Häkchen am Schloss. Ändert sich sein Schlüssel später, etwa nach einem verlorenen Gerät, verschwindet das Häkchen, und ein Hinweis bittet euch, neu zu vergleichen. Bis dahin geht keine Direktnachricht an diesen Menschen hinaus. Könnt ihr gerade nicht vergleichen, nimmt „Ohne Vergleich übernehmen“ den neuen Schlüssel an.',
         },
         schluessel: {
           title: 'PGP-Schlüssel',

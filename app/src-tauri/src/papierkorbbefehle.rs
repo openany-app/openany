@@ -1,7 +1,8 @@
 //! Der Papierkorb -- dieselbe Ansicht wie in der Webapp
 //! (`packages/oberflaeche/papierkorb`), mit den Feldnamen von /api/trash.
 
-use crate::{dateibefehle, Zustand};
+use crate::dateien::dateibefehle;
+use crate::Zustand;
 use openany_store::Protokoll;
 use serde::Serialize;
 use std::sync::Arc;

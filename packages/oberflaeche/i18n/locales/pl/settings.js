@@ -139,6 +139,8 @@ export default {
     youPrefix: 'Ty: ',
     fillFields: 'Podaj odbiorcę i wiadomość.',
     sendSuccess: 'Wiadomość wysłana.',
+    wartetNetzHinweis: 'Jeszcze nie wysłano: wiadomość czeka na sieć i potem wyjdzie sama.',
+    nahWartetHinweis: 'Jeszcze nie wysłano: wiadomość czeka na drugie urządzenie i potem wyjdzie sama.',
     sendFailed: 'Błąd podczas wysyłania wiadomości.',
     markReadFailed: 'Błąd oznaczania jako przeczytane.',
     deleteConfirm: 'Na pewno usunąć wiadomość?',

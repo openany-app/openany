@@ -1,7 +1,7 @@
 /*
  * Die Datenquelle der Notiz-Arbeitsfläche für eine GETEILTE Mappe im Projekt
  * (docs/plan-notizen-e2e.md, 6c): dieselben Methoden wie lokaleNotizenQuelle,
- * dahinter die Befehle aus src-tauri/src/mappenteilen.rs.
+ * dahinter die Befehle aus src-tauri/src/projekte/mappenteilen.rs.
  *
  * Die Notizen holt die App einmal geöffnet vom Server (sie liegen dort nur
  * verschlüsselt) und rechnet Mappen, Suche, Schlagwörter und Rückverweise

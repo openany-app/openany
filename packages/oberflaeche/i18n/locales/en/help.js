@@ -269,7 +269,7 @@ export default {
           title: 'Direct messages',
           p1: 'You open your messages from the menu. With "Message" at the top right you write to any other user directly – as recipient you type their name from the address book or their Openany name. Links in messages are clickable. At the top there are also “Address book” and “Settings”; the latter leads straight to the settings for messages, where you connect Matrix and email.',
           p2: 'Under every received message, "Reply" opens the editor with the sender already filled in, on the same channel the message came through. Long messages are collapsed; "Read more" shows them in full. The unread counter on the menu button shows whether something new is waiting.',
-          p3: 'Direct messages are end-to-end encrypted: openany.de only stores unreadable data, and only your devices can read them. All your devices share one key for this. A new device shows 6 digits; you type them in on one that is already set up, and it is signed in and has the key. The key is also in your backup file. If you lose a device, revoke it in the settings under "Linked devices"; the key changes when you do. You can write to anyone who has opened the app at least once.',
+          p3: 'Direct messages are end-to-end encrypted: openany.de only stores unreadable data, and only your devices can read them. All your devices share one key for this. A new device shows 6 digits; you type them in on one that is already set up, and it is signed in and has the key. The key is also in your backup file. If you lose a device, revoke it in the settings under "Linked devices"; the key changes when you do. You can write to anyone. If someone’s confirmed key is still missing, the message waits and goes out by itself as soon as that person opens the current version of the app; attachments cannot wait.',
         },
         suche: {
           title: 'Searching and filtering',
@@ -334,7 +334,7 @@ export default {
         },
         sicherheitsnummer: {
           title: 'Safety number',
-          p1: 'The safety number lets you check that nobody is reading along in between – not even openany.de. Open it in the contact under “Security” or in your messages after opening a conversation from “By contact”. Compare the twelve groups of digits on both of your devices; if they match, tap “It matches”. Messages from this person then carry a check mark next to the lock. If their key changes later, for example after a lost device, the check mark disappears and a notice asks you to compare again.',
+          p1: 'The safety number lets you check that nobody is reading along in between – not even openany.de. Open it in the contact under “Security” or in your messages after opening a conversation from “By contact”. Compare the twelve groups of digits on both of your devices; if they match, tap “It matches”. Messages from this person then carry a check mark next to the lock. If their key changes later, for example after a lost device, the check mark disappears and a notice asks you to compare again. Until then, no direct message goes out to this person. If you cannot compare right now, “Accept without comparing” accepts the new key.',
         },
         schluessel: {
           title: 'PGP keys',

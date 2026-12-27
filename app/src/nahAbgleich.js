@@ -1,7 +1,7 @@
 /*
  * Geräte in der Nähe — ein Zustand für das ganze Programm.
  *
- * Die Schale fragt alle 3 s nach (`nah_lage`), zeigt Anfragen überall und
+ * Die Schale fragt alle 3 s nach (`nah_lage`; verdeckt alle 30 s), zeigt Anfragen überall und
  * trägt „Abgleichen" in der Kopfzeile bzw. im Menü.
  *
  * `stand` wächst, wenn sich hier durch einen Abgleich etwas geändert hat —
@@ -10,6 +10,7 @@
  */
 import { ref, computed } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import { regelmaessig } from '@oberflaeche/shared/takt';
 import { nurVerbindung } from '@oberflaeche/shared/verbindungFehler';
 
 const nah = ref(null);
@@ -35,7 +36,7 @@ async function lesen() {
 function starten() {
     if (takt) return;
     lesen();
-    takt = setInterval(lesen, 3000);
+    takt = regelmaessig(lesen, 3000, 30_000);
 }
 
 async function suchen() {

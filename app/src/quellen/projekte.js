@@ -1,5 +1,5 @@
 /*
- * Projekte aus der lokalen SQLite (src-tauri/src/projektbefehle.rs).
+ * Projekte aus der lokalen SQLite (src-tauri/src/projekte/projektbefehle.rs).
  *
  * JEDER `invoke` STEHT AUF EINER ZEILE mit einfachen Schlüsseln: Der Test
  * src-tauri/tests/verdrahtung.rs liest genau diese Zeilen.

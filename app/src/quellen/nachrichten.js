@@ -1,5 +1,5 @@
 /*
- * Nachrichten — die Wege der App (src-tauri/src/nachrichtenbefehle.rs);
+ * Nachrichten — die Wege der App (src-tauri/src/nachrichten/nachrichtenbefehle.rs);
  * „Vor Ort" (`nah`) geht ohne Server direkt zum Gerät (direktbefehle.rs).
  *
  * `matrix` geht von DIESEM Gerät aus, Ende-zu-Ende; `openany` läuft über den
@@ -12,6 +12,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { einsortieren } from './ablage';
 import { i18n } from '@oberflaeche/i18n';
+import { serverGrund } from '@oberflaeche/shared/verbindungFehler';
 import { sicherheitQuelle } from './sicherheit';
 import { lokaleAdressbuchQuelle } from './adressbuch';
 import { alsBase64 } from '../base64';
@@ -25,7 +26,7 @@ import { base64AufsGeraet } from '../aufsGeraet';
  */
 const nurMatrix = (antwort) => ({
     ...antwort,
-    serverfehler: antwort.serverfehler ? i18n.global.t('app.nachrichten.nurHier', { fehler: antwort.serverfehler }) : null,
+    serverfehler: antwort.serverfehler ? i18n.global.t('app.nachrichten.nurHier', { fehler: serverGrund(antwort.serverfehler, (k) => i18n.global.t(k)) }) : null,
 });
 
 /*
@@ -84,7 +85,7 @@ async function anhangAufsGeraet(zeile, index = 0) {
 
 /*
  * E-MAIL (docs/plan-email-pgp.md, Schritt 2): Das Gerät spricht selbst mit
- * dem Mailserver (src-tauri/src/mailbefehle.rs). Anhänge wie bei Matrix als
+ * dem Mailserver (src-tauri/src/nachrichten/mailbefehle.rs). Anhänge wie bei Matrix als
  * Base64, aber mehrere und bis 20 MB zusammen.
  */
 async function mailSenden(an, text, dateien, extra = {}) {

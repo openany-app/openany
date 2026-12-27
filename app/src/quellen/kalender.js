@@ -3,7 +3,7 @@
  *
  * Dieselben Methodennamen wie der api-Service der Webapp (getCalendars,
  * getEvents, createEvent …), Antworten als `{ data: … }` mit denselben
- * Feldern. Die Befehle dahinter: `kalenderbuch_*` in src-tauri/src/lib.rs.
+ * Feldern. Die Befehle dahinter: `kalenderbuch_*` in src-tauri/src/kalender/kalenderbefehle.rs.
  *
  * `syncCalendar` HOLT HIER SELBST: Das Gerät ruft den Feed ab. Die
  * Arbeitsfläche prüft nur, OB es die Methode gibt.

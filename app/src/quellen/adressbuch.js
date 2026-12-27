@@ -3,7 +3,7 @@
  *
  * Dieselben Methodennamen wie der api-Service der Webapp (getContacts,
  * createContact …), Antworten als `{ data: … }` mit denselben Feldern. Die
- * Befehle dahinter: `adressbuch_*` in src-tauri/src/lib.rs.
+ * Befehle dahinter: `adressbuch_*` in src-tauri/src/kontakte/kontaktbefehle.rs.
  *
  * Fotos kommen als fertige `photo.url` (data:) — es gibt keinen Server, der
  * sie unter einer Adresse ausliefert. Deshalb fehlt `contactPhotoUrl`.

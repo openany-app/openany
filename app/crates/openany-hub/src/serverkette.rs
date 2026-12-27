@@ -112,9 +112,9 @@ pub async fn holen(
     }
     // Erst fragen, wofuer die Konten der Liste buergen -- unterschrieb eine
     // Eigentuemerin von einem weiteren Geraet, gilt die Liste sonst nicht.
-    crate::buergen::auffrischen(g, client, &liste, false).await;
+    let _ = crate::buergen::auffrischen(g, client, &liste, false).await;
     if mitglieder(g, &liste).is_err() {
-        crate::buergen::auffrischen(g, client, &liste, true).await;
+        let _ = crate::buergen::auffrischen(g, client, &liste, true).await;
     }
     mitglieder(g, &liste)?;
 

@@ -28,7 +28,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
-use openany_client::OpenanyClient;
+use openany_client::{OpenanyClient, OpenanyError};
 use openany_nahbereich::freigaben::Buergschaft;
 use openany_nahbereich::Mitgliederliste;
 use serde::{Deserialize, Serialize};
@@ -250,14 +250,14 @@ pub fn konto_von(personen_id: &str) -> Option<String> {
 /// nur fuer die, die nicht frisch sind (`immer`: auch fuer die). Ein Fehler
 /// (kein Netz) laesst den gemerkten Stand stehen.
 ///
-/// `false`: Ein Konto liess sich gerade nicht fragen. Was dieser Stand nicht
-/// traegt, kann dann trotzdem gelten.
+/// Ein Fehler: Ein Konto liess sich gerade nicht fragen (die anderen schon).
+/// Was dieser Stand nicht traegt, kann dann trotzdem gelten.
 pub async fn auffrischen(
     g: &dyn Hubgeraet,
     client: &OpenanyClient,
     liste: &Mitgliederliste,
     immer: bool,
-) -> bool {
+) -> Result<(), OpenanyError> {
     {
         let mut stand = STAND.write().unwrap_or_else(|e| e.into_inner());
         let s = stand.get_or_insert_with(Stand::default);
@@ -287,16 +287,18 @@ pub async fn auffrischen(
         })
         .collect();
     if faellig.is_empty() {
-        return true;
+        return Ok(());
     }
-    let mut alle_gefragt = true;
+    let mut alle_gefragt = Ok(());
     let mut neu: Vec<(String, Option<FernePerson>)> = Vec::new();
     for konto in faellig {
         match personenbindung::pruefen(g, client, &konto).await {
             Ok(p) => neu.push((konto, p)),
             Err(e) => {
-                alle_gefragt &= !e.voruebergehend();
                 eprintln!("Buerge: Verzeichnis von {konto} nicht lesbar: {e}");
+                if e.voruebergehend() {
+                    alle_gefragt = Err(e);
+                }
             }
         }
     }
@@ -311,14 +313,14 @@ pub async fn auffrischen(
 }
 
 /// Vor dem Aufnehmen: Gehoeren Eintraege zu Personen, fuer deren Geraet hier
-/// noch niemand buergt, die Konten dieser Liste neu fragen. Die Antwort wie
-/// bei [`auffrischen`].
+/// noch niemand buergt, die Konten dieser Liste neu fragen. `false`: Eines
+/// liess sich gerade nicht fragen.
 pub async fn nachfragen(
     g: &dyn Hubgeraet,
     client: &OpenanyClient,
     liste: &Mitgliederliste,
 ) -> bool {
-    auffrischen(g, client, liste, true).await
+    auffrischen(g, client, liste, true).await.is_ok()
 }
 
 #[cfg(test)]

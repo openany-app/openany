@@ -21,9 +21,11 @@ import { useI18n } from 'vue-i18n';
 import { Mail, Plus, Send, Trash2, X, MessageSquare, Search, Paperclip, MailOpen, Users, ListOrdered, Loader2, Contact as ContactIcon, UserPlus, Download, Lock, ShieldCheck, ShieldAlert, ShieldQuestion, Ban, Radar, UserCheck, Check, Settings } from 'lucide-vue-next';
 import SicherheitsnummerDialog from '../sicherheit/SicherheitsnummerDialog.vue';
 import { nummerGeaendert } from '../sicherheit/nummerGeaendert';
+import { schluesselFehlt } from '../sicherheit/schluesselFehlt';
 import ModulePage from '@oberflaeche/base/ModulePage.vue';
 import Willkommen from '@oberflaeche/base/Willkommen.vue';
 import EmpfaengerFeld from './EmpfaengerFeld.vue';
+import { sendeergebnis } from './sendeergebnis';
 import ModuleHeader from '@oberflaeche/base/ModuleHeader.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
@@ -153,13 +155,13 @@ const unterhaltungOeffnen = (u) => {
 /*
  * SICHERHEITSNUMMER (docs/plan-adressbuch-e2e.md, 2c): Aus „Nach Kontakt"
  * geöffnet, steht neben „Mit …" je openany-Name ein Weg zur Nummer. Hat sich
- * der Schlüssel eines geprüften Gegenübers geändert, sagt das ein Hinweis
- * über der Liste.
+ * der Schlüssel eines Gegenübers geändert, sagt das ein Hinweis über der
+ * Liste.
  */
 const kannSicherheit = typeof quelle.sicherheitsnummer === 'function';
 const sicherheitFuer = ref(null);
 const mitOpenany = computed(() => filter.value.mit.filter((m) => m.startsWith('openany:')).map((m) => m.slice('openany:'.length)));
-const geaenderteNamen = computed(() => [...new Set(liste.value.filter((n) => n.e2e_geprueft === 'geaendert').map((n) => n.peer).filter(Boolean))]);
+const geaenderteNamen = computed(() => [...new Set(liste.value.filter((n) => n.e2e_geprueft === 'geaendert' || nummerGeaendert(n.fehler)).map((n) => n.peer).filter(Boolean))]);
 const sicherheitGeaendert = () => { laden(); };
 const unterhaltungSchliessen = () => {
   mitName.value = '';
@@ -433,7 +435,8 @@ async function senden() {
       von: entwurf.value.von || null,
       verschluesseln: pgpMoeglich.value && entwurf.value.verschluesseln,
     });
-    toast.success(t('settings.messages.sendSuccess'));
+    const { art, text: satz } = sendeergebnis(ergebnis);
+    toast[art](satz ? t(satz, { name: ziel }) : nahGrund(ergebnis.fehler));
     // Verschlüsselt an eine neue Adresse: Ihr Schlüssel liegt jetzt an einem
     // neuen Kontakt, der wie die Adresse heißt.
     if (ergebnis?.neue_kontakte?.length) toast.success(t('settings.messages.kontakteAngelegt', { adressen: ergebnis.neue_kontakte.join(', ') }));
@@ -443,7 +446,16 @@ async function senden() {
     await laden();
     emit('geaendert');
   } catch (e) {
-    toast.error(nummerGeaendert(e) ? t('app.sicherheit.nichtGesendet', { name: ziel }) : String(e?.response?.data?.message ?? e));
+    if (nummerGeaendert(e)) {
+      toast.error(t('app.sicherheit.nichtGesendet', { name: ziel }));
+      // Gleich dorthin, wo es sich lösen lässt; der Entwurf bleibt darunter
+      // offen.
+      if (kannSicherheit) sicherheitFuer.value = ziel;
+    } else if (schluesselFehlt(e)) {
+      toast.error(t('app.sicherheit.schluesselFehlt', { name: ziel }));
+    } else {
+      toast.error(String(e?.response?.data?.message ?? e));
+    }
   } finally {
     sendet.value = false;
   }
@@ -649,7 +661,7 @@ const klappen = (n) => {
 
     <!-- Der Verlauf steht auch ohne Netz. Dass ein Teil fehlt, muss dann
          dastehen — sonst sieht eine halbe Liste aus wie eine ganze. -->
-    <p v-if="serverfehler" class="mb-4 text-sm text-leise flex items-start gap-2">
+    <p v-if="serverfehler" class="px-4 pt-3 mb-4 text-sm text-leise flex items-start gap-2">
       <span class="min-w-0 break-words">{{ serverfehler }}</span>
     </p>
 
@@ -774,7 +786,8 @@ const klappen = (n) => {
                untereinander, und die Marken liefen ins Datum. -->
           <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-              <span class="px-2 py-0.5 rounded-full font-extrabold text-[10px] shrink-0"
+              <!-- Was noch wartet oder abgelehnt wurde, ist nicht „Gesendet“. -->
+              <span v-if="!n.wartet && !n.fehler" class="px-2 py-0.5 rounded-full font-extrabold text-[10px] shrink-0"
                     :class="n.von_mir ? 'bg-slate-200 dark:bg-slate-800 text-fliess' : 'bg-marke-leise text-marke'">
                 {{ n.von_mir ? t('settings.messages.sent') : t('settings.messages.received') }}
               </span>
@@ -808,6 +821,9 @@ const klappen = (n) => {
               <span v-if="nummerGeaendert(n.fehler)" class="basis-full min-w-0 flex items-start gap-1 text-amber-700 dark:text-amber-400 font-bold">
                 <ShieldAlert class="w-3.5 h-3.5 shrink-0 mt-0.5" /> {{ t('app.sicherheit.wartet', { name: n.peer ?? '?' }) }}
               </span>
+              <span v-else-if="schluesselFehlt(n.fehler)" class="basis-full min-w-0 text-leise font-medium">
+                {{ t('app.sicherheit.wartetSchluessel', { name: n.peer ?? '?' }) }}
+              </span>
               <span v-else-if="n.fehler" :title="n.transport === 'nah' ? nahGrund(n.fehler) : n.fehler" class="text-rose-600 dark:text-rose-400 font-bold shrink-0">
                 {{ t('settings.messages.nichtZugestellt') }}
               </span>
@@ -821,7 +837,7 @@ const klappen = (n) => {
               <span v-if="n.pgp === 'verschluesselt'" class="flex items-center gap-1 text-marke font-bold shrink-0">
                 <Lock class="w-3.5 h-3.5" /> {{ t('settings.messages.pgpEncrypted') }}
               </span>
-              <!-- openany Ende-zu-Ende (app/src-tauri/src/direktpost.rs). -->
+              <!-- openany Ende-zu-Ende (app/src-tauri/src/nachrichten/direktpost.rs). -->
               <span v-if="n.e2e === 'verschluesselt'" class="flex items-center gap-1 text-marke font-bold shrink-0">
                 <Lock class="w-3.5 h-3.5" /> {{ t('settings.messages.e2eEncrypted') }}
                 <!-- Sicherheitsnummer verglichen (2c): das Schloss mit Häkchen. -->

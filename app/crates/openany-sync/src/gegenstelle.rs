@@ -64,8 +64,16 @@ pub trait Gegenstelle: Send + Sync {
     /// Personen und Geraete kennt, also die Gegenstelle der App.
     ///
     /// Vorgabe `true`: Eine Gegenstelle, die nichts prueft, raeumt wie bisher.
-    async fn projekt_fort_belegt(&self, _eintrag: &Eintrag, _gemerkt: &[String]) -> bool {
-        true
+    ///
+    /// **Ein Fehler heisst: gerade nicht zu erfahren.** Er haelt den Lauf an,
+    /// und der Grabstein kommt beim naechsten wieder. Ein `false` ist
+    /// endgueltig: Der Hub laeuft hier nur noch vor Ort.
+    async fn projekt_fort_belegt(
+        &self,
+        _eintrag: &Eintrag,
+        _gemerkt: &[String],
+    ) -> Result<bool, OpenanyError> {
+        Ok(true)
     }
 
     /// Darf gerade geschoben werden?
@@ -115,7 +123,8 @@ pub trait Gegenstelle: Send + Sync {
         false
     }
 
-    /// Nach einem ganzen Lauf: der Gegenstelle sagen, wie weit beide sind.
+    /// Vor dem Schieben und nach einem ganzen Lauf: der Gegenstelle sagen, wie
+    /// weit beide sind.
     ///
     /// * `eigene` -- bis hierhin ist das eigene Protokoll drueben angekommen.
     /// * `fremde` -- bis hierhin ist das Protokoll von drueben hier angekommen.

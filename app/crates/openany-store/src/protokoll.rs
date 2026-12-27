@@ -65,6 +65,26 @@ pub const SEITE: usize = 500;
 /// ([`Speicher::herkunft_ist_frueher`]).
 pub const FRUEHER: &str = "#frueher";
 
+/// Statt einer Herkunft: Ein Termin geht noch einmal hinaus, weil sein
+/// Kalender aus dem Papierkorb zurueck ist
+/// ([`Speicher::termine_nachreichen`]).
+const NACHGEREICHT: &str = "#nachgereicht";
+
+fn aenderung_aus(z: &rusqlite::Row) -> rusqlite::Result<Aenderung> {
+    Ok(Aenderung {
+        id: z.get(0)?,
+        art: Art::aus(&z.get::<_, String>(1)?),
+        schluessel: z.get(2)?,
+        // Eine Zeile mit unbekanntem `was` kann es nur geben, wenn eine neuere
+        // Fassung sie geschrieben hat -- und die faengt `nachziehen` schon ab.
+        // `Da` ist hier der harmloseste Rueckfall: Er schickt einen Stand, er
+        // loescht nichts.
+        was: Was::aus(&z.get::<_, String>(3)?).unwrap_or(Was::Da),
+        at: z.get(4)?,
+        herkunft: z.get(5)?,
+    })
+}
+
 impl Speicher {
     /// Eine Aenderung festhalten.
     ///
@@ -117,6 +137,24 @@ impl Speicher {
         )?)
     }
 
+    /// Wie [`Speicher::steht_aus`], aber nur, was HIER geschah -- nicht, was
+    /// dieses Geraet bloss weiterreicht.
+    pub fn eigenes_steht_aus(
+        &self,
+        gegenstelle: &str,
+        art: &Art,
+        schluessel: &str,
+    ) -> Ergebnis<bool> {
+        let seit = self.marke(gegenstelle)?.eigene;
+        Ok(self.db().query_row(
+            "SELECT EXISTS(SELECT 1 FROM aenderungen
+               WHERE id > ?1 AND projekt IS NULL AND art = ?2 AND schluessel = ?3
+                 AND herkunft IS NULL)",
+            params![seit, art.ueber_die_leitung(), schluessel],
+            |z| z.get(0),
+        )?)
+    }
+
     /// Wurde an dieser Sache HIER etwas geschrieben, das noch keine
     /// Gegenstelle hat?
     ///
@@ -134,6 +172,34 @@ impl Speicher {
             params![art.ueber_die_leitung(), schluessel],
             |z| z.get(0),
         )?)
+    }
+
+    /// Der Kalender ist aus dem Papierkorb zurueck: seine Termine noch einmal
+    /// vormerken.
+    ///
+    /// Ein Server nimmt keinen Termin, dessen Kalender im Papierkorb liegt.
+    /// Was in der Zeit entstand, fehlte dort sonst fuer immer. Die Herkunft
+    /// ist keine Gegenstelle: Wer den Termin schon genauso hat, bekommt ihn
+    /// nicht noch einmal, und als hier geschrieben gilt er damit nicht.
+    ///
+    /// Nur Termine, die schon einmal im Protokoll standen -- der Inhalt eines
+    /// Abos tut das nie.
+    pub(crate) fn termine_nachreichen(&self, kalender_uuid: &str) -> Ergebnis<()> {
+        self.db().execute(
+            "INSERT INTO aenderungen (art, schluessel, was, at, herkunft)
+             SELECT ?2, t.uuid, ?3, ?4, ?5 FROM termine t
+             WHERE t.kalender_uuid = ?1 AND EXISTS (
+                 SELECT 1 FROM aenderungen a
+                 WHERE a.projekt IS NULL AND a.art = ?2 AND a.schluessel = t.uuid)",
+            params![
+                kalender_uuid,
+                Art::Termin.ueber_die_leitung(),
+                Was::Da.ueber_die_leitung(),
+                Utc::now().to_rfc3339(),
+                NACHGEREICHT,
+            ],
+        )?;
+        Ok(())
     }
 
     /// Eine Gegenstelle hat eine aeltere Sicherung eingespielt
@@ -165,6 +231,21 @@ impl Speicher {
             .map(|h| h.trim_end_matches(FRUEHER).to_string()))
     }
 
+    /// Was zwischen zwei Marken zuletzt geaendert wurde und seither nicht mehr:
+    /// Wer bis `bis` gelesen hat, kennt genau diesen Stand.
+    pub fn unveraendert_seit(&self, ab: i64, bis: i64) -> Ergebnis<Vec<Aenderung>> {
+        let db = self.db();
+        let mut abfrage = db.prepare(
+            "SELECT MAX(id), art, schluessel, was, at, herkunft FROM aenderungen
+             WHERE id > ?1 AND projekt IS NULL
+             GROUP BY art, schluessel HAVING MAX(id) <= ?2",
+        )?;
+        let liste = abfrage
+            .query_map(params![ab, bis], aenderung_aus)?
+            .collect::<Result<_, _>>()?;
+        Ok(liste)
+    }
+
     /// Die eigene Marke, ohne etwas zu holen.
     pub fn eigene_marke_jetzt(&self) -> Ergebnis<i64> {
         Ok(self.db().query_row(
@@ -188,7 +269,10 @@ impl Speicher {
     ///
     /// Die Reihenfolge ist die der ersten Erwaehnung je Sache; sie ist
     /// stabil, damit ein Lauf zweimal dasselbe schickt und sich Fehler
-    /// nachvollziehen lassen.
+    /// nachvollziehen lassen. **Nur Kalender gehen voraus:** Ein Termin reist
+    /// so, wie er jetzt ist, und kann in einem Kalender stehen, den es bei
+    /// seiner ersten Erwaehnung noch nicht gab. Ohne ihn nimmt ein Server den
+    /// Termin nicht.
     pub fn aenderungen_seit(&self, marke: i64) -> Ergebnis<(Vec<Aenderung>, i64, bool)> {
         let db = self.db();
         let mut abfrage = db.prepare(
@@ -201,20 +285,7 @@ impl Speicher {
         )?;
 
         let rohe: Vec<Aenderung> = abfrage
-            .query_map(params![marke, SEITE as i64], |z| {
-                Ok(Aenderung {
-                    id: z.get(0)?,
-                    art: Art::aus(&z.get::<_, String>(1)?),
-                    schluessel: z.get(2)?,
-                    // Eine Zeile mit unbekanntem `was` kann es nur geben, wenn
-                    // eine neuere Fassung sie geschrieben hat -- und die faengt
-                    // `nachziehen` schon ab. `Da` ist hier der harmloseste
-                    // Rueckfall: Er schickt einen Stand, er loescht nichts.
-                    was: Was::aus(&z.get::<_, String>(3)?).unwrap_or(Was::Da),
-                    at: z.get(4)?,
-                    herkunft: z.get(5)?,
-                })
-            })?
+            .query_map(params![marke, SEITE as i64], aenderung_aus)?
             .collect::<Result<_, _>>()?;
 
         let gelesen = rohe.len();
@@ -236,6 +307,8 @@ impl Speicher {
                 }
             }
         }
+
+        letzte.sort_by_key(|a| (&a.art, a.was) != (&Art::Kalender, Was::Da));
 
         Ok((letzte, marke_danach, gelesen == SEITE))
     }

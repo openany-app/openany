@@ -10,7 +10,7 @@
  *
  * Die Quelle bringt `sicherheitsnummer(name)`,
  * `sicherheitsnummerBestaetigen(name, nummer)` und
- * `sicherheitsnummerAufheben(name)`. Die angezeigte Nummer geht mit: Gilt
+ * `sicherheitsnummerAufheben(name)`, `sicherheitsnummerUebernehmen(name, nummer)`. Die angezeigte Nummer geht mit: Gilt
  * inzwischen eine andere, wird nichts bestätigt (nummerGeaendert.js).
  */
 import { ref, onMounted } from 'vue';
@@ -44,9 +44,9 @@ onMounted(async () => {
 async function tun(was) {
   arbeitet.value = true;
   try {
-    s.value = was === 'bestaetigen'
-      ? await props.quelle.sicherheitsnummerBestaetigen(props.name, s.value.nummer)
-      : await props.quelle.sicherheitsnummerAufheben(props.name);
+    if (was === 'bestaetigen') s.value = await props.quelle.sicherheitsnummerBestaetigen(props.name, s.value.nummer);
+    else if (was === 'uebernehmen') s.value = await props.quelle.sicherheitsnummerUebernehmen(props.name, s.value.nummer);
+    else s.value = await props.quelle.sicherheitsnummerAufheben(props.name);
     if (was === 'bestaetigen') toast.success(t('app.sicherheit.bestaetigt', { name: props.name }));
     emit('geaendert', s.value);
   } catch (e) {
@@ -98,9 +98,14 @@ async function tun(was) {
           <BaseButton v-if="s.stand === 'geprueft'" variant="secondary" type="button" :disabled="arbeitet" @click="tun('aufheben')">
             {{ t('app.sicherheit.aufheben') }}
           </BaseButton>
-          <BaseButton v-else type="button" :disabled="arbeitet" @click="tun('bestaetigen')">
-            <ShieldCheck class="w-4 h-4" /> {{ t('app.sicherheit.bestaetigen') }}
-          </BaseButton>
+          <template v-else>
+            <BaseButton v-if="s.stand === 'geaendert'" variant="secondary" type="button" :disabled="arbeitet" @click="tun('uebernehmen')">
+              {{ t('app.sicherheit.uebernehmen') }}
+            </BaseButton>
+            <BaseButton type="button" :disabled="arbeitet" @click="tun('bestaetigen')">
+              <ShieldCheck class="w-4 h-4" /> {{ t('app.sicherheit.bestaetigen') }}
+            </BaseButton>
+          </template>
         </div>
       </template>
     </div>

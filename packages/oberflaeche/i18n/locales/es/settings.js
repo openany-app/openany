@@ -139,6 +139,8 @@ export default {
     youPrefix: 'Tú: ',
     fillFields: 'Introduce destinatario y mensaje.',
     sendSuccess: 'Mensaje enviado correctamente.',
+    wartetNetzHinweis: 'Aún no enviado: el mensaje espera conexión y luego saldrá solo.',
+    nahWartetHinweis: 'Aún no enviado: el mensaje espera al otro dispositivo y luego saldrá solo.',
     sendFailed: 'Error al enviar el mensaje.',
     markReadFailed: 'Error al marcar como leído.',
     deleteConfirm: '¿Seguro que quieres eliminar el mensaje?',

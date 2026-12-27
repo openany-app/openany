@@ -3,7 +3,7 @@
  * Inhaltsablage statt der API.
  *
  * Dieselben Methodennamen wie der api-Service der Webapp, Antworten als
- * `{ data: … }`. Die Befehle dahinter: src-tauri/src/dateibefehle.rs.
+ * `{ data: … }`. Die Befehle dahinter: src-tauri/src/dateien/dateibefehle.rs.
  *
  * SPEICHERN IN STÜCKEN VON 2 MB: `file.slice` liest nur das Stück, das gerade
  * gebraucht wird. Eine 300-MB-Datei liegt so nie im Ganzen im Speicher der

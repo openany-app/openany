@@ -65,7 +65,7 @@ mod uebernahmen;
 mod verlaufsfilter;
 pub mod verweise;
 
-pub use abgleichstand::{Marke, EINGESPIELT};
+pub use abgleichstand::{Marke, EINGESPIELT, VORFAHREN};
 pub use anhaenge::Anhang;
 pub use aussen::Aussen;
 pub use dateien::Datei;

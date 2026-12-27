@@ -9,6 +9,7 @@ describe('hubNahFehlerText', () => {
     expect(hubNahFehlerText(lauf, t)).toBe('app.projekte.nahFehlt {"name":"Vor Ort Probe","mit":"Tablet"}');
     expect(hubNahFehlerText({ ...lauf, fehler: 'Not a member of this project.' }, t)).toMatch(/^app\.projekte\.nahNichtMitglied /);
     expect(hubNahFehlerText({ ...lauf, fehler: 'This list does not continue the one here.' }, t)).toMatch(/^app\.projekte\.nahListePasstNicht /);
+    expect(hubNahFehlerText({ ...lauf, fehler: 'Not a local project.' }, t)).toMatch(/^app\.projekte\.nahOhneListe /);
   });
 
   it('nennt nur das Gerät, wenn es nicht erreichbar ist', () => {

@@ -128,6 +128,36 @@ async fn ueber_den_umweg_bekommen_und_dann_direkt_ist_kein_konflikt() {
 }
 
 #[tokio::test]
+async fn eine_alte_fassung_verdraengt_die_neue_nicht() {
+    // Telefon und Tablet treffen sich zum ersten Mal direkt. Das Tablet hat
+    // noch den ersten Stand, das Telefon den zweiten -- und den kennt der PC
+    // schon. Ganz gleich, wer anfaengt: Der zweite gilt.
+    for tablet_faengt_an in [true, false] {
+        let telefon = Geraet::neu("Telefon");
+        let tablet = Geraet::neu("Tablet");
+        let pc = Geraet::neu("PC");
+
+        notiz(&telefon, "zk-1", "Erster Stand");
+        abgleichen(&telefon, &pc).await;
+        abgleichen(&tablet, &pc).await;
+        notiz(&telefon, "zk-1", "Zweiter Stand");
+        abgleichen(&telefon, &pc).await;
+
+        if tablet_faengt_an {
+            abgleichen(&tablet, &telefon).await;
+        } else {
+            abgleichen(&telefon, &tablet).await;
+        }
+        bis_zur_ruhe(&[&telefon, &tablet, &pc]).await;
+
+        for g in [&telefon, &tablet, &pc] {
+            assert_eq!(inhalt(g, "zk-1"), "Zweiter Stand", "{}", g.name);
+            assert_eq!(g.speicher.notizen().unwrap().len(), 1, "{}", g.name);
+        }
+    }
+}
+
+#[tokio::test]
 async fn gleichzeitig_geschrieben_geht_nichts_verloren() {
     let telefon = Geraet::neu("Telefon");
     let tablet = Geraet::neu("Tablet");

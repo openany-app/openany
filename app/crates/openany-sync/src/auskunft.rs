@@ -17,7 +17,10 @@
 //! anderen gezogen. Welcher der beiden der frische ist, klaert
 //! [`crate::ursprung_waehlen`].
 
-use crate::annehmen::{stand_nach_fortnehmen, ueberlebt_loeschung, Angenommen, Annahme};
+use crate::annehmen::{
+    bleibt_geloescht, drueben_bekannt, foto_fehlt_merken, geht_hinaus, stand_nach_fortnehmen,
+    ueberlebt_loeschung, ueberlebt_papierkorb, Angenommen, Annahme,
+};
 use crate::hinaus::{
     anhang_aus_eintrag, auf_server_uebernehmen, ausserhalb_behaelter, geprueft_von, hinausbringen,
     mappenangaben_aus_eintrag, mappenangaben_gleich, wege_von,
@@ -97,6 +100,7 @@ impl<'a> Auskunft<'a> {
                 if frueher && eintrag.was != Was::Da {
                     continue;
                 }
+                geht_hinaus(self.speicher, &eintrag)?;
                 eintrag.felder.remove("content");
                 eintrag.felder.remove("photo_bytes");
                 eintraege.push(eintrag);
@@ -140,9 +144,31 @@ impl<'a> Auskunft<'a> {
         // Was es von hier geholt hat, braucht nicht mehr hinueber.
         let fremde = fremde.min(self.speicher.eigene_marke_jetzt()?);
         if fremde > marke.eigene {
-            self.speicher.eigene_marke_setzen(&self.basis, fremde)?;
+            self.speicher.am_stueck(|| {
+                self.geholtes_merken(marke.eigene, fremde)?;
+                self.speicher.eigene_marke_setzen(&self.basis, fremde)
+            })?;
         }
 
+        Ok(())
+    }
+
+    /// Was das andere Geraet geholt hat, ist ab jetzt beidseitig bekannt.
+    ///
+    /// Es hat sich das beim Holen gemerkt; dieses Geraet, das nur
+    /// ausgeliefert hat, erfaehrt es erst mit der Meldung. Ohne diesen
+    /// Schritt hielte es die Fassung von frueher fuer die gemeinsame.
+    fn geholtes_merken(&self, ab: i64, bis: i64) -> Result<(), SpeicherFehler> {
+        for a in self.speicher.unveraendert_seit(ab, bis)? {
+            if !matches!(a.art, Art::Notiz | Art::Termin | Art::Datei)
+                || ausserhalb_behaelter(self.speicher, &a)?
+            {
+                continue;
+            }
+            if let Some(e) = hinausbringen(self.speicher, &self.basis, &self.herkunft, &a, false)? {
+                drueben_bekannt(self.speicher, &self.basis, &e)?;
+            }
+        }
         Ok(())
     }
 
@@ -163,6 +189,7 @@ impl<'a> Auskunft<'a> {
         auf_server_uebernehmen(self.speicher, eintrag, Protokoll::Von(&self.basis))?;
         let aktion = match eintrag.was {
             Was::Papierkorb | Was::Fort => self.fortnehmen(eintrag)?,
+            Was::Da if bleibt_geloescht(self.speicher, &self.basis, eintrag)? => "unchanged",
             Was::Da => match eintrag.art {
                 Art::Notiz => self.notiz(eintrag)?,
                 Art::Termin => self.termin(eintrag)?,
@@ -188,9 +215,19 @@ impl<'a> Auskunft<'a> {
             stand_nach_fortnehmen(self.speicher, &self.basis, eintrag)?;
             return Ok("unchanged");
         }
+        if eintrag.was == Was::Papierkorb
+            && ueberlebt_papierkorb(self.speicher, &self.basis, eintrag)?
+        {
+            stand_nach_fortnehmen(self.speicher, &self.basis, eintrag)?;
+            return Ok("unchanged");
+        }
         let getan = if eintrag.was == Was::Papierkorb {
-            self.speicher
-                .papierkorb(&eintrag.art, &eintrag.key, Protokoll::Von(&self.basis))?
+            self.speicher.papierkorb_seit(
+                &eintrag.art,
+                &eintrag.key,
+                eintrag.text("deleted_at"),
+                Protokoll::Von(&self.basis),
+            )?
         } else {
             self.speicher
                 .loeschen(&eintrag.art, &eintrag.key, Protokoll::Von(&self.basis))?
@@ -337,6 +374,12 @@ impl<'a> Auskunft<'a> {
             da.as_ref().map(|k| k.geprueft.clone()).unwrap_or_default(),
         );
 
+        // Ein hier gewaehltes Foto, das das andere Geraet noch nicht hat.
+        let foto_steht_aus = self.speicher.kontaktfoto_hinaus(&eintrag.key)?.is_some()
+            && self
+                .speicher
+                .steht_aus(&self.basis, &Art::Kontakt, &eintrag.key)?;
+
         let gleich = da.as_ref().is_some_and(|k| {
             k.anzeigename == anzeigename
                 && k.wege == wege
@@ -359,8 +402,18 @@ impl<'a> Auskunft<'a> {
             )?;
         }
 
+        if eintrag.hat("photo_bytes") {
+            foto_fehlt_merken(self.speicher, &eintrag.key, None)?;
+        }
         let foto_neu = match eintrag.felder.get("photo_bytes") {
-            None => false,
+            // Das andere Geraet weiss von einem Foto, hat es aber selbst nicht.
+            None => {
+                let hier = da.as_ref().and_then(|k| k.foto.as_ref());
+                if let (None, Some(a)) = (hier, eintrag.text("photo")) {
+                    foto_fehlt_merken(self.speicher, &eintrag.key, Some(a))?;
+                }
+                false
+            }
             Some(Value::String(roh)) if !roh.is_empty() => match BASE64.decode(roh) {
                 // Ein unlesbares Bild reisst den Kontakt nicht mit.
                 Err(_) => false,
@@ -380,6 +433,12 @@ impl<'a> Auskunft<'a> {
                     }
                 }
             },
+            // Drueben ist keines, und es weiss von dem hiesigen nichts: Das
+            // hiesige bleibt und geht beim naechsten Mal mit.
+            Some(_) if foto_steht_aus => {
+                self.speicher.merken(&Art::Kontakt, &eintrag.key, Was::Da)?;
+                false
+            }
             Some(_) => {
                 let hatte = da.as_ref().is_some_and(|k| k.foto.is_some());
                 if hatte {

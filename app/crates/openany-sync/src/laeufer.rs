@@ -17,8 +17,9 @@
 //! irgendwann fertig wird, und einem, der nie fertig wird.
 
 use crate::annehmen::{
-    beiwerk_von, schon_drueben, stand_merken, stand_nach_fortnehmen, ueberlebt_loeschung,
-    Angenommen, Annahme,
+    bestand_ab, bestand_fertig, bleibt_geloescht, drueben_bekannt, foto_fehlt_merken, geht_hinaus,
+    schon_drueben, stand_nach_fortnehmen, ueberlebt_loeschung, ueberlebt_papierkorb, Angenommen,
+    Annahme,
 };
 use crate::gegenstelle::Gegenstelle;
 use crate::hinaus::{
@@ -210,6 +211,15 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 bericht.speicher = seite.speicher;
             }
 
+            let cursor = match marke {
+                0 => {
+                    self.speicher
+                        .mit(|s| bestand_ab(s, self.basis(), seite.cursor))
+                        .await?
+                }
+                _ => seite.cursor,
+            };
+
             for eintrag in &seite.eintraege {
                 // Erst das Netz, dann der Speicher -- und der am Stueck:
                 // Zwischen Lesen und Schreiben aendert niemand etwas.
@@ -222,18 +232,21 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
             // Seitenweise und nicht am Ende: Ein Abbruch auf Seite sieben
             // kostet Seite sieben, nicht die sechs davor.
             self.speicher
-                .mit(|s| s.fremde_marke_setzen(self.basis(), seite.cursor))
+                .mit(|s| {
+                    s.fremde_marke_setzen(self.basis(), cursor)?;
+                    bestand_fertig(s, self.basis())
+                })
                 .await?;
 
             if !seite.more {
                 return Ok(());
             }
 
-            if seite.cursor <= marke {
+            if cursor <= marke {
                 return Err(Lauffehler::TrittAufDerStelle { marke });
             }
 
-            marke = seite.cursor;
+            marke = cursor;
         }
     }
 
@@ -265,7 +278,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 || self
                     .gegenstelle
                     .projekt_fort_belegt(eintrag, &gemerkt)
-                    .await;
+                    .await?;
             return Ok(Vorab {
                 unbelegt: !belegt,
                 ..Vorab::default()
@@ -280,9 +293,9 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 notiztext: geholt(self.gegenstelle.notiztext(&eintrag.key).await)?,
                 ..Vorab::default()
             }),
-            // Das Foto nur, wenn es sich geaendert hat und hier keines
-            // hinaus wartet -- dieselbe Pruefung steht beim Schreiben noch
-            // einmal, denn bis dahin kann sich beides aendern.
+            // Das Foto nur, wenn es hier gebraucht wird -- dieselbe Pruefung
+            // steht beim Schreiben noch einmal, denn bis dahin kann sich
+            // beides aendern.
             Art::Kontakt => {
                 let Some(abdruck) = eintrag
                     .felder
@@ -294,13 +307,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 };
                 let noetig = self
                     .speicher
-                    .mit(|s| -> Result<bool, SpeicherFehler> {
-                        if s.kontaktfoto_hinaus(&eintrag.key)?.is_some() {
-                            return Ok(false);
-                        }
-                        Ok(s.kontakt(&eintrag.key)?.and_then(|k| k.foto).as_deref()
-                            != Some(abdruck))
-                    })
+                    .mit(|s| self.foto_gewuenscht(s, &eintrag.key, abdruck))
                     .await?;
                 let foto = match noetig {
                     true => geholt(self.gegenstelle.kontaktfoto(&eintrag.key).await)?,
@@ -373,9 +380,18 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 bericht.ueberspringen("deletion: something written here has not been sent yet");
                 Ok(())
             }
+            Was::Papierkorb if ueberlebt_papierkorb(s, self.basis(), eintrag)? => {
+                stand_nach_fortnehmen(s, self.basis(), eintrag)?;
+                Ok(())
+            }
             Was::Papierkorb | Was::Fort => {
                 let getan = if eintrag.was == Was::Papierkorb {
-                    s.papierkorb(&eintrag.art, &eintrag.key, Protokoll::Von(self.basis()))?
+                    s.papierkorb_seit(
+                        &eintrag.art,
+                        &eintrag.key,
+                        eintrag.text("deleted_at"),
+                        Protokoll::Von(self.basis()),
+                    )?
                 } else {
                     s.loeschen(&eintrag.art, &eintrag.key, Protokoll::Von(self.basis()))?
                 };
@@ -396,16 +412,16 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
 
                 Ok(())
             }
+            Was::Da if bleibt_geloescht(s, self.basis(), eintrag)? => Ok(()),
             Was::Da => match &eintrag.art {
                 Art::Notiz => self.notiz_ziehen(s, eintrag, vorab.notiztext, bericht),
                 Art::Termin => self.termin_ziehen(s, eintrag, bericht),
                 // Ohne dreiseitige Entscheidung: Eine hiesige Aenderung, die
                 // noch hinaus muss, gewinnt -- sie geht gleich im Schieben
                 // hinueber (`Speicher::steht_aus`).
-                Art::Kalender | Art::Kontakt
-                    if s.steht_aus(self.basis(), &eintrag.art, &eintrag.key)? =>
-                {
-                    Ok(())
+                Art::Kalender if s.steht_aus(self.basis(), &eintrag.art, &eintrag.key)? => Ok(()),
+                Art::Kontakt if s.steht_aus(self.basis(), &eintrag.art, &eintrag.key)? => {
+                    self.foto_ergaenzen(s, eintrag, vorab.foto, bericht)
                 }
                 Art::Kalender => self.kalender_ziehen(s, eintrag, bericht),
                 Art::Kontakt => self.kontakt_ziehen(s, eintrag, vorab.foto, bericht),
@@ -746,11 +762,57 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         Ok(())
     }
 
-    /// Das Foto, falls sich sein Abdruck geaendert hat.
+    /// Soll das Foto mit diesem Abdruck von drueben her?
     ///
-    /// **Ein hier geaendertes Foto gewinnt**, solange es noch nicht hinueber
-    /// ist: Gezogen wird vor dem Schieben, und sonst ueberschriebe das alte
-    /// Bild von drueben das eben gewaehlte, bevor es je hinausging.
+    /// Steht hier noch etwas aus, gewinnt der hiesige Kontakt -- samt Foto,
+    /// wenn er eines hat oder es eben entfernt wurde.
+    fn foto_gewuenscht(
+        &self,
+        s: &Speicher,
+        key: &str,
+        abdruck: &str,
+    ) -> Result<bool, SpeicherFehler> {
+        let hier = s.kontakt(key)?.and_then(|k| k.foto);
+        if s.steht_aus(self.basis(), &Art::Kontakt, key)? {
+            return Ok(hier.is_none() && s.kontaktfoto_hinaus(key)?.is_none());
+        }
+        Ok(hier.as_deref() != Some(abdruck))
+    }
+
+    /// Der hiesige Kontakt geht gleich hinaus und gewinnt -- das Foto, das
+    /// nur drueben haengt, nimmt er vorher auf. Sonst bliebe es dort stehen
+    /// und fehlte hier fuer immer.
+    fn foto_ergaenzen(
+        &self,
+        s: &Speicher,
+        eintrag: &Eintrag,
+        foto: Option<Vec<u8>>,
+        bericht: &mut Bericht,
+    ) -> Result<(), Lauffehler> {
+        let Some(abdruck) = eintrag.text("photo").filter(|a| !a.is_empty()) else {
+            return Ok(());
+        };
+        if self.foto_gewuenscht(s, &eintrag.key, abdruck)? {
+            let Some(bytes) = foto else {
+                foto_fehlt_merken(s, &eintrag.key, Some(abdruck))?;
+                return Ok(());
+            };
+            foto_fehlt_merken(s, &eintrag.key, None)?;
+            // Als hiesige Aenderung: Der Kontakt ist jetzt aus beiden gemischt.
+            s.kontaktfoto_uebernehmen(
+                &eintrag.key,
+                Some(abdruck),
+                Some(&bytes),
+                Protokoll::Merken,
+            )?;
+            bericht.gezogen += 1;
+        }
+        Ok(())
+    }
+
+    /// Das Foto, falls sich sein Abdruck geaendert hat. Nur, wenn hier nichts
+    /// mehr aussteht: Dann kennt drueben das hiesige Foto, und das von dort
+    /// ist das neuere.
     ///
     /// Scheitert das Holen, bleibt der alte Abdruck stehen -- dann holt der
     /// naechste Lauf es erneut, statt ein Bild zu behaupten, das nicht da ist.
@@ -764,11 +826,8 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         let Some(feld) = eintrag.felder.get("photo") else {
             return Ok(false); // Die Gegenstelle kennt keine Fotos.
         };
-        if s.kontaktfoto_hinaus(&eintrag.key)?.is_some() {
-            return Ok(false);
-        }
-
         let drueben = feld.as_str().filter(|s| !s.is_empty());
+        foto_fehlt_merken(s, &eintrag.key, None)?;
         if drueben == vorher.as_deref() {
             return Ok(false);
         }
@@ -781,6 +840,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                 // Ohne vorab geholte Bytes: Holen scheiterte, oder es wurde
                 // erst seitdem noetig -- dann holt es der naechste Lauf.
                 let Some(bytes) = bytes else {
+                    foto_fehlt_merken(s, &eintrag.key, Some(abdruck))?;
                     return Ok(false);
                 };
                 s.kontaktfoto_uebernehmen(
@@ -805,6 +865,7 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         // wieder vormerkt (volles Kontingent, Anhang ohne Ziel), kaeme sonst
         // Seite um Seite wieder.
         let ende = self.speicher.mit(|s| s.eigene_marke_jetzt()).await?;
+        let mut gemeldet = false;
         loop {
             // Lesen und in Form bringen am Stueck. Was danach hier
             // geschrieben wird, steht im Protokoll hinter `marke_danach` und
@@ -844,7 +905,10 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
                             Some(eintrag)
                                 if aenderung.herkunft.is_some()
                                     && schon_drueben(s, self.basis(), &eintrag)? => {}
-                            Some(eintrag) => stapel.push(eintrag),
+                            Some(eintrag) => {
+                                geht_hinaus(s, &eintrag)?;
+                                stapel.push(eintrag);
+                            }
                             None => bericht.ueberspringen(format!(
                                 "outgoing: \"{}\" cannot be sent",
                                 aenderung.art.ueber_die_leitung()
@@ -862,6 +926,16 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
             // damit aus dem Zufall keine 422 wird, sobald eine der beiden
             // Zahlen sich aendert.
             let mut ohne_platz = Vec::new();
+            // Vor dem ersten Stapel sagen, was eben geholt wurde. Die Meldung
+            // des letzten Laufs kann verloren sein -- dann hielte die
+            // Gegenstelle eine Aenderung noch fuer unbekannt, die in das hier
+            // Geschickte laengst eingegangen ist, und bliebe bei ihr.
+            if !gemeldet && !stapel.is_empty() {
+                let m = self.speicher.mit(|s| s.marke(self.basis())).await?;
+                geholt(self.gegenstelle.marken_melden(m.eigene, m.fremde).await)?;
+                gemeldet = true;
+            }
+
             for teil in stapel.chunks(MAX_EINTRAEGE) {
                 let ergebnisse = self.gegenstelle.anwenden(teil).await?;
                 // Was drueben schon so dastand, ist nicht geschoben worden --
@@ -1048,27 +1122,16 @@ impl<'a, Z: Speicherzugang, G: Gegenstelle> Laeufer<'a, Z, G> {
         // einmal hinaus.
         if eintrag.art == Art::Kontakt && eintrag.felder.contains_key("photo_bytes") {
             s.kontaktfoto_hinaus_erledigt(&eintrag.key)?;
+            foto_fehlt_merken(s, &eintrag.key, None)?;
         }
 
-        // Nur fuer die Arten, die dreiseitig entschieden werden.
-        if !matches!(eintrag.art, Art::Notiz | Art::Termin | Art::Datei) {
-            return Ok(());
-        }
         // Eine Datei, deren Inhalt noch nicht drueben ist, laesst die
         // Gegenstelle im Stapel aus -- dann gibt es auch kein Ergebnis. Sie
         // gilt erst nach dem Hochladen als bekannt ([`crate::datei_liegt_dort`]).
         if eintrag.art == Art::Datei && !ergebnisse.iter().any(|e| e.key == eintrag.key) {
             return Ok(());
         }
-        if eintrag.was != Was::Da {
-            stand_nach_fortnehmen(s, self.basis(), eintrag)?;
-        } else if eintrag.art == Art::Datei {
-            crate::datei_liegt_dort(s, self.basis(), eintrag)?;
-        } else if let (Some(hash), Some(beiwerk)) = (eintrag.text("hash"), beiwerk_von(eintrag)) {
-            // Der Abdruck steht schon im Eintrag -- ihn hier neu zu rechnen
-            // waere dieselbe Rechnung zweimal.
-            stand_merken(s, self.basis(), &eintrag.art, &eintrag.key, hash, &beiwerk)?;
-        }
+        drueben_bekannt(s, self.basis(), eintrag)?;
 
         Ok(())
     }
@@ -1105,6 +1168,8 @@ mod tests {
         /// Wenn gesetzt, nimmt er nichts an, weil das Kontingent voll ist.
         voll: Mutex<bool>,
         ohne_beleg: Mutex<bool>,
+        /// Wenn gesetzt, laesst sich der Beleg gerade nicht erfahren.
+        beleg_nicht_zu_erfahren: Mutex<bool>,
     }
 
     impl Pappserver {
@@ -1119,6 +1184,7 @@ mod tests {
                 lehnt_termine_ab: Mutex::new(false),
                 voll: Mutex::new(false),
                 ohne_beleg: Mutex::new(false),
+                beleg_nicht_zu_erfahren: Mutex::new(false),
             }
         }
 
@@ -1163,8 +1229,15 @@ mod tests {
 
     #[async_trait]
     impl Gegenstelle for Pappserver {
-        async fn projekt_fort_belegt(&self, _eintrag: &Eintrag, _gemerkt: &[String]) -> bool {
-            !*self.ohne_beleg.lock().unwrap()
+        async fn projekt_fort_belegt(
+            &self,
+            _eintrag: &Eintrag,
+            _gemerkt: &[String],
+        ) -> Result<bool, OpenanyError> {
+            if *self.beleg_nicht_zu_erfahren.lock().unwrap() {
+                return Err(OpenanyError::Gebremst { sekunden: 1 });
+            }
+            Ok(!*self.ohne_beleg.lock().unwrap())
         }
 
         fn basis(&self) -> &str {
@@ -1308,6 +1381,40 @@ mod tests {
         Laeufer::neu(&s, &server, "Tablet").lauf().await;
         assert!(s.projekt("mit").unwrap().is_none());
         assert!(s.projekt("ohne").unwrap().is_none());
+    }
+
+    /// Laesst sich gerade nicht erfahren, ob der Grabstein belegt ist, bleibt
+    /// alles, wie es war, und der naechste Lauf entscheidet.
+    #[tokio::test]
+    async fn ein_grabstein_wartet_wenn_sein_beleg_nicht_zu_erfahren_ist() {
+        let s = speicher();
+        s.projekt_schreiben(&openany_store::Projekt {
+            uuid: "p".into(),
+            name: "p".into(),
+            rolle: "member".into(),
+            geaendert_at: String::new(),
+            mitgliederliste: None,
+            auf_server: true,
+        })
+        .unwrap();
+        s.projekt_server_kette_schreiben("p", "{}").unwrap();
+        let seite = || Delta {
+            cursor: 1,
+            more: false,
+            eintraege: vec![Eintrag::neu(Art::aus("project"), "p", Was::Fort)],
+            speicher: None,
+        };
+
+        let server = Pappserver::neu().seite(seite()).seite(seite());
+        *server.beleg_nicht_zu_erfahren.lock().unwrap() = true;
+        let bericht = Laeufer::neu(&s, &server, "Tablet").lauf().await;
+        assert!(!bericht.durchgelaufen());
+        assert!(s.projekt("p").unwrap().unwrap().auf_server);
+        assert_eq!(s.marke(server.basis()).unwrap().fremde, 0);
+
+        *server.beleg_nicht_zu_erfahren.lock().unwrap() = false;
+        Laeufer::neu(&s, &server, "Tablet").lauf().await;
+        assert!(s.projekt("p").unwrap().is_none());
     }
 
     /// Ausgeschaltet (E3, docs/plan-projekte-eine-art.md): Mit Liste laeuft
@@ -2576,6 +2683,39 @@ mod tests {
             .unwrap();
         Laeufer::neu(&s, &server, "Telefon").lauf().await;
         assert!(!server.geschoben()[1].felder.contains_key("photo_bytes"));
+    }
+
+    /// Drueben haengt ein Foto, das dieses Geraet nicht holen kann. Wird der
+    /// Kontakt hier geaendert, bleibt es dort.
+    #[tokio::test]
+    async fn ein_nicht_ladbares_foto_wird_drueben_nicht_entfernt() {
+        let s = speicher();
+        let server = Pappserver::neu().seite(seite(
+            1,
+            false,
+            vec![Eintrag::neu(Art::Kontakt, "c-1", Was::Da)
+                .mit("display_name", "Anna")
+                .mit("photo", "abdruck-1")],
+        ));
+        Laeufer::neu(&s, &server, "Telefon").lauf().await;
+
+        let k = s.kontakt("c-1").unwrap().unwrap();
+        s.kontakt_schreiben(
+            &Kontakt {
+                anzeigename: "Anna B.".into(),
+                ..k
+            },
+            Protokoll::Merken,
+        )
+        .unwrap();
+        for fotos_immer in [true, false] {
+            let a = s.aenderungen_seit(0).unwrap().0.pop().unwrap();
+            let e = crate::hinaus::hinausbringen(&s, "", "", &a, fotos_immer)
+                .unwrap()
+                .unwrap();
+            assert_eq!(e.text("photo"), Some("abdruck-1"));
+            assert!(!e.hat("photo_bytes"));
+        }
     }
 }
 

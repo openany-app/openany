@@ -32,20 +32,23 @@ watch([tonAn, vibrierenAn], () => {
 });
 
 let klang = null;
+let ruhe = null;
+/*
+ * Ein wacher Klang hält den Tondienst des Systems beschäftigt, auch wenn
+ * nichts zu hören ist. Deshalb schläft er außer in den Sekunden um ein Signal.
+ */
+async function klangWecken() {
+    klang ??= new AudioContext();
+    clearTimeout(ruhe);
+    ruhe = setTimeout(() => klang.suspend().catch(() => {}), 2000);
+    await klang.resume();
+}
 // Webansichten lassen Ton erst nach einer Berührung zu: Beim ersten Tippen
 // wird der Klang schon bereitgestellt.
-document.addEventListener('pointerdown', () => {
+document.addEventListener('pointerdown', () => { klangWecken().catch(() => {}); }, { once: true });
+async function tonSpielen() {
     try {
-        klang ??= new AudioContext();
-        klang.resume();
-    } catch {
-        // ohne Ton
-    }
-}, { once: true });
-function tonSpielen() {
-    try {
-        klang ??= new AudioContext();
-        if (klang.state === 'suspended') klang.resume();
+        await klangWecken();
         // Zwei kurze, leise Töne aufwärts.
         [[880, 0], [1320, 0.12]].forEach(([hz, ab]) => {
             const osz = klang.createOscillator();

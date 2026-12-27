@@ -357,6 +357,8 @@ impl Speicher {
 
     pub fn kalender_schreiben(&self, k: &Kalender, protokoll: Protokoll) -> Ergebnis<()> {
         self.am_stueck(|| {
+        let zurueck = k.papierkorb_at.is_none()
+            && self.kalender(&k.uuid)?.is_some_and(|da| da.papierkorb_at.is_some());
         self.db().execute(
             "INSERT INTO kalender (uuid, name, farbe, abo_url, zuletzt_geholt, papierkorb_at, geaendert_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
@@ -377,7 +379,11 @@ impl Speicher {
             ],
         )?;
 
-        self.vielleicht_merken(protokoll, &Art::Kalender, &k.uuid, Was::Da)
+        self.vielleicht_merken(protokoll, &Art::Kalender, &k.uuid, Was::Da)?;
+        if zurueck {
+            self.termine_nachreichen(&k.uuid)?;
+        }
+        Ok(())
         })
     }
 
@@ -626,6 +632,50 @@ impl Speicher {
         })
     }
 
+    /// Ein anderer hat sie weggelegt, und zwar um `seit`. Die Zeit bleibt die
+    /// von dort: Wer sie weiterreicht, reicht kein juengeres Weglegen weiter
+    /// ([`Speicher::zuletzt`]).
+    pub fn papierkorb_seit(
+        &self,
+        art: &Art,
+        schluessel: &str,
+        seit: Option<&str>,
+        protokoll: Protokoll,
+    ) -> Ergebnis<bool> {
+        self.am_stueck(|| {
+            let getan = self.papierkorb(art, schluessel, protokoll)?;
+            if let (true, Some((tabelle, spalte)), Some(seit)) = (getan, tabelle(art), seit) {
+                self.db().execute(
+                    &format!(
+                        "UPDATE {tabelle} SET papierkorb_at = ?1, geaendert_at = ?1
+                         WHERE {spalte} = ?2"
+                    ),
+                    params![seit, schluessel],
+                )?;
+            }
+            Ok(getan)
+        })
+    }
+
+    /// Wann diese Sache zuletzt geaendert, weggelegt oder zurueckgeholt wurde
+    /// -- und ob sie im Papierkorb liegt.
+    pub fn zuletzt(&self, art: &Art, schluessel: &str) -> Ergebnis<Option<(String, bool)>> {
+        let Some((tabelle, spalte)) = tabelle(art) else {
+            return Ok(None);
+        };
+        Ok(self
+            .db()
+            .query_row(
+                &format!(
+                    "SELECT COALESCE(papierkorb_at, geaendert_at), papierkorb_at IS NOT NULL
+                     FROM {tabelle} WHERE {spalte} = ?1"
+                ),
+                params![schluessel],
+                |z| Ok((z.get(0)?, z.get(1)?)),
+            )
+            .optional()?)
+    }
+
     /// Aus dem Papierkorb zurueck.
     pub fn wiederherstellen(
         &self,
@@ -647,6 +697,9 @@ impl Speicher {
 
             if getroffen > 0 {
                 self.vielleicht_merken(protokoll, art, schluessel, Was::Da)?;
+                if *art == Art::Kalender {
+                    self.termine_nachreichen(schluessel)?;
+                }
             }
 
             Ok(getroffen > 0)
@@ -690,6 +743,11 @@ impl Speicher {
                     params![schluessel],
                 )?
             };
+
+            self.db().execute(
+                "DELETE FROM vorfahren WHERE art = ?1 AND schluessel = ?2",
+                params![art.ueber_die_leitung(), schluessel],
+            )?;
 
             // Angenommenes nur, wenn es wirklich etwas loeschte -- sonst liefe
             // ein Grabstein zwischen drei Geraeten ewig im Kreis.

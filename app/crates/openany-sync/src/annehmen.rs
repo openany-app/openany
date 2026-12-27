@@ -17,13 +17,79 @@
 
 use crate::entscheidung::{entscheiden, ursprung_waehlen, Entscheidung};
 use crate::hinaus::{datei_aus_eintrag, exif_wert, freie_zk_id, konflikttitel};
-use openany_client::{abdruck_von_eintrag, notizabdruck, Art, Eintrag, Terminfelder, Was};
+use openany_client::{
+    abdruck_von_eintrag, notizabdruck, Art, Eintrag, Terminfelder, Was, VORFAHREN,
+};
 use openany_store::{konfliktname, Datei, Notiz, Protokoll, Speicher, SpeicherFehler, Termin};
 
 /// Das Feld, mit dem ein Geraet dem anderen den gemeinsamen Stand des
 /// Beiwerks nennt -- wie `base_hash` fuer den Inhalt. Einem Server wird es
 /// nie geschickt.
 pub(crate) const BASIS_BEIWERK: &str = "base_beiwerk";
+
+fn genannte_vorfahren(eintrag: &Eintrag) -> impl DoubleEndedIterator<Item = &str> {
+    let liste = eintrag.felder.get(VORFAHREN).and_then(|v| v.as_array());
+    liste.into_iter().flatten().filter_map(|a| a.as_str())
+}
+
+/// Dieser Stand verlaesst jetzt das Geraet. Gemerkt wird er VORHER: Kommt er
+/// an und nur die Antwort nicht, kennt ihn drueben trotzdem jemand.
+pub(crate) fn geht_hinaus(s: &Speicher, eintrag: &Eintrag) -> Result<(), SpeicherFehler> {
+    match (&eintrag.art, eintrag.text("hash")) {
+        (Art::Notiz | Art::Termin | Art::Datei, Some(hash)) => {
+            s.vorfahren_merken(&eintrag.art, &eintrag.key, [hash])
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Der angekommene Stand und alles, wovon er abstammt, liegt hinter dem
+/// hiesigen: Er wurde uebernommen, war der aeltere oder liegt als Kopie
+/// daneben.
+fn angekommen(s: &Speicher, eintrag: &Eintrag, abdruck: &str) -> Result<(), SpeicherFehler> {
+    let alle = genannte_vorfahren(eintrag).rev().chain([abdruck]);
+    s.vorfahren_merken(&eintrag.art, &eintrag.key, alle)
+}
+
+/// Zwei verschiedene Staende: Stammt einer vom anderen ab? Dann gilt der
+/// juengere, und niemand hat gleichzeitig geschrieben.
+///
+/// Gefragt wird auch, wenn nach dem gemeinsamen Stand drueben die neuere
+/// liegt (`sonst` ist dann [`Entscheidung::Uebernehmen`]). Ein drittes Geraet
+/// kann eine Fassung zurueckgebracht haben, ohne die hiesige zu kennen: Der
+/// Server nimmt sie, solange seine eigene im Papierkorb liegt.
+///
+/// Stammt jeder vom anderen ab, kehrte jemand zu einem frueheren Text zurueck.
+/// Dann weiss es nur der gemeinsame Stand.
+fn nach_abstammung(
+    s: &Speicher,
+    eintrag: &Eintrag,
+    hier: &str,
+    drueben: &str,
+    sonst: Entscheidung,
+) -> Result<Entscheidung, SpeicherFehler> {
+    // Ohne Liste (aeltere Fassungen der App, Freigaben) oder mit einer vollen,
+    // aus der Aelteres schon herausfiel, widerlegt sie nichts.
+    let vollstaendig = eintrag
+        .felder
+        .get(VORFAHREN)
+        .and_then(|v| v.as_array())
+        .is_some_and(|l| l.len() + 1 < openany_store::VORFAHREN);
+    if sonst == Entscheidung::Uebernehmen && !vollstaendig {
+        return Ok(sonst);
+    }
+    let hier_aelter = genannte_vorfahren(eintrag).any(|a| a == hier);
+    let drueben_aelter = s
+        .vorfahren(&eintrag.art, &eintrag.key)?
+        .iter()
+        .any(|a| a == drueben);
+    Ok(match (hier_aelter, drueben_aelter) {
+        (true, false) => Entscheidung::Uebernehmen,
+        (false, true) => Entscheidung::HierBleibt,
+        (true, true) => sonst,
+        (false, false) => Entscheidung::Konflikt,
+    })
+}
 
 /// Unter dieser Art steht der gemeinsame Stand des Beiwerks bei den
 /// Urspruengen, neben dem des Inhalts.
@@ -96,6 +162,74 @@ pub(crate) fn stand_merken(
     s.ursprung_merken(basis, &beiwerkart(art), key, beiwerk)
 }
 
+/// Unter dieser Art steht der Abdruck eines Kontaktfotos, das es anderswo
+/// gibt, das sich aber nicht holen liess -- fuer alle Gegenstellen gemeinsam.
+fn fehlfotoart() -> Art {
+    Art::Unbekannt("contact#foto".into())
+}
+
+/// Dieses Foto gibt es, nur hier nicht. Ohne den Vermerk meldete der Kontakt
+/// beim naechsten Hinausgehen "kein Foto", und es verschwaende ueberall.
+pub(crate) fn foto_fehlt_merken(
+    s: &Speicher,
+    key: &str,
+    abdruck: Option<&str>,
+) -> Result<(), SpeicherFehler> {
+    match abdruck {
+        Some(a) => s.ursprung_merken("", &fehlfotoart(), key, a),
+        None => s.ursprung_vergessen("", &fehlfotoart(), key),
+    }
+}
+
+pub(crate) fn foto_fehlt(s: &Speicher, key: &str) -> Result<Option<String>, SpeicherFehler> {
+    s.ursprung("", &fehlfotoart(), key)
+}
+
+/// Bis wohin gezogen ist, wenn der ganze Bestand mit `cursor` ankam.
+///
+/// Der Bestand nennt nicht, was im Papierkorb liegt. Brach ein frueherer
+/// Versuch ab, steht hier schon etwas daraus, und was seither weggelegt
+/// wurde, bliebe fuer immer stehen. Deshalb gilt der Stand des ERSTEN
+/// Versuchs; was danach geschah, kommt noch einmal einzeln.
+pub(crate) fn bestand_ab(s: &Speicher, basis: &str, cursor: i64) -> Result<i64, SpeicherFehler> {
+    let art = Art::Unbekannt("#bestand".into());
+    if let Some(erster) = s.ursprung(basis, &art, "")?.and_then(|c| c.parse().ok()) {
+        return Ok(cursor.min(erster));
+    }
+    s.ursprung_merken(basis, &art, "", &cursor.to_string())?;
+    Ok(cursor)
+}
+
+/// Der Bestand ist ganz da.
+pub(crate) fn bestand_fertig(s: &Speicher, basis: &str) -> Result<(), SpeicherFehler> {
+    s.ursprung_vergessen(basis, &Art::Unbekannt("#bestand".into()), "")
+}
+
+/// Diesen Eintrag kennt die Gegenstelle jetzt genauso -- weil sie ihn annahm
+/// oder weil sie ihn holte.
+pub(crate) fn drueben_bekannt(
+    s: &Speicher,
+    basis: &str,
+    eintrag: &Eintrag,
+) -> Result<(), SpeicherFehler> {
+    // Nur fuer die Arten, die dreiseitig entschieden werden.
+    if !matches!(eintrag.art, Art::Notiz | Art::Termin | Art::Datei) {
+        return Ok(());
+    }
+    if eintrag.was != Was::Da {
+        return stand_nach_fortnehmen(s, basis, eintrag);
+    }
+    if eintrag.art == Art::Datei {
+        return datei_liegt_dort(s, basis, eintrag);
+    }
+    if let (Some(hash), Some(beiwerk)) = (eintrag.text("hash"), beiwerk_von(eintrag)) {
+        // Der Abdruck steht schon im Eintrag -- ihn hier neu zu rechnen
+        // waere dieselbe Rechnung zweimal.
+        stand_merken(s, basis, &eintrag.art, &eintrag.key, hash, &beiwerk)?;
+    }
+    Ok(())
+}
+
 /// Die Sache liegt drueben im Papierkorb oder ist fort.
 ///
 /// Im PAPIERKORB bleibt der Stand des Inhalts bekannt: Kommt sie zurueck und
@@ -133,6 +267,50 @@ pub(crate) fn schon_drueben(
             && beiwerk_ursprung(s, basis, &eintrag.art, &eintrag.key)?.as_deref()
                 == Some(beiwerk.as_str()),
     )
+}
+
+/// Bleibt diese Sache hier, obwohl sie drueben im Papierkorb liegt?
+///
+/// Ja, wenn sie hier lebt und das noch hinaus muss: Die Loeschung von drueben
+/// kann die eigene sein, die der Server zurueckgibt, nachdem die Sache hier
+/// schon wieder aus dem Papierkorb kam. Was dieses Geraet bloss weiterreicht,
+/// kann dagegen laengst ueberholt sein; es bleibt nur, wenn es juenger ist.
+pub(crate) fn ueberlebt_papierkorb(
+    s: &Speicher,
+    basis: &str,
+    eintrag: &Eintrag,
+) -> Result<bool, SpeicherFehler> {
+    let Some((hier, false)) = s.zuletzt(&eintrag.art, &eintrag.key)? else {
+        return Ok(false);
+    };
+    if s.eigenes_steht_aus(basis, &eintrag.art, &eintrag.key)? {
+        return Ok(true);
+    }
+    if !s.steht_aus(basis, &eintrag.art, &eintrag.key)? {
+        return Ok(false);
+    }
+    let zeit = |t: &str| chrono::DateTime::parse_from_rfc3339(t).ok();
+    Ok(
+        match (eintrag.text("deleted_at").and_then(zeit), zeit(&hier)) {
+            (Some(drueben), Some(hier)) => hier > drueben,
+            _ => false,
+        },
+    )
+}
+
+/// Hier endgueltig geloescht, und von drueben kommt nur zurueck, was dort
+/// schon bekannt war? Dann bleibt sie fort; die Loeschung geht noch hinaus.
+/// Wurde drueben inzwischen weitergeschrieben, gilt das.
+pub(crate) fn bleibt_geloescht(
+    s: &Speicher,
+    basis: &str,
+    eintrag: &Eintrag,
+) -> Result<bool, SpeicherFehler> {
+    Ok(eintrag.was == Was::Da
+        && s.zuletzt(&eintrag.art, &eintrag.key)?.is_none()
+        && eintrag.text("hash").is_some()
+        && s.ursprung(basis, &eintrag.art, &eintrag.key)?.as_deref() == eintrag.text("hash")
+        && s.eigenes_steht_aus(basis, &eintrag.art, &eintrag.key)?)
 }
 
 /// Bleibt diese Sache hier, obwohl sie drueben endgueltig geloescht wurde?
@@ -238,7 +416,12 @@ impl Annahme<'_> {
                 let mut soll = da.clone();
                 let mut kopie = false;
 
-                match self.dateientscheidung(eintrag, &da, &neu, aussteht)? {
+                let entscheidung = self.dateientscheidung(eintrag, &da, &neu, aussteht)?;
+                // Bleibt die hiesige Fassung, obwohl sie laengst drueben war,
+                // muss sie noch einmal hin.
+                let nochmal =
+                    entscheidung == Entscheidung::HierBleibt && !aussteht && neu.abdruck.is_some();
+                match entscheidung {
                     // Derselbe Inhalt; was nur eine Seite dazu weiss, wissen
                     // danach beide.
                     Entscheidung::Unveraendert => {
@@ -293,7 +476,7 @@ impl Annahme<'_> {
 
                 // Der Zeitpunkt allein ist keine Aenderung.
                 soll.geaendert_at = da.geaendert_at.clone();
-                let geaendert = soll != da;
+                let geaendert = soll != da || nochmal;
                 if geaendert {
                     let gemischt = soll.abdruck != neu.abdruck
                         || soll.vorschau != neu.vorschau
@@ -310,6 +493,9 @@ impl Annahme<'_> {
             }
         };
         datei_liegt_dort(s, self.basis, eintrag)?;
+        if let Some(abdruck) = &neu.abdruck {
+            angekommen(s, eintrag, abdruck)?;
+        }
         Ok(getan)
     }
 
@@ -336,12 +522,20 @@ impl Annahme<'_> {
             Some(u) => Some(u),
             None => self.s.sachen_dort(self.basis)?.remove(&eintrag.key),
         };
-        Ok(
-            match entscheiden(ursprung.as_deref(), Some(hier), drueben) {
-                Entscheidung::Konflikt if !aussteht => Entscheidung::Uebernehmen,
-                e => e,
-            },
-        )
+        let e = match entscheiden(ursprung.as_deref(), Some(hier), drueben) {
+            e @ (Entscheidung::Konflikt | Entscheidung::Uebernehmen) => {
+                nach_abstammung(self.s, eintrag, hier, drueben, e)?
+            }
+            e => e,
+        };
+        Ok(match e {
+            // Im Papierkorb ging nur gemeldet hinaus, DASS sie dort liegt. Ihre
+            // Fassung kennt sonst niemand.
+            Entscheidung::Konflikt if !aussteht && da.papierkorb_at.is_none() => {
+                Entscheidung::Uebernehmen
+            }
+            e => e,
+        })
     }
 
     /// Die hiesige Fassung als eigene Datei daneben -- auch in den
@@ -447,7 +641,10 @@ impl Annahme<'_> {
                     soll.mappe = neu.mappe.clone();
                 }
 
-                let geaendert = soll != da;
+                // Bleibt die hiesige Fassung, obwohl sie laengst drueben war,
+                // muss sie noch einmal hin.
+                let nochmal = entscheidung == Entscheidung::HierBleibt && !aussteht;
+                let geaendert = soll != da || nochmal;
                 if geaendert {
                     // Steht hier danach genau, was drueben steht, ist es
                     // keine hiesige Aenderung. Ist es aus beiden gemischt,
@@ -469,6 +666,7 @@ impl Annahme<'_> {
         // Konflikt: Damit ist der Streit beigelegt, und der naechste Lauf
         // schiebt die hiesige Fassung als die neuere hinueber.
         stand_merken(s, self.basis, &Art::Notiz, &eintrag.key, &drueben, &beiwerk)?;
+        angekommen(s, eintrag, &drueben)?;
         Ok(getan)
     }
 
@@ -546,7 +744,10 @@ impl Annahme<'_> {
                     soll.kalender_uuid = kalender.to_string();
                 }
 
-                let geaendert = soll != da;
+                // Bleibt die hiesige Fassung, obwohl sie laengst drueben war,
+                // muss sie noch einmal hin.
+                let nochmal = entscheidung == Entscheidung::HierBleibt && !aussteht;
+                let geaendert = soll != da || nochmal;
                 if geaendert {
                     let gemischt =
                         soll.felder.abdruck() != drueben || soll.kalender_uuid != kalender;
@@ -569,6 +770,7 @@ impl Annahme<'_> {
             &drueben,
             kalender,
         )?;
+        angekommen(s, eintrag, &drueben)?;
         Ok(getan)
     }
 
@@ -595,7 +797,12 @@ impl Annahme<'_> {
     ) -> Result<Entscheidung, SpeicherFehler> {
         let eigener = self.s.ursprung(self.basis, &eintrag.art, &eintrag.key)?;
         let ursprung = self.waehlen(eigener, eintrag.text("base_hash"), hier, drueben);
-        Ok(entscheiden(ursprung.as_deref(), hier, drueben))
+        match (entscheiden(ursprung.as_deref(), hier, drueben), hier) {
+            (e @ (Entscheidung::Konflikt | Entscheidung::Uebernehmen), Some(hier)) => {
+                nach_abstammung(self.s, eintrag, hier, drueben, e)
+            }
+            (e, _) => Ok(e),
+        }
     }
 
     /// Gilt das Beiwerk von drueben?

@@ -15,7 +15,7 @@ const emit = defineEmits(['oeffnen']);
 
 const quelle = lokaleStartQuelle();
 
-// Nur, wofür start_uebersicht (lib.rs) Daten liefert. Die Nachrichten kommen
+// Nur, wofür start_uebersicht (startuebersicht.rs) Daten liefert. Die Nachrichten kommen
 // aus mehreren Quellen (Direkt, Matrix, E-Mail) und haben noch keine
 // Kachel-Daten -- als Widget stünde dort nichts. Reihenfolge der Registry.
 const OHNE_WIDGET = ['messages'];

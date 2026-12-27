@@ -273,6 +273,10 @@ struct SiegelWissen {
     /// zurueckgezogenes Geraet noch hat.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fassung: Option<u32>,
+    /// Der Server nannte zuletzt ein anderes Siegel als `siegel`. Bis ein
+    /// Mensch entscheidet, zaehlt kein Geraet, das nur das andere traegt.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    anderes_genannt: bool,
 }
 
 impl SiegelWissen {
@@ -281,6 +285,9 @@ impl SiegelWissen {
     fn vertrautes(&mut self, genannt: Option<&str>) -> Option<String> {
         if self.siegel.is_none() {
             self.siegel = genannt.map(str::to_string);
+        }
+        if genannt.is_some() {
+            self.anderes_genannt = genannt != self.siegel.as_deref();
         }
         self.siegel.clone()
     }
@@ -379,7 +386,11 @@ pub async fn kontoschluessel_vertraut(
     Ok(schluessel_pruefen(g, name, &v))
 }
 
-fn schluessel_pruefen(g: &dyn Geraet, name: &str, v: &Verzeichnis) -> Option<String> {
+/// Dieselbe Pruefung an einem schon geholten Verzeichnis -- fuer wer daraus
+/// noch mehr liest, etwa ob das Kontosiegel gewechselt hat
+/// ([`siegel_gewechselt`]). Aus EINER Antwort: Zwischen zwei Anfragen koennte
+/// der Server seine Angaben wechseln.
+pub fn schluessel_pruefen(g: &dyn Geraet, name: &str, v: &Verzeichnis) -> Option<String> {
     siegel_wissen_aendern(g, |alle| {
         let w = alle.entry(schluessel_fuer(name)).or_default();
         let siegel = w.vertrautes(v.kontosiegel.as_deref())?;
@@ -400,7 +411,7 @@ pub fn siegel_neu_merken(g: &dyn Geraet, name: &str, siegel: Option<String>) {
             schluessel_fuer(name),
             SiegelWissen {
                 siegel,
-                fassung: None,
+                ..SiegelWissen::default()
             },
         );
     });
@@ -413,6 +424,22 @@ pub fn siegel_gewechselt(g: &dyn Geraet, name: &str, heute: Option<&str>) -> boo
         alle.get(&schluessel_fuer(name))
             .and_then(|w| w.siegel.as_deref())
             .is_some_and(|gemerkt| heute.is_some_and(|h| h != gemerkt))
+    })
+}
+
+/// Die Konten (klein geschrieben), fuer die der Server zuletzt ein anderes
+/// Kontosiegel nannte als das gemerkte -- ohne Anfrage, aus dem, was dieses
+/// Geraet zuletzt sah. Was ihre Geraete seither schrieben, nimmt es nicht an,
+/// bis ein Mensch das neue Siegel gelten laesst ([`siegel_neu_merken`]).
+pub fn unbestaetigte_konten(g: &dyn Geraet) -> Vec<String> {
+    siegel_wissen_aendern(g, |alle| {
+        let mut namen: Vec<String> = alle
+            .iter()
+            .filter(|(_, w)| w.anderes_genannt)
+            .map(|(name, _)| name.clone())
+            .collect();
+        namen.sort();
+        namen
     })
 }
 
@@ -895,6 +922,7 @@ mod tests {
             nummern(&vertraut_machen(&p, "Beispiel", v(&erstes)).geraete),
             [1, 2]
         );
+        assert!(unbestaetigte_konten(&p).is_empty());
         // Der Server nennt nun ein anderes Siegel: nur noch das Gemerkte zaehlt.
         assert_eq!(
             nummern(&vertraut_machen(&p, "beispiel ", v(&zweites)).geraete),
@@ -905,7 +933,16 @@ mod tests {
             "Beispiel",
             Some(&zweites.oeffentlich())
         ));
+        assert_eq!(unbestaetigte_konten(&p), ["beispiel"]);
+        // Nennt er gar keines, bleibt die Frage offen.
+        let ohne = Verzeichnis {
+            kontosiegel: None,
+            ..v(&zweites)
+        };
+        vertraut_machen(&p, "Beispiel", ohne);
+        assert_eq!(unbestaetigte_konten(&p), ["beispiel"]);
         siegel_neu_merken(&p, "Beispiel", Some(zweites.oeffentlich()));
+        assert!(unbestaetigte_konten(&p).is_empty());
         assert!(!siegel_gewechselt(
             &p,
             "Beispiel",

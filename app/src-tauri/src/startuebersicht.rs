@@ -3,8 +3,9 @@
 //! /api/dashboard, aber nur fuer das, was dieses Programm traegt: Termine der
 //! laufenden Woche, zuletzt bearbeitete Notizen, Zahl der Kontakte.
 
-use crate::kalenderbefehle::{termin_anzeige, TerminAnzeige};
-use crate::{projektbefehle, Zustand};
+use crate::kalender::kalenderbefehle::{termin_anzeige, TerminAnzeige};
+use crate::projekte::projektbefehle;
+use crate::Zustand;
 use serde::Serialize;
 use std::sync::Arc;
 

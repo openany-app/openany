@@ -84,8 +84,6 @@ export const MODULES = [
   },
 ];
 
-export const ALL_MODULE_IDS = MODULES.map((m) => m.id);
-
 // Module mit eigenem Punkt in der Leiste.
 //
 // Ausgenommen sind die Galerie (sie wird auf der Dateien-Seite mit

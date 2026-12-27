@@ -17,7 +17,7 @@
 //! verdeckt -- so rechnen Besitzer und Mitglieder denselben. Was ein
 //! Mitglied schrieb, hat dessen Geraet unterschrieben.
 
-use openany_client::{Art, Eintrag, Terminfelder, Was};
+use openany_client::{Art, Eintrag, Terminfelder, Was, VORFAHREN};
 use openany_direktpost::{Kontoschluessel, Schluessel, Verschluesselt};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -44,6 +44,11 @@ struct TerminInhalt {
     calendar: String,
     /// Die neun Felder unter ihren Leitungsnamen ([`Terminfelder::als_eintrag`]).
     felder: Map<String, Value>,
+    /// [`VORFAHREN`] -- nur mit dem Kontoschluessel verschlossen. In einer
+    /// Freigabe laesen Mitglieder die Abdruecke mit, und eine Liste von ihnen
+    /// koennte eine ungesendete Aenderung als veraltet ausgeben.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vorfahren: Option<Value>,
 }
 
 /// Ein Kalender oder Termin, den der Server verschluesselt liefert?
@@ -143,6 +148,9 @@ pub fn termin_oeffnen_mit(
     aus = aus
         .mit("calendar", inhalt.calendar)
         .mit("hash", felder.abdruck());
+    if let Some(v) = inhalt.vorfahren.filter(|_| !e.hat("freigabe")) {
+        aus = aus.mit(VORFAHREN, v);
+    }
     if let Some(t) = e.felder.get("updated_at") {
         aus = aus.mit("updated_at", t.clone());
     }
@@ -169,6 +177,7 @@ pub fn termin_zu(
         uuid: e.key.clone(),
         calendar: kalender.clone(),
         felder: felder.als_eintrag(),
+        vorfahren: None,
     })
     .map_err(|e| e.to_string())?;
     let (v, version) =
@@ -241,6 +250,7 @@ pub fn termin_verschliessen(
         uuid: e.key.clone(),
         calendar: kalender.clone(),
         felder: felder.als_eintrag(),
+        vorfahren: e.felder.get(VORFAHREN).filter(|_| f.is_none()).cloned(),
     })
     .map_err(|e| e.to_string())?;
 
@@ -325,6 +335,38 @@ mod tests {
         assert_eq!(auf.text("title"), Some("Beispieltermin"));
         assert_eq!(auf.text("calendar"), Some("k-1"));
         assert_eq!(auf.text("hash"), Some(abdruck.as_str()));
+    }
+
+    /// Die Vorfahren reisen im Chiffrat -- und in einer Freigabe weder hin
+    /// noch zurueck.
+    #[test]
+    fn vorfahren_nur_unter_eigenen_geraeten() {
+        let b = Buch::neu();
+        let e = termin().mit(VORFAHREN, vec!["frueher"]);
+        let zu = termin_verschliessen(&b.ich(), &e, None, Value::Array(vec![])).unwrap();
+        assert!(!zu.hat(VORFAHREN));
+        let auf = b.termin_oeffnen(&zu).unwrap();
+        assert_eq!(auf.felder[VORFAHREN], serde_json::json!(["frueher"]));
+        assert!(b
+            .termin_oeffnen(&zu.mit("freigabe", "f-1"))
+            .unwrap()
+            .felder
+            .get(VORFAHREN)
+            .is_none());
+
+        let f = Freigabe {
+            uuid: "f-1".into(),
+            art: "kalender".into(),
+            pfad: String::new(),
+            wurzel: Some("k-1".into()),
+            schluessel: Kontoschluessel::neu(),
+        };
+        let mut zu = termin_verschliessen(&b.ich(), &e, Some(&f), Value::Array(vec![])).unwrap();
+        zu.felder.remove("freigabe");
+        assert!(!zu.hat(VORFAHREN));
+        assert!(!termin_oeffnen_mit(&f.schluessel, &b.ed(), &zu)
+            .unwrap()
+            .hat(VORFAHREN));
     }
 
     #[test]

@@ -484,6 +484,10 @@ impl Speicher {
             for d in &betroffen {
                 self.db()
                     .execute("DELETE FROM dateien WHERE uuid = ?1", params![d.uuid])?;
+                self.db().execute(
+                    "DELETE FROM vorfahren WHERE art = ?1 AND schluessel = ?2",
+                    params![Art::Datei.ueber_die_leitung(), d.uuid],
+                )?;
                 self.protokoll_datei(protokoll, &d.uuid, Was::Fort)?;
                 if let Some(a) = &d.abdruck {
                     frei.push(a.clone());

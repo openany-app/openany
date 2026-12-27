@@ -5,10 +5,10 @@
 //! traegt und in der Auskunft acht, waere die Stelle, an der zwei Geraete
 //! bei jedem Lauf dieselbe Aenderung meldeten und keine anwendeten.
 
-use crate::annehmen::{beiwerk_ursprung, BASIS_BEIWERK};
+use crate::annehmen::{beiwerk_ursprung, foto_fehlt, geht_hinaus, BASIS_BEIWERK};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use chrono::{Local, Utc};
-use openany_client::{notizabdruck, Art, Eintrag, Was};
+use openany_client::{notizabdruck, Art, Eintrag, Was, VORFAHREN};
 use openany_store::{Aenderung, FotoHinaus, Geprueft, Speicher, SpeicherFehler, Weg};
 use serde_json::Value;
 
@@ -35,6 +35,7 @@ pub fn sache_als_eintrag(
         for feld in ["base_hash", BASIS_BEIWERK, "origin"] {
             e.felder.remove(feld);
         }
+        geht_hinaus(speicher, e)?;
     }
     Ok(eintrag)
 }
@@ -76,21 +77,24 @@ pub(crate) fn hinausbringen(
             }
 
             let hash = notizabdruck(&notiz.inhalt);
-            let ursprung = mitzuschickender_ursprung(speicher, basis, &art, &key)?;
+            let ursprung = mitzuschickender_ursprung(speicher, basis, &art, &key, &hash)?;
             let beiwerk = beiwerk_ursprung(speicher, basis, &art, &key)?;
 
-            Ok(Some(
+            mit_vorfahren(
+                speicher,
                 Eintrag::neu(art, key, Was::Da)
                     .mit("title", notiz.titel)
                     .mit("folder", nullbar(notiz.mappe))
                     .mit("content", notiz.inhalt.clone())
-                    .mit("hash", hash)
+                    .mit("hash", hash.clone())
                     .mit("size", notiz.inhalt.len() as u64)
                     .mit("updated_at", notiz.geaendert_at)
                     .mit("base_hash", nullbar(ursprung))
                     .mit(BASIS_BEIWERK, nullbar(beiwerk))
                     .mit("origin", herkunft),
-            ))
+                &hash,
+            )
+            .map(Some)
         }
         Art::Termin => {
             let Some(termin) = speicher.termin(&key)? else {
@@ -103,7 +107,8 @@ pub(crate) fn hinausbringen(
                 ));
             }
 
-            let ursprung = mitzuschickender_ursprung(speicher, basis, &art, &key)?;
+            let hash = termin.felder.abdruck();
+            let ursprung = mitzuschickender_ursprung(speicher, basis, &art, &key, &hash)?;
             let beiwerk = beiwerk_ursprung(speicher, basis, &art, &key)?;
             let mut eintrag = Eintrag::neu(art, key, Was::Da);
 
@@ -112,15 +117,18 @@ pub(crate) fn hinausbringen(
             // Abdruck eingeht, aber nie hinausgeht.
             eintrag.felder = termin.felder.als_eintrag();
 
-            Ok(Some(
+            mit_vorfahren(
+                speicher,
                 eintrag
                     .mit("calendar", termin.kalender_uuid)
-                    .mit("hash", termin.felder.abdruck())
+                    .mit("hash", hash.clone())
                     .mit("updated_at", termin.geaendert_at)
                     .mit("base_hash", nullbar(ursprung))
                     .mit(BASIS_BEIWERK, nullbar(beiwerk))
                     .mit("origin", herkunft),
-            ))
+                &hash,
+            )
+            .map(Some)
         }
         Art::Kalender => {
             let Some(kalender) = speicher.kalender(&key)? else {
@@ -185,8 +193,9 @@ pub(crate) fn hinausbringen(
                 )
                 .mit("updated_at", kontakt.geaendert_at);
 
-            // Das Foto nur, wenn es HIER geaendert wurde. Fehlt
-            // `photo_bytes`, laesst der Server das Bild in Ruhe.
+            // Fehlt `photo_bytes`, laesst die Gegenstelle das Bild in Ruhe.
+            // Mit `fotos_immer` geht der ganze Stand hinaus, auch "keines":
+            // Was drueben war, hat das Ziehen davor schon uebernommen.
             match speicher.kontaktfoto_hinaus(&key)? {
                 Some(FotoHinaus::Setzen(bytes)) => {
                     hinaus = hinaus.mit("photo_bytes", BASE64.encode(bytes));
@@ -194,7 +203,14 @@ pub(crate) fn hinausbringen(
                 Some(FotoHinaus::Entfernen) => {
                     hinaus = hinaus.mit("photo_bytes", Value::Null);
                 }
-                None if fotos_immer && kontakt.foto.is_some() => {
+                None if kontakt.foto.is_none() => {
+                    if let Some(abdruck) = foto_fehlt(speicher, &key)? {
+                        hinaus = hinaus.mit("photo", abdruck);
+                    } else if fotos_immer {
+                        hinaus = hinaus.mit("photo_bytes", Value::Null);
+                    }
+                }
+                None if fotos_immer => {
                     if let Some(bytes) = speicher.kontaktfoto(&key)? {
                         hinaus = hinaus.mit("photo_bytes", BASE64.encode(bytes));
                     }
@@ -218,9 +234,11 @@ pub(crate) fn hinausbringen(
             // Dieselben Namen wie drueben im DeltaFeed, dazu `hash` und
             // `mime_type`: Ein Geraet holt den Inhalt nach Abdruck.
             let auf_server = speicher.auf_server(&key)?;
-            let ursprung = mitzuschickender_ursprung(speicher, basis, &art, &key)?;
+            let hash = d.abdruck.clone().unwrap_or_default();
+            let ursprung = mitzuschickender_ursprung(speicher, basis, &art, &key, &hash)?;
             let beiwerk = beiwerk_ursprung(speicher, basis, &art, &key)?;
-            Ok(Some(
+            mit_vorfahren(
+                speicher,
                 Eintrag::neu(art, key, Was::Da)
                     .mit("auf_server", auf_server)
                     .mit("name", d.name)
@@ -236,7 +254,9 @@ pub(crate) fn hinausbringen(
                     .mit("base_hash", nullbar(ursprung))
                     .mit(BASIS_BEIWERK, nullbar(beiwerk))
                     .mit("origin", herkunft),
-            ))
+                &hash,
+            )
+            .map(Some)
         }
         Art::Notizanhang => {
             // Der Schluessel ist zweiteilig (Mappenpfad|Pfad), wie er ueber
@@ -292,16 +312,36 @@ pub(crate) fn hinausbringen(
 
 /// Der `base_hash` fuer eine Gegenstelle: der gemeinsame Stand mit ihr, sonst
 /// der juengste mit irgendeiner (siehe `Speicher::juengster_ursprung`).
+///
+/// **Der juengste nie, wenn er der jetzige Stand ist** (`jetzt`). Er sagte
+/// dann nur, dass ein Dritter ihn kennt. Die Gegenstelle laese aber: "Diesen
+/// Stand hatten wir beide, geaendert hast nur du" -- und behielte ihren
+/// aelteren, der danach den neuen ueberschriebe.
 fn mitzuschickender_ursprung(
     speicher: &Speicher,
     basis: &str,
     art: &Art,
     key: &str,
+    jetzt: &str,
 ) -> Result<Option<String>, SpeicherFehler> {
     match speicher.ursprung(basis, art, key)? {
         Some(u) => Ok(Some(u)),
-        None => speicher.juengster_ursprung(art, key),
+        None => Ok(speicher
+            .juengster_ursprung(art, key)?
+            .filter(|u| u != jetzt)),
     }
+}
+
+/// Nennt die frueheren Fassungen, von denen dieser Stand abstammt.
+fn mit_vorfahren(
+    speicher: &Speicher,
+    eintrag: Eintrag,
+    jetzt: &str,
+) -> Result<Eintrag, SpeicherFehler> {
+    let mut alle = speicher.vorfahren(&eintrag.art, &eintrag.key)?;
+    alle.retain(|a| a != jetzt);
+    // Auch leer: Das sagt, dass es keine gibt. Fehlt sie, weiss man es nicht.
+    Ok(eintrag.mit(VORFAHREN, alle))
 }
 
 /// Eine Datei aus einem Eintrag -- `None`, wenn Pflichtfelder fehlen.

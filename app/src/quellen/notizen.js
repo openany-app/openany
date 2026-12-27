@@ -4,7 +4,7 @@
  * Antworten als `{ data: … }`, wie die Arbeitsfläche sie erwartet. Die
  * Arbeitsfläche weiß nicht, woher sie ihre Notizen hat,
  * und soll es auch nicht wissen. Die Befehle dahinter stehen in
- * src-tauri/src/lib.rs (`notizbuch_*`).
+ * src-tauri/src/notizen/notizbefehle.rs (`notizbuch_*`).
  *
  * WAS HIER FEHLT, FEHLT MIT ABSICHT, und die Arbeitsfläche blendet dann den
  * Knopf aus: ZIP (`exportNoteFolder`), Bibliothek. Das PDF (`exportNotePdf`)

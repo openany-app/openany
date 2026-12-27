@@ -53,7 +53,10 @@ fn registrierte_befehle(quelle: &str) -> BTreeSet<String> {
             .expect("generate_handler! nicht geschlossen");
 
     quelle[ab..bis]
-        .split(',')
+        .lines()
+        .map(str::trim)
+        .filter(|z| !z.starts_with("//"))
+        .flat_map(|z| z.split(','))
         .map(str::trim)
         .filter(|s| !s.is_empty())
         // `dateibefehle::dateien_liste` heisst in der Oberflaeche `dateien_liste`.

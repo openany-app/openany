@@ -167,7 +167,7 @@ export const projektApi = {
     return antwort(serverProjekt(projekt, await amServer('rolle', projekt, echteId(projekt, nutzer), { role })));
   },
 
-  /* ── Chat eines Server-Projekts (Ende-zu-Ende, src-tauri/src/projektchat.rs) ──
+  /* ── Chat eines Server-Projekts (Ende-zu-Ende, src-tauri/src/projekte/projektchat.rs) ──
    *
    * Dieselbe Form wie ProjectMessageController; `body` entschlüsselt die
    * App. Die eigene Kennung ist `null` (siehe oben). Die [[Verweise]] löst

@@ -10,6 +10,7 @@ const BEKANNT = [
   ['This project does not exist here.', 'app.projekte.nahFehlt'],
   ['Not a member of this project.', 'app.projekte.nahNichtMitglied'],
   ['This list does not continue the one here.', 'app.projekte.nahListePasstNicht'],
+  ['Not a local project.', 'app.projekte.nahOhneListe'],
 ];
 
 /** Der Satz für einen fehlgeschlagenen Lauf `{ name, mit, fehler }`. */

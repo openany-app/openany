@@ -40,7 +40,7 @@ pub use client::{
 pub use reqwest::Method;
 pub use vertrag::{
     Abschied, Art, Belegung, Delta, Eintrag, Ergebnis, Kontofristen, Speicherstand, Sperre,
-    Vertragsfehler, Was,
+    Vertragsfehler, Was, VORFAHREN,
 };
 
 /// Der Hash eines Notiztextes -- die andere Sorte Abdruck.

@@ -19,9 +19,12 @@ import BaseModal from '@oberflaeche/base/BaseModal.vue';
 import Willkommen from '@oberflaeche/base/Willkommen.vue';
 import ProjektSeite from '@oberflaeche/projekte/ProjektSeite.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
+import { useZurueckEineEbene } from '@oberflaeche/composables/useZurueckEineEbene';
+import { nachDemSchliessen } from '@oberflaeche/composables/verlaufsrahmen';
 import { projekteQuelle as quelle } from '../quellen/projekte';
 import LokaleMitglieder from './projekt/LokaleMitglieder.vue';
 import LokaleInhalte from './projekt/LokaleInhalte.vue';
+import NeueSchluessel from './projekt/NeueSchluessel.vue';
 import ServerInhalte from './projekt/ServerInhalte.vue';
 import { useNahAbgleich } from '../nahAbgleich';
 
@@ -56,7 +59,10 @@ async function laden() {
   if (props.start?.projekt) {
     const p = projekte.value.find((x) => x.id === props.start.projekt);
     emit('start-verbraucht');
-    if (p) oeffnen(p);
+    if (p) {
+      ausDerListe.value = false;
+      oeffnen(p);
+    }
   }
 }
 onMounted(laden);
@@ -71,6 +77,15 @@ async function zurueck() {
   offenes.value = null;
   await laden();
 }
+
+// Zurück führt dorthin, woher man kam: aus der Liste in die Liste, von der
+// Startseite zur Startseite -- dort braucht der Hub keine eigene Ebene.
+const ausDerListe = ref(true);
+function ausListeOeffnen(p) {
+  ausDerListe.value = true;
+  oeffnen(p);
+}
+useZurueckEineEbene(() => (offenes.value && ausDerListe.value ? 1 : 0), zurueck);
 
 /*
  * LOKALE PROJEKTE (docs/konzept-lokale-mitgliedschaften.md):
@@ -100,7 +115,9 @@ async function anlegen() {
     neuName.value = '';
     await laden();
     const neu = projekte.value.find((p) => p.id === id);
-    if (neu) oeffnen(neu);
+    // Erst ist der Dialog ganz zu, dann kommt die Ebene des Hubs.
+    await nachDemSchliessen();
+    if (neu) ausListeOeffnen(neu);
   } catch (e) {
     toast.error(String(e));
   } finally {
@@ -187,7 +204,7 @@ async function abgleichen() {
           <span>{{ t('app.projekte.nichtMehrMitglied') }}</span>
         </p>
       </div>
-      <div v-else class="mt-3" />
+      <NeueSchluessel v-else :projekt="offenes.id" @angenommen="leiseAbgleichen" />
     </template>
 
     <!-- Der Chat ist für alle Projekte derselbe (ProjectChat aus dem
@@ -229,7 +246,7 @@ async function abgleichen() {
       <button
         v-for="p in projekte" :key="p.id" type="button"
         class="text-left karte shadow-sm p-6 space-y-3 hover:border-marke hover:shadow-md transition-all cursor-pointer"
-        @click="oeffnen(p)"
+        @click="ausListeOeffnen(p)"
       >
         <!-- Online: liegt (auch) auf openany.de. Ohne das Zeichen gleicht er nur vor Ort ab. -->
         <div class="flex items-center gap-2">
