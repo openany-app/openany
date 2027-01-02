@@ -23,10 +23,10 @@ Ready to install, no need to compile anything yourself.
 
 | Platform | Download | |
 |---|---|---|
-| **Android** 7+ (64-bit ARM) | [⬇ APK](../../releases/download/android-v1.2.11/openany-android-1.2.11.apk) | [all files](../../releases/tag/android-v1.2.11) |
-| **Windows** 10/11 (64-bit) | [⬇ Installer](../../releases/download/windows-v1.2.11/openany-windows-1.2.11-setup.exe) | [all files](../../releases/tag/windows-v1.2.11) |
-| **macOS** 11+ (Intel and Apple silicon) | [⬇ DMG](../../releases/download/macos-v1.2.11/openany-macos-1.2.11-universal.dmg) | [all files](../../releases/tag/macos-v1.2.11) |
-| **Linux** (x86-64) | [⬇ AppImage](../../releases/download/linux-v1.2.11/openany-linux-1.2.11-x86_64.AppImage) | [all files](../../releases/tag/linux-v1.2.11) (also `.deb`) |
+| **Android** 7+ (64-bit ARM) | [⬇ APK](../../releases/download/android-v1.2.12/openany-android-1.2.12.apk) | [all files](../../releases/tag/android-v1.2.12) |
+| **Windows** 10/11 (64-bit) | [⬇ Installer](../../releases/download/windows-v1.2.12/openany-windows-1.2.12-setup.exe) | [all files](../../releases/tag/windows-v1.2.12) |
+| **macOS** 11+ (Intel and Apple silicon) | [⬇ DMG](../../releases/download/macos-v1.2.12/openany-macos-1.2.12-universal.dmg) | [all files](../../releases/tag/macos-v1.2.12) |
+| **Linux** (x86-64) | [⬇ AppImage](../../releases/download/linux-v1.2.12/openany-linux-1.2.12-x86_64.AppImage) | [all files](../../releases/tag/linux-v1.2.12) (also `.deb`) |
 
 First start on Windows or macOS: see [Installing](#installing).
 

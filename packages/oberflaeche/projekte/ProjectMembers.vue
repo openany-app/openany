@@ -4,10 +4,11 @@ import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api } from './umgebung';
 import { debounce } from '@oberflaeche/shared/debounce';
-import { UserPlus, LogOut, Search, Crown } from 'lucide-vue-next';
+import { UserPlus, LogOut, Search, Crown, X } from 'lucide-vue-next';
 import { useToast } from '@oberflaeche/composables/useToast';
 import { useConfirm } from '@oberflaeche/composables/useConfirm';
 import { formatDateShort } from '@oberflaeche/shared/date';
+import { grundText } from '@oberflaeche/nachrichten/grund';
 
 const toast = useToast();
 const { confirmDialog, confirmDelete } = useConfirm();
@@ -34,8 +35,10 @@ const reloadProject = async () => {
 // Ob ICH einladen darf, entscheidet der Server (project.can_invite): nur
 // Owner -- wie in der unterschriebenen Mitgliederliste
 // (docs/plan-projekte-eine-art.md, E2). Mit dem Namen: Die App sucht damit
-// die Person hinter dem Konto und unterschreibt den Beitritt.
+// die Person hinter dem Konto und unterschreibt den Beitritt. Mitglied wird
+// sie erst, wenn sie annimmt; bis dahin steht sie als eingeladen in der Liste.
 const canInvite = computed(() => !!props.project?.can_invite);
+const eingeladen = computed(() => props.project?.eingeladen ?? []);
 const memberSearch = ref('');
 const searchResults = ref([]);
 const searchUsers = debounce(async () => {
@@ -43,19 +46,30 @@ const searchUsers = debounce(async () => {
   if (!q) { searchResults.value = []; return; }
   try {
     const res = await api.searchProjectUsers(q);
-    const memberIds = new Set(props.project.members.map((m) => m.user_id));
-    searchResults.value = res.data.filter((u) => !memberIds.has(u.id));
+    const schonDa = new Set([...props.project.members, ...eingeladen.value].map((m) => m.user_id));
+    searchResults.value = res.data.filter((u) => !schonDa.has(u.id));
   } catch (e) { searchResults.value = []; }
 }, 300);
 
-const addMember = async (user) => {
+const invite = async (user) => {
   try {
-    await api.addProjectMember(props.projectId, user.id, user.name);
+    await api.inviteProjectMember(props.projectId, user.id, user.name);
     memberSearch.value = '';
     searchResults.value = [];
+    toast.success(t('projects.members.invited', { name: user.name }));
     await reloadProject();
   } catch (err) {
-    toast.error(err.response?.data?.message || t('projects.members.inviteFailed'));
+    const satz = err.response?.data?.message;
+    toast.error(grundText(satz, t, user.name) || satz || t('projects.members.inviteFailed'));
+  }
+};
+
+const withdraw = async (person) => {
+  try {
+    await api.withdrawProjectInvitation(props.projectId, person.user_id);
+    await reloadProject();
+  } catch (err) {
+    toast.error(err.response?.data?.message || t('projects.members.actionFailed'));
   }
 };
 
@@ -119,7 +133,7 @@ const setRole = async (member, role) => {
         <input v-model="memberSearch" @input="searchUsers" type="search" :placeholder="t('projects.members.searchPlaceholder')"
           class="w-full pl-10 pr-4 py-2.5 bg-vertieft border border-linie rounded-xl focus:outline-none focus:ring-2 focus:ring-marke text-sm font-medium text-schrift" />
         <div v-if="searchResults.length" class="absolute z-20 mt-1 w-full karte shadow-xl overflow-hidden">
-          <button v-for="u in searchResults" :key="u.id" @click="addMember(u)"
+          <button v-for="u in searchResults" :key="u.id" @click="invite(u)"
             class="w-full text-left px-4 py-2.5 text-sm font-semibold text-fliess hover:bg-marke-leise flex items-center gap-2">
             <UserPlus class="w-3.5 h-3.5 text-marke" /> {{ u.name }}
           </button>
@@ -165,6 +179,21 @@ const setRole = async (member, role) => {
           <button v-if="member.user_id === meId && (!isOwner || ownerCount > 1)" @click="removeMember(member)"
             class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-900/40 rounded-xl transition-colors">
             <LogOut class="w-3.5 h-3.5" /> {{ t('projects.members.leaveButton') }}
+          </button>
+        </div>
+      </div>
+      <div v-for="person in eingeladen" :key="`eingeladen-${person.user_id}`" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-4">
+        <div class="w-10 h-10 rounded-full flex items-center justify-center font-extrabold shrink-0 border border-dashed border-linie text-leise">
+          {{ (person.name || '?').charAt(0).toUpperCase() }}
+        </div>
+        <div class="flex-1 min-w-[9rem]">
+          <div class="text-sm font-extrabold text-fliess truncate">{{ person.name }}</div>
+          <div class="text-xs text-slate-400 font-medium">{{ t('projects.members.invitedOn', { date: formatDateShort(person.eingeladen_at) }) }}</div>
+        </div>
+        <div v-if="canInvite" class="w-full pl-14 sm:w-auto sm:pl-0">
+          <button @click="withdraw(person)"
+            class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-fliess bg-auflage hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors">
+            <X class="w-3.5 h-3.5" /> {{ t('projects.members.withdrawButton') }}
           </button>
         </div>
       </div>

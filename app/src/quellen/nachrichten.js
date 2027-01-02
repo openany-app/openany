@@ -188,6 +188,14 @@ export const nachrichtenQuelle = {
     // Anfragen und Bestätigen vor Ort (direktbefehle.rs).
     kontaktBestaetigen: (ziel) => invoke('nah_kontakt_bestaetigen', { ziel }),
     anfragen: () => invoke('nah_anfragen'),
+    // Über openany merkt es sich der Server (anfragen.rs).
+    // `personen` (was Unbekannte schrieben) und `hubs` (Einladungen).
+    openanyAnfragen: () => invoke('nachrichten_anfragen'),
+    hubEinladung: (projekt, annehmen, hub = null) => invoke('hub_einladung_beantworten', { projekt, annehmen, hub }),
+    kontaktAnnehmen: (name) => invoke('nachrichten_annehmen', { name }),
+    kontaktBlockieren: (name) => invoke('nachrichten_blockieren', { name }),
+    kontaktFreigeben: (name) => invoke('nachrichten_freigeben', { name }),
+    blockierte: () => invoke('nachrichten_blockierte'),
     anfragenErlauben: (an) => invoke('nah_anfragen_erlauben', { an }),
     // OpenPGP im Schreibfeld: eigener Schlüssel da, Empfänger bekannt?
     pgpStatus: (von, an) => invoke('mail_pgp_status', { von, an }),

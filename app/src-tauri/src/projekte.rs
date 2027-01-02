@@ -2,6 +2,7 @@
 
 pub(crate) mod buergen;
 pub(crate) mod chateinheit;
+pub(crate) mod einladungen;
 pub(crate) mod freigabenspiegel;
 pub(crate) mod mappenteilen;
 pub(crate) mod planungseinheit;

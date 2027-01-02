@@ -417,19 +417,32 @@ impl Gegenstelle for ServerGegenstelle {
             crate::projekte::projektchat::Verzeichnisse::mit(self.hubgeraet(), &self.client);
         for mut e in delta.eintraege {
             // Ein Projekt mit verschluesseltem Namen: hier oeffnen. Geht er
-            // nicht auf (noch keine Kiste), steht „…" da statt eines leeren Namens.
+            // nicht auf (noch keine Kiste), bleibt der hiesige -- nach einer
+            // Einladung stand er darin --, sonst steht „…" da.
             if matches!(&e.art, Art::Unbekannt(a) if a == "project")
                 && e.felder.get("name_inhalt").is_some_and(|v| !v.is_null())
             {
                 let name = match &self.zustand {
                     Some(z) => {
-                        crate::projekte::projektchat::name_oeffnen(
+                        let offen = crate::projekte::projektchat::name_oeffnen(
                             z,
                             &self.client,
                             &e.key.clone(),
                             &e.felder,
                         )
-                        .await
+                        .await;
+                        match offen {
+                            Some(n) => Some(n),
+                            None => z
+                                .speicher
+                                .lock()
+                                .await
+                                .projekt(&e.key)
+                                .ok()
+                                .flatten()
+                                .map(|p| p.name)
+                                .filter(|n| !n.trim().is_empty()),
+                        }
                     }
                     None => None,
                 };

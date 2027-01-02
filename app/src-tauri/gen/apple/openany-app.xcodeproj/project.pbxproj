@@ -16,85 +16,141 @@
 		9111467952909DA01209FDDA /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = 54709AB44F7086149FE0350A /* main.mm */; };
 		925F5D2D84A9F9B3AF8653BB /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 98347CA185EE0C2A97E1D064 /* WebKit.framework */; };
 		BFD3FC8F83E8F7361F902939 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 98577A1ABA556C9384641FCF /* LaunchScreen.storyboard */; };
+		CF642BF6EBE9DDFF1D1FAA81 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 149D2887CC649B8E5BD6C060 /* PrivacyInfo.xcprivacy */; };
 		F6ACAA05136B495C8265F121 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = EF1DA97617282CD7C7CC3A88 /* libapp.a */; };
 		FBAD5B64292E94B9F8ED329D /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A43752983A406551151403D6 /* Security.framework */; };
 		FD57B2B82CA19F678E07B268 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D2B94DBE0D7C8ECDB0753534 /* MetalKit.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		047CFC6E5EBA7C599E48F2E4 /* quellenbefehle.rs */ = {isa = PBXFileReference; path = quellenbefehle.rs; sourceTree = "<group>"; };
-		05E0510BC0ABF8FF78D8119A /* buergen.rs */ = {isa = PBXFileReference; path = buergen.rs; sourceTree = "<group>"; };
-		08DC9E8AF942247DAEDB1EB2 /* personenbindung.rs */ = {isa = PBXFileReference; path = personenbindung.rs; sourceTree = "<group>"; };
-		0EAC5718D6A0216CBF79A584 /* anhangbefehle.rs */ = {isa = PBXFileReference; path = anhangbefehle.rs; sourceTree = "<group>"; };
-		13667399DEDF4236BC8A98FC /* serverpruefer.rs */ = {isa = PBXFileReference; path = serverpruefer.rs; sourceTree = "<group>"; };
-		15A7E2D1D920C79DD12E450B /* notizschloss.rs */ = {isa = PBXFileReference; path = notizschloss.rs; sourceTree = "<group>"; };
+		01D6EAD85E8F5F66FD094FEA /* projektchat.rs */ = {isa = PBXFileReference; path = projektchat.rs; sourceTree = "<group>"; };
+		04A21BB3064947DA95F760A2 /* ablagebefehle.rs */ = {isa = PBXFileReference; path = ablagebefehle.rs; sourceTree = "<group>"; };
+		074A83A05B693AAE6BF5F809 /* postausgang.rs */ = {isa = PBXFileReference; path = postausgang.rs; sourceTree = "<group>"; };
+		081759398D6EAC6617E83C59 /* kontoanlage.rs */ = {isa = PBXFileReference; path = kontoanlage.rs; sourceTree = "<group>"; };
+		09F5C0A3A6D793FDCC16AFAF /* hochladen.rs */ = {isa = PBXFileReference; path = hochladen.rs; sourceTree = "<group>"; };
+		0A375DD0E39F1146900744C4 /* buergen.rs */ = {isa = PBXFileReference; path = buergen.rs; sourceTree = "<group>"; };
+		0E6303B90DB6178FA51BB0CD /* dateien.rs */ = {isa = PBXFileReference; path = dateien.rs; sourceTree = "<group>"; };
+		1131D8C4FFA35C39721955BE /* koppeln.rs */ = {isa = PBXFileReference; path = koppeln.rs; sourceTree = "<group>"; };
+		127AB66EC5AF60ACC9EB5CD1 /* chateinheit.rs */ = {isa = PBXFileReference; path = chateinheit.rs; sourceTree = "<group>"; };
+		14472BCF3F5C997ACAEDC98C /* sicherungsbefehle.rs */ = {isa = PBXFileReference; path = sicherungsbefehle.rs; sourceTree = "<group>"; };
+		149D2887CC649B8E5BD6C060 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		151D43F607EE6907B169B90C /* wachdienst.rs */ = {isa = PBXFileReference; path = wachdienst.rs; sourceTree = "<group>"; };
+		15EA9AE8A690CF8CA74B577C /* projekte.rs */ = {isa = PBXFileReference; path = projekte.rs; sourceTree = "<group>"; };
+		16BE149C9FC694F2DFDD3EA2 /* mappenteilen.rs */ = {isa = PBXFileReference; path = mappenteilen.rs; sourceTree = "<group>"; };
+		1A5E3E33D627F1AAE3272318 /* verlauf.rs */ = {isa = PBXFileReference; path = verlauf.rs; sourceTree = "<group>"; };
 		1BF3703D91F4CDEF15412EDE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		236D9719F87B1CCFD2DE50A5 /* galeriebefehle.rs */ = {isa = PBXFileReference; path = galeriebefehle.rs; sourceTree = "<group>"; };
-		23E79B24583CB3270CB37CBB /* adressbuch.rs */ = {isa = PBXFileReference; path = adressbuch.rs; sourceTree = "<group>"; };
-		25069BDAB7357ACE3C952E82 /* wachdienst.rs */ = {isa = PBXFileReference; path = wachdienst.rs; sourceTree = "<group>"; };
+		1C11FF37F3318776D13DA693 /* geheimnisse.rs */ = {isa = PBXFileReference; path = geheimnisse.rs; sourceTree = "<group>"; };
+		1CEB52DDD2EF4CA2B8DA2AB0 /* originale.rs */ = {isa = PBXFileReference; path = originale.rs; sourceTree = "<group>"; };
+		21ED66C22BC07D7BBBA416FD /* uebernahme.rs */ = {isa = PBXFileReference; path = uebernahme.rs; sourceTree = "<group>"; };
+		21F1D3E7800F06C44D08B1FD /* webspeicher.rs */ = {isa = PBXFileReference; path = webspeicher.rs; sourceTree = "<group>"; };
+		2655FE126F7E12068CD288EC /* suche.rs */ = {isa = PBXFileReference; path = suche.rs; sourceTree = "<group>"; };
+		28743CAF4D241593A6987D9F /* mitreisen.rs */ = {isa = PBXFileReference; path = mitreisen.rs; sourceTree = "<group>"; };
+		289220D3574969001A76D2B2 /* abgleich.rs */ = {isa = PBXFileReference; path = abgleich.rs; sourceTree = "<group>"; };
 		2A66C0DFC017FF260EBDD5BF /* openany-app_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "openany-app_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
-		2DB165F169909A604D9A3ECC /* projektschalter.rs */ = {isa = PBXFileReference; path = projektschalter.rs; sourceTree = "<group>"; };
+		2CEE0DE0A8D9FD434C0071C6 /* ablegen.rs */ = {isa = PBXFileReference; path = ablegen.rs; sourceTree = "<group>"; };
+		2D06B9AFEFC2B4C9C9C31FBD /* datenordner.rs */ = {isa = PBXFileReference; path = datenordner.rs; sourceTree = "<group>"; };
+		2D3DEC4DAE735A8BAA2FA8C5 /* teilen.rs */ = {isa = PBXFileReference; path = teilen.rs; sourceTree = "<group>"; };
+		2E940C16B30ECF9B86250DAD /* notizen.rs */ = {isa = PBXFileReference; path = notizen.rs; sourceTree = "<group>"; };
 		2F8118AF4FAB4EF3280AFAC2 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
-		31240037BA765A4D22363864 /* einstellungen.rs */ = {isa = PBXFileReference; path = einstellungen.rs; sourceTree = "<group>"; };
-		378AAB7521190F40A23D48A4 /* dateischloss.rs */ = {isa = PBXFileReference; path = dateischloss.rs; sourceTree = "<group>"; };
-		408849C1737EB937C2142E54 /* tresor.rs */ = {isa = PBXFileReference; path = tresor.rs; sourceTree = "<group>"; };
+		3A961C99F5A0BC2429F8FE40 /* projektwhiteboard.rs */ = {isa = PBXFileReference; path = projektwhiteboard.rs; sourceTree = "<group>"; };
+		3AF011C6D48B31ECDBCA16E7 /* tresor.rs */ = {isa = PBXFileReference; path = tresor.rs; sourceTree = "<group>"; };
+		3BAFBD828972A5EC4942E030 /* lokal.rs */ = {isa = PBXFileReference; path = lokal.rs; sourceTree = "<group>"; };
+		3D28BFE3D94F2548B6C2854D /* push.rs */ = {isa = PBXFileReference; path = push.rs; sourceTree = "<group>"; };
+		3E7A676F6FEB27F0209F00F9 /* gastgeber.rs */ = {isa = PBXFileReference; path = gastgeber.rs; sourceTree = "<group>"; };
+		412B6523167CB33EB67207A5 /* carddav.rs */ = {isa = PBXFileReference; path = carddav.rs; sourceTree = "<group>"; };
+		41C69EBE43365C51999190C7 /* nahtakt.rs */ = {isa = PBXFileReference; path = nahtakt.rs; sourceTree = "<group>"; };
+		41FAD08590A00FA4CFBCF4DD /* dateihinueber.rs */ = {isa = PBXFileReference; path = dateihinueber.rs; sourceTree = "<group>"; };
+		4262F4EB955BF70BC12F1F2D /* einstellungen.rs */ = {isa = PBXFileReference; path = einstellungen.rs; sourceTree = "<group>"; };
 		43956FF6BDC540D6927A70CB /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
-		447BC7A496631BBBA0A268EE /* ablegen.rs */ = {isa = PBXFileReference; path = ablegen.rs; sourceTree = "<group>"; };
-		45A111DEC0D6923AEA0D3154 /* meldungsbefehle.rs */ = {isa = PBXFileReference; path = meldungsbefehle.rs; sourceTree = "<group>"; };
-		4688BD9C62603C365735AE8A /* systemkontakte.rs */ = {isa = PBXFileReference; path = systemkontakte.rs; sourceTree = "<group>"; };
+		486FDA3BD1CD935662788961 /* nachrichtenbefehle.rs */ = {isa = PBXFileReference; path = nachrichtenbefehle.rs; sourceTree = "<group>"; };
 		4B232E5EC7EE496F8D756058 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
+		4C4D95427CB5F52CCF3F6E47 /* sitzungen.rs */ = {isa = PBXFileReference; path = sitzungen.rs; sourceTree = "<group>"; };
 		4CE4E100661D991D794797C9 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		508B001A1CAA1A925D34CCC5 /* verbindung.rs */ = {isa = PBXFileReference; path = verbindung.rs; sourceTree = "<group>"; };
+		50E9ECC3C81DA25E6FE87DC1 /* systemname.rs */ = {isa = PBXFileReference; path = systemname.rs; sourceTree = "<group>"; };
 		515AC46DC4C4816B293F6AF9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		537CBAE07D5CEF38482B2A52 /* aufserver.rs */ = {isa = PBXFileReference; path = aufserver.rs; sourceTree = "<group>"; };
 		54709AB44F7086149FE0350A /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
-		5A28820A4AF4F67F1C285FC4 /* aktualisierung.rs */ = {isa = PBXFileReference; path = aktualisierung.rs; sourceTree = "<group>"; };
-		5B4640562A9E090FEBBF64BC /* direktbefehle.rs */ = {isa = PBXFileReference; path = direktbefehle.rs; sourceTree = "<group>"; };
-		5D4E38B7F5D0BB01C9161A5F /* notizordnerbefehle.rs */ = {isa = PBXFileReference; path = notizordnerbefehle.rs; sourceTree = "<group>"; };
-		63FB7076068739D5937B5745 /* standbild.rs */ = {isa = PBXFileReference; path = standbild.rs; sourceTree = "<group>"; };
+		54720A65846C26DF135699F8 /* kalender.rs */ = {isa = PBXFileReference; path = kalender.rs; sourceTree = "<group>"; };
+		550B5916118321AA28C7A615 /* dateiordnerbefehle.rs */ = {isa = PBXFileReference; path = dateiordnerbefehle.rs; sourceTree = "<group>"; };
+		55CDD4E45647BDE77264FAD6 /* geraetebestaetigung.rs */ = {isa = PBXFileReference; path = geraetebestaetigung.rs; sourceTree = "<group>"; };
+		59E58D344B36CADCEF85CD32 /* verlinkungen.rs */ = {isa = PBXFileReference; path = verlinkungen.rs; sourceTree = "<group>"; };
+		5AF60E72CA524279F73376F3 /* aktualisierung.rs */ = {isa = PBXFileReference; path = aktualisierung.rs; sourceTree = "<group>"; };
+		601DCEFADE9D106FC7CC8CE3 /* projektmerker.rs */ = {isa = PBXFileReference; path = projektmerker.rs; sourceTree = "<group>"; };
+		607C0FEB1CD7CB24354F6A61 /* direktpost.rs */ = {isa = PBXFileReference; path = direktpost.rs; sourceTree = "<group>"; };
+		654E08E186494908DD08FF1D /* notizbefehle.rs */ = {isa = PBXFileReference; path = notizbefehle.rs; sourceTree = "<group>"; };
+		666B52499D307772D87EE2F4 /* nachrichten.rs */ = {isa = PBXFileReference; path = nachrichten.rs; sourceTree = "<group>"; };
 		670E299B7C27D3E542EB07D1 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
-		679AA542009A74276913DDE3 /* sitzungsbefehle.rs */ = {isa = PBXFileReference; path = sitzungsbefehle.rs; sourceTree = "<group>"; };
-		688C512A09ABFBFBE9757E03 /* serverkette.rs */ = {isa = PBXFileReference; path = serverkette.rs; sourceTree = "<group>"; };
-		6932792F5571B0F6B48F7E32 /* projektchat.rs */ = {isa = PBXFileReference; path = projektchat.rs; sourceTree = "<group>"; };
-		697718C25B1BD40234E107AE /* planungseinheit.rs */ = {isa = PBXFileReference; path = planungseinheit.rs; sourceTree = "<group>"; };
+		69D850144F85041445A84426 /* kontonah.rs */ = {isa = PBXFileReference; path = kontonah.rs; sourceTree = "<group>"; };
+		6ECC5AC3C95F7DE92EFDEC44 /* dateibefehle.rs */ = {isa = PBXFileReference; path = dateibefehle.rs; sourceTree = "<group>"; };
 		6F79F3B773CDDC6BB9BB8D7F /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
-		710B17D77D1FD5CEC6DA4D1B /* fotowaechter.rs */ = {isa = PBXFileReference; path = fotowaechter.rs; sourceTree = "<group>"; };
-		71A0F49E687E7E9EBAD649D4 /* freischalten.rs */ = {isa = PBXFileReference; path = freischalten.rs; sourceTree = "<group>"; };
-		7748522EE40248DD9365E2B8 /* projektkalender.rs */ = {isa = PBXFileReference; path = projektkalender.rs; sourceTree = "<group>"; };
-		7C5791F1D9B6B3E11E698493 /* freigabenspiegel.rs */ = {isa = PBXFileReference; path = freigabenspiegel.rs; sourceTree = "<group>"; };
-		82819400C0E4AF3DEDCDBB27 /* teilen.rs */ = {isa = PBXFileReference; path = teilen.rs; sourceTree = "<group>"; };
-		8300D69DC442860AFC2C6C6C /* postausgang.rs */ = {isa = PBXFileReference; path = postausgang.rs; sourceTree = "<group>"; };
-		8D6A9BA892C152DB3E58528A /* nachrichtenbefehle.rs */ = {isa = PBXFileReference; path = nachrichtenbefehle.rs; sourceTree = "<group>"; };
-		8D9FB4D8643B8F6117785995 /* nahtakt.rs */ = {isa = PBXFileReference; path = nahtakt.rs; sourceTree = "<group>"; };
-		8ED38213E20A10655FF7FA0C /* systemkalender.rs */ = {isa = PBXFileReference; path = systemkalender.rs; sourceTree = "<group>"; };
-		8F8E8D615CFEFF7E442D0A92 /* direktpost.rs */ = {isa = PBXFileReference; path = direktpost.rs; sourceTree = "<group>"; };
-		973085F33CA5118E02F282E2 /* projektwhiteboard.rs */ = {isa = PBXFileReference; path = projektwhiteboard.rs; sourceTree = "<group>"; };
+		714A05F32CE3EAC9D4DD670C /* javaklasse.rs */ = {isa = PBXFileReference; path = javaklasse.rs; sourceTree = "<group>"; };
+		7181C46AE87E6626F315E0CB /* pgpkontakt.rs */ = {isa = PBXFileReference; path = pgpkontakt.rs; sourceTree = "<group>"; };
+		739742ECFB2CBEB86C91D696 /* konto.rs */ = {isa = PBXFileReference; path = konto.rs; sourceTree = "<group>"; };
+		767DFC7B3DAEDB3B404F3230 /* galeriebefehle.rs */ = {isa = PBXFileReference; path = galeriebefehle.rs; sourceTree = "<group>"; };
+		789655DAAF924212BB832EAB /* serverkette.rs */ = {isa = PBXFileReference; path = serverkette.rs; sourceTree = "<group>"; };
+		790A4BA7595DEA3FB55882C5 /* systemkontakte.rs */ = {isa = PBXFileReference; path = systemkontakte.rs; sourceTree = "<group>"; };
+		7F5EBBDD4B900D03215DA656 /* geheimnisstand.rs */ = {isa = PBXFileReference; path = geheimnisstand.rs; sourceTree = "<group>"; };
+		819B42678AC3D6B1621D26A9 /* notizen.rs */ = {isa = PBXFileReference; path = notizen.rs; sourceTree = "<group>"; };
+		826026E3581AA5B47BFE81F2 /* abgleich.rs */ = {isa = PBXFileReference; path = abgleich.rs; sourceTree = "<group>"; };
+		8812B2367689610A3FD66607 /* personenbindung.rs */ = {isa = PBXFileReference; path = personenbindung.rs; sourceTree = "<group>"; };
+		8A9C5076A8BC9B0A8DD999EA /* nah.rs */ = {isa = PBXFileReference; path = nah.rs; sourceTree = "<group>"; };
+		8B9FF2D9367197BEE6B5993B /* sitzungsbefehle.rs */ = {isa = PBXFileReference; path = sitzungsbefehle.rs; sourceTree = "<group>"; };
+		8E2C27704102BDA2922ADAF0 /* serverabgleich.rs */ = {isa = PBXFileReference; path = serverabgleich.rs; sourceTree = "<group>"; };
+		8F789C9915BE2EE1CDC57936 /* anmelden.rs */ = {isa = PBXFileReference; path = anmelden.rs; sourceTree = "<group>"; };
+		946651F551CDE4097D475A9B /* startuebersicht.rs */ = {isa = PBXFileReference; path = startuebersicht.rs; sourceTree = "<group>"; };
+		94F0DE8768C236B8CF373BF0 /* notizordnerbefehle.rs */ = {isa = PBXFileReference; path = notizordnerbefehle.rs; sourceTree = "<group>"; };
 		98347CA185EE0C2A97E1D064 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		98577A1ABA556C9384641FCF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
-		9DB1834E6B270D9F9A518B72 /* hintergrunddienste.rs */ = {isa = PBXFileReference; path = hintergrunddienste.rs; sourceTree = "<group>"; };
+		9896C536B4E91852535085AB /* meldungsbefehle.rs */ = {isa = PBXFileReference; path = meldungsbefehle.rs; sourceTree = "<group>"; };
+		9DA72040EC44F80528141805 /* anhangbefehle.rs */ = {isa = PBXFileReference; path = anhangbefehle.rs; sourceTree = "<group>"; };
 		9E966A3AF356063D5A706514 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
-		9F263CF1EDC184C5A52051D4 /* mappenteilen.rs */ = {isa = PBXFileReference; path = mappenteilen.rs; sourceTree = "<group>"; };
+		9F17BAF744312FA4D116C98A /* kontakte.rs */ = {isa = PBXFileReference; path = kontakte.rs; sourceTree = "<group>"; };
+		9F3DCA9B637FF8243D5FD2C8 /* fotowaechter.rs */ = {isa = PBXFileReference; path = fotowaechter.rs; sourceTree = "<group>"; };
+		9F99A7172804E47BEBE35E81 /* neue_version.rs */ = {isa = PBXFileReference; path = neue_version.rs; sourceTree = "<group>"; };
 		A43752983A406551151403D6 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
-		AC2AA39A9417602E4D0DF898 /* kalenderschloss.rs */ = {isa = PBXFileReference; path = kalenderschloss.rs; sourceTree = "<group>"; };
-		AE6B0B3B8AE6C26C88CBD889 /* sicherungsbefehle.rs */ = {isa = PBXFileReference; path = sicherungsbefehle.rs; sourceTree = "<group>"; };
-		B72B7CA4024EDF2F59F9B3AD /* hintergrund.rs */ = {isa = PBXFileReference; path = hintergrund.rs; sourceTree = "<group>"; };
-		B8979F8698F5B8C417C568D1 /* chateinheit.rs */ = {isa = PBXFileReference; path = chateinheit.rs; sourceTree = "<group>"; };
-		BB14C11C120760F13E0F0307 /* dateihinueber.rs */ = {isa = PBXFileReference; path = dateihinueber.rs; sourceTree = "<group>"; };
-		BC9E21CCABAC7EBFFB8ACEA3 /* ablagebefehle.rs */ = {isa = PBXFileReference; path = ablagebefehle.rs; sourceTree = "<group>"; };
-		C4B1625806D3829C33950567 /* caldav.rs */ = {isa = PBXFileReference; path = caldav.rs; sourceTree = "<group>"; };
-		C5A1C2F0FA48F0A3FD106FDA /* dateiordnerbefehle.rs */ = {isa = PBXFileReference; path = dateiordnerbefehle.rs; sourceTree = "<group>"; };
+		A62C5A6E3317EF2EADAAE2F4 /* systemkalender.rs */ = {isa = PBXFileReference; path = systemkalender.rs; sourceTree = "<group>"; };
+		A8131850C6BF7DC079B1ABB5 /* sicherung.rs */ = {isa = PBXFileReference; path = sicherung.rs; sourceTree = "<group>"; };
+		A8FA83DDD3390609A4816960 /* nahbefehle.rs */ = {isa = PBXFileReference; path = nahbefehle.rs; sourceTree = "<group>"; };
+		AAAB59FA02956E9DD8B34B43 /* papierkorbbefehle.rs */ = {isa = PBXFileReference; path = papierkorbbefehle.rs; sourceTree = "<group>"; };
+		B4B452A954EB5961E0C5DE10 /* serverpruefer.rs */ = {isa = PBXFileReference; path = serverpruefer.rs; sourceTree = "<group>"; };
+		B64620F0FE7CEA27D2786FC0 /* hintergrund.rs */ = {isa = PBXFileReference; path = hintergrund.rs; sourceTree = "<group>"; };
+		B693FD9C11A771C482ADBB95 /* start.rs */ = {isa = PBXFileReference; path = start.rs; sourceTree = "<group>"; };
+		BA3379112E056C484541504E /* servergegenstelle.rs */ = {isa = PBXFileReference; path = servergegenstelle.rs; sourceTree = "<group>"; };
+		BA78D96E820830D451746592 /* standbild.rs */ = {isa = PBXFileReference; path = standbild.rs; sourceTree = "<group>"; };
+		BA8198DFEB2A44F0C5211280 /* mailbefehle.rs */ = {isa = PBXFileReference; path = mailbefehle.rs; sourceTree = "<group>"; };
+		BA97E0BCD8B6FEC1A19C09BE /* medienserver.rs */ = {isa = PBXFileReference; path = medienserver.rs; sourceTree = "<group>"; };
+		BDEB2C9EFD1F701F0D7C2CC2 /* caldav.rs */ = {isa = PBXFileReference; path = caldav.rs; sourceTree = "<group>"; };
+		BE5402321FF46C9468D0FE7E /* freischalten.rs */ = {isa = PBXFileReference; path = freischalten.rs; sourceTree = "<group>"; };
+		BF1E77919FB10CF5E87EC328 /* direktbefehle.rs */ = {isa = PBXFileReference; path = direktbefehle.rs; sourceTree = "<group>"; };
+		C27097A082C5C4A562A06D30 /* serververtrauen.rs */ = {isa = PBXFileReference; path = serververtrauen.rs; sourceTree = "<group>"; };
+		C28823B279B7CDB90D6015A0 /* adressbuch.rs */ = {isa = PBXFileReference; path = adressbuch.rs; sourceTree = "<group>"; };
+		C374B5ABA5F43A75A43C4CC8 /* hintergrunddienste.rs */ = {isa = PBXFileReference; path = hintergrunddienste.rs; sourceTree = "<group>"; };
+		C380555B3415FF922C757ACF /* dateiteilen.rs */ = {isa = PBXFileReference; path = dateiteilen.rs; sourceTree = "<group>"; };
+		C5E9E4A5D7683E9C9175F8B3 /* freigabenspiegel.rs */ = {isa = PBXFileReference; path = freigabenspiegel.rs; sourceTree = "<group>"; };
+		C7C7F1958F3245438C90DFBF /* projektkalender.rs */ = {isa = PBXFileReference; path = projektkalender.rs; sourceTree = "<group>"; };
+		CC63929B5CCBE95E67C484EF /* medien.rs */ = {isa = PBXFileReference; path = medien.rs; sourceTree = "<group>"; };
+		CCBFE9D796DF9D6CF332A963 /* mitglieder.rs */ = {isa = PBXFileReference; path = mitglieder.rs; sourceTree = "<group>"; };
+		CF160EFC8BB2CBA3E70C0794 /* kalenderbefehle.rs */ = {isa = PBXFileReference; path = kalenderbefehle.rs; sourceTree = "<group>"; };
+		CFDE42F50C415CB591C39D00 /* quellenbefehle.rs */ = {isa = PBXFileReference; path = quellenbefehle.rs; sourceTree = "<group>"; };
+		D1F22CBE5A193B036C4E5FB4 /* sicherschreiben.rs */ = {isa = PBXFileReference; path = sicherschreiben.rs; sourceTree = "<group>"; };
 		D2B94DBE0D7C8ECDB0753534 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		D3A6F48643A9132BC76D29F9 /* bereichswechsel.rs */ = {isa = PBXFileReference; path = bereichswechsel.rs; sourceTree = "<group>"; };
 		D72D9B91EA766FB227CC4364 /* openany-app_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "openany-app_iOS.entitlements"; sourceTree = "<group>"; };
-		D7A1C5F65A328139470BAEEC /* kontoanlage.rs */ = {isa = PBXFileReference; path = kontoanlage.rs; sourceTree = "<group>"; };
 		D874712B725EE18DBBA076AA /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
-		DC67DC07EF6E2641260EB851 /* dateibefehle.rs */ = {isa = PBXFileReference; path = dateibefehle.rs; sourceTree = "<group>"; };
-		DE2388EF1D861415E806BE83 /* projektbefehle.rs */ = {isa = PBXFileReference; path = projektbefehle.rs; sourceTree = "<group>"; };
-		DFC9C297E67C642EF09A020D /* carddav.rs */ = {isa = PBXFileReference; path = carddav.rs; sourceTree = "<group>"; };
-		E1D81FF5CA9812A8DA278446 /* mailbefehle.rs */ = {isa = PBXFileReference; path = mailbefehle.rs; sourceTree = "<group>"; };
-		E4393AB1B3C7CD7616F22164 /* servergegenstelle.rs */ = {isa = PBXFileReference; path = servergegenstelle.rs; sourceTree = "<group>"; };
-		E9F2CFFB1F7055FE2F6B4FC1 /* uebernahme.rs */ = {isa = PBXFileReference; path = uebernahme.rs; sourceTree = "<group>"; };
-		EC6B2AD0154FD765CD9ABC74 /* medien.rs */ = {isa = PBXFileReference; path = medien.rs; sourceTree = "<group>"; };
+		DBBB70564A4A0788B74C1526 /* system.rs */ = {isa = PBXFileReference; path = system.rs; sourceTree = "<group>"; };
+		DC258A4F42A61CC85051E139 /* freigaben.rs */ = {isa = PBXFileReference; path = freigaben.rs; sourceTree = "<group>"; };
+		DC4621E7807F8DE2E8C4A3B5 /* projektbefehle.rs */ = {isa = PBXFileReference; path = projektbefehle.rs; sourceTree = "<group>"; };
+		DE72EF56B603B5E135104C2F /* notizschloss.rs */ = {isa = PBXFileReference; path = notizschloss.rs; sourceTree = "<group>"; };
+		E188266DA8D1EA953F4D6296 /* zustand.rs */ = {isa = PBXFileReference; path = zustand.rs; sourceTree = "<group>"; };
+		E41F796EEECE01603F1CF6F4 /* planungseinheit.rs */ = {isa = PBXFileReference; path = planungseinheit.rs; sourceTree = "<group>"; };
+		E80EBAD28E5F4960961A74B7 /* dateischloss.rs */ = {isa = PBXFileReference; path = dateischloss.rs; sourceTree = "<group>"; };
+		EC30F79F9E9C3DC4CB2C1396 /* kalenderschloss.rs */ = {isa = PBXFileReference; path = kalenderschloss.rs; sourceTree = "<group>"; };
 		EF1DA97617282CD7C7CC3A88 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
-		FBAD23D22CD0A81A78B609B8 /* dateiteilen.rs */ = {isa = PBXFileReference; path = dateiteilen.rs; sourceTree = "<group>"; };
+		F020A1CC89CF0F582F3D89BB /* chat.rs */ = {isa = PBXFileReference; path = chat.rs; sourceTree = "<group>"; };
+		F9AF0879F8A9369A5E95AF90 /* aufserver.rs */ = {isa = PBXFileReference; path = aufserver.rs; sourceTree = "<group>"; };
+		FAD108771C03999EDBB641D5 /* einladung.rs */ = {isa = PBXFileReference; path = einladung.rs; sourceTree = "<group>"; };
+		FBEF7C32A3D387B5493B793C /* kontaktbefehle.rs */ = {isa = PBXFileReference; path = kontaktbefehle.rs; sourceTree = "<group>"; };
+		FC97B78172F2E93F9E4959C4 /* projektschalter.rs */ = {isa = PBXFileReference; path = projektschalter.rs; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -124,6 +180,15 @@
 			path = bindings;
 			sourceTree = "<group>";
 		};
+		18BAE5C4A1298E6D1F5FCDF7 /* nah */ = {
+			isa = PBXGroup;
+			children = (
+				A8FA83DDD3390609A4816960 /* nahbefehle.rs */,
+				37E4AE42ABE5AB69846F70D5 /* nahbefehle */,
+			);
+			path = nah;
+			sourceTree = "<group>";
+		};
 		312E07058964317E8440D8CE /* Products */ = {
 			isa = PBXGroup;
 			children = (
@@ -132,11 +197,34 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		368B5F047276335BCCB7B74F /* kontakte */ = {
+			isa = PBXGroup;
+			children = (
+				C28823B279B7CDB90D6015A0 /* adressbuch.rs */,
+				412B6523167CB33EB67207A5 /* carddav.rs */,
+				FBEF7C32A3D387B5493B793C /* kontaktbefehle.rs */,
+				790A4BA7595DEA3FB55882C5 /* systemkontakte.rs */,
+			);
+			path = kontakte;
+			sourceTree = "<group>";
+		};
+		37E4AE42ABE5AB69846F70D5 /* nahbefehle */ = {
+			isa = PBXGroup;
+			children = (
+				FAD108771C03999EDBB641D5 /* einladung.rs */,
+				3E7A676F6FEB27F0209F00F9 /* gastgeber.rs */,
+				1131D8C4FFA35C39721955BE /* koppeln.rs */,
+				28743CAF4D241593A6987D9F /* mitreisen.rs */,
+			);
+			path = nahbefehle;
+			sourceTree = "<group>";
+		};
 		3A836C980CE9EAAB16038BED /* openany-app_iOS */ = {
 			isa = PBXGroup;
 			children = (
 				515AC46DC4C4816B293F6AF9 /* Info.plist */,
 				D72D9B91EA766FB227CC4364 /* openany-app_iOS.entitlements */,
+				149D2887CC649B8E5BD6C060 /* PrivacyInfo.xcprivacy */,
 			);
 			path = "openany-app_iOS";
 			sourceTree = "<group>";
@@ -148,6 +236,132 @@
 				03C017E4D7A1972E2CE90C8C /* bindings */,
 			);
 			path = "openany-app";
+			sourceTree = "<group>";
+		};
+		60608A48CB7153C26A48A0AC /* nachrichtenbefehle */ = {
+			isa = PBXGroup;
+			children = (
+				826026E3581AA5B47BFE81F2 /* abgleich.rs */,
+				8F789C9915BE2EE1CDC57936 /* anmelden.rs */,
+				3D28BFE3D94F2548B6C2854D /* push.rs */,
+				4C4D95427CB5F52CCF3F6E47 /* sitzungen.rs */,
+				1A5E3E33D627F1AAE3272318 /* verlauf.rs */,
+			);
+			path = nachrichtenbefehle;
+			sourceTree = "<group>";
+		};
+		71033C73A140DC817E537931 /* dateien */ = {
+			isa = PBXGroup;
+			children = (
+				04A21BB3064947DA95F760A2 /* ablagebefehle.rs */,
+				2CEE0DE0A8D9FD434C0071C6 /* ablegen.rs */,
+				F9AF0879F8A9369A5E95AF90 /* aufserver.rs */,
+				D3A6F48643A9132BC76D29F9 /* bereichswechsel.rs */,
+				6ECC5AC3C95F7DE92EFDEC44 /* dateibefehle.rs */,
+				41FAD08590A00FA4CFBCF4DD /* dateihinueber.rs */,
+				550B5916118321AA28C7A615 /* dateiordnerbefehle.rs */,
+				E80EBAD28E5F4960961A74B7 /* dateischloss.rs */,
+				C380555B3415FF922C757ACF /* dateiteilen.rs */,
+				9F3DCA9B637FF8243D5FD2C8 /* fotowaechter.rs */,
+				767DFC7B3DAEDB3B404F3230 /* galeriebefehle.rs */,
+				CC63929B5CCBE95E67C484EF /* medien.rs */,
+				BA97E0BCD8B6FEC1A19C09BE /* medienserver.rs */,
+				BA78D96E820830D451746592 /* standbild.rs */,
+				2D3DEC4DAE735A8BAA2FA8C5 /* teilen.rs */,
+				21ED66C22BC07D7BBBA416FD /* uebernahme.rs */,
+				ABAC47A5F52EC889059CAFF8 /* dateibefehle */,
+			);
+			path = dateien;
+			sourceTree = "<group>";
+		};
+		8BFD1F52274034A2161B94AD /* kalender */ = {
+			isa = PBXGroup;
+			children = (
+				BDEB2C9EFD1F701F0D7C2CC2 /* caldav.rs */,
+				CF160EFC8BB2CBA3E70C0794 /* kalenderbefehle.rs */,
+				EC30F79F9E9C3DC4CB2C1396 /* kalenderschloss.rs */,
+				C7C7F1958F3245438C90DFBF /* projektkalender.rs */,
+				A62C5A6E3317EF2EADAAE2F4 /* systemkalender.rs */,
+			);
+			path = kalender;
+			sourceTree = "<group>";
+		};
+		8DDD9ACC7B7964579F5B2EB8 /* nachrichten */ = {
+			isa = PBXGroup;
+			children = (
+				BF1E77919FB10CF5E87EC328 /* direktbefehle.rs */,
+				607C0FEB1CD7CB24354F6A61 /* direktpost.rs */,
+				BA8198DFEB2A44F0C5211280 /* mailbefehle.rs */,
+				486FDA3BD1CD935662788961 /* nachrichtenbefehle.rs */,
+				7181C46AE87E6626F315E0CB /* pgpkontakt.rs */,
+				074A83A05B693AAE6BF5F809 /* postausgang.rs */,
+				151D43F607EE6907B169B90C /* wachdienst.rs */,
+				60608A48CB7153C26A48A0AC /* nachrichtenbefehle */,
+			);
+			path = nachrichten;
+			sourceTree = "<group>";
+		};
+		9E5D0AAC49507C067A0A8BC0 /* projekte */ = {
+			isa = PBXGroup;
+			children = (
+				0A375DD0E39F1146900744C4 /* buergen.rs */,
+				127AB66EC5AF60ACC9EB5CD1 /* chateinheit.rs */,
+				C5E9E4A5D7683E9C9175F8B3 /* freigabenspiegel.rs */,
+				16BE149C9FC694F2DFDD3EA2 /* mappenteilen.rs */,
+				E41F796EEECE01603F1CF6F4 /* planungseinheit.rs */,
+				DC4621E7807F8DE2E8C4A3B5 /* projektbefehle.rs */,
+				01D6EAD85E8F5F66FD094FEA /* projektchat.rs */,
+				601DCEFADE9D106FC7CC8CE3 /* projektmerker.rs */,
+				FC97B78172F2E93F9E4959C4 /* projektschalter.rs */,
+				3A961C99F5A0BC2429F8FE40 /* projektwhiteboard.rs */,
+				789655DAAF924212BB832EAB /* serverkette.rs */,
+				B4B452A954EB5961E0C5DE10 /* serverpruefer.rs */,
+				C930EEABA31CFB4DD0181C84 /* projektbefehle */,
+			);
+			path = projekte;
+			sourceTree = "<group>";
+		};
+		ABAC47A5F52EC889059CAFF8 /* dateibefehle */ = {
+			isa = PBXGroup;
+			children = (
+				09F5C0A3A6D793FDCC16AFAF /* hochladen.rs */,
+				1CEB52DDD2EF4CA2B8DA2AB0 /* originale.rs */,
+				2655FE126F7E12068CD288EC /* suche.rs */,
+			);
+			path = dateibefehle;
+			sourceTree = "<group>";
+		};
+		AC6EAC90C370E301AB0F0A28 /* abgleich */ = {
+			isa = PBXGroup;
+			children = (
+				B64620F0FE7CEA27D2786FC0 /* hintergrund.rs */,
+				C374B5ABA5F43A75A43C4CC8 /* hintergrunddienste.rs */,
+				41C69EBE43365C51999190C7 /* nahtakt.rs */,
+				8E2C27704102BDA2922ADAF0 /* serverabgleich.rs */,
+				BA3379112E056C484541504E /* servergegenstelle.rs */,
+			);
+			path = abgleich;
+			sourceTree = "<group>";
+		};
+		B3F2026B74F602A848EBBD1A /* sicherung */ = {
+			isa = PBXGroup;
+			children = (
+				2D06B9AFEFC2B4C9C9C31FBD /* datenordner.rs */,
+				14472BCF3F5C997ACAEDC98C /* sicherungsbefehle.rs */,
+			);
+			path = sicherung;
+			sourceTree = "<group>";
+		};
+		C930EEABA31CFB4DD0181C84 /* projektbefehle */ = {
+			isa = PBXGroup;
+			children = (
+				F020A1CC89CF0F582F3D89BB /* chat.rs */,
+				DC258A4F42A61CC85051E139 /* freigaben.rs */,
+				3BAFBD828972A5EC4942E030 /* lokal.rs */,
+				CCBFE9D796DF9D6CF332A963 /* mitglieder.rs */,
+				2E940C16B30ECF9B86250DAD /* notizen.rs */,
+			);
+			path = projektbefehle;
 			sourceTree = "<group>";
 		};
 		CB976F03FBC931915E5EB0E6 /* Frameworks */ = {
@@ -173,69 +387,86 @@
 			path = Sources;
 			sourceTree = "<group>";
 		};
+		DD82156BFAE08AB2E82533AB /* notizen */ = {
+			isa = PBXGroup;
+			children = (
+				9DA72040EC44F80528141805 /* anhangbefehle.rs */,
+				654E08E186494908DD08FF1D /* notizbefehle.rs */,
+				94F0DE8768C236B8CF373BF0 /* notizordnerbefehle.rs */,
+				DE72EF56B603B5E135104C2F /* notizschloss.rs */,
+				CFDE42F50C415CB591C39D00 /* quellenbefehle.rs */,
+				8B9FF2D9367197BEE6B5993B /* sitzungsbefehle.rs */,
+				59E58D344B36CADCEF85CD32 /* verlinkungen.rs */,
+			);
+			path = notizen;
+			sourceTree = "<group>";
+		};
 		E625DECCA6420F2199A4C568 /* src */ = {
 			isa = PBXGroup;
 			children = (
-				BC9E21CCABAC7EBFFB8ACEA3 /* ablagebefehle.rs */,
-				447BC7A496631BBBA0A268EE /* ablegen.rs */,
-				23E79B24583CB3270CB37CBB /* adressbuch.rs */,
-				5A28820A4AF4F67F1C285FC4 /* aktualisierung.rs */,
-				0EAC5718D6A0216CBF79A584 /* anhangbefehle.rs */,
-				537CBAE07D5CEF38482B2A52 /* aufserver.rs */,
-				05E0510BC0ABF8FF78D8119A /* buergen.rs */,
-				C4B1625806D3829C33950567 /* caldav.rs */,
-				DFC9C297E67C642EF09A020D /* carddav.rs */,
-				B8979F8698F5B8C417C568D1 /* chateinheit.rs */,
-				DC67DC07EF6E2641260EB851 /* dateibefehle.rs */,
-				BB14C11C120760F13E0F0307 /* dateihinueber.rs */,
-				C5A1C2F0FA48F0A3FD106FDA /* dateiordnerbefehle.rs */,
-				378AAB7521190F40A23D48A4 /* dateischloss.rs */,
-				FBAD23D22CD0A81A78B609B8 /* dateiteilen.rs */,
-				5B4640562A9E090FEBBF64BC /* direktbefehle.rs */,
-				8F8E8D615CFEFF7E442D0A92 /* direktpost.rs */,
-				31240037BA765A4D22363864 /* einstellungen.rs */,
-				710B17D77D1FD5CEC6DA4D1B /* fotowaechter.rs */,
-				7C5791F1D9B6B3E11E698493 /* freigabenspiegel.rs */,
-				71A0F49E687E7E9EBAD649D4 /* freischalten.rs */,
-				236D9719F87B1CCFD2DE50A5 /* galeriebefehle.rs */,
-				B72B7CA4024EDF2F59F9B3AD /* hintergrund.rs */,
-				9DB1834E6B270D9F9A518B72 /* hintergrunddienste.rs */,
-				AC2AA39A9417602E4D0DF898 /* kalenderschloss.rs */,
-				D7A1C5F65A328139470BAEEC /* kontoanlage.rs */,
+				289220D3574969001A76D2B2 /* abgleich.rs */,
+				0E6303B90DB6178FA51BB0CD /* dateien.rs */,
+				54720A65846C26DF135699F8 /* kalender.rs */,
+				9F17BAF744312FA4D116C98A /* kontakte.rs */,
+				739742ECFB2CBEB86C91D696 /* konto.rs */,
 				D874712B725EE18DBBA076AA /* lib.rs */,
-				E1D81FF5CA9812A8DA278446 /* mailbefehle.rs */,
 				4B232E5EC7EE496F8D756058 /* main.rs */,
-				9F263CF1EDC184C5A52051D4 /* mappenteilen.rs */,
-				EC6B2AD0154FD765CD9ABC74 /* medien.rs */,
-				45A111DEC0D6923AEA0D3154 /* meldungsbefehle.rs */,
-				8D6A9BA892C152DB3E58528A /* nachrichtenbefehle.rs */,
-				8D9FB4D8643B8F6117785995 /* nahtakt.rs */,
-				5D4E38B7F5D0BB01C9161A5F /* notizordnerbefehle.rs */,
-				15A7E2D1D920C79DD12E450B /* notizschloss.rs */,
-				08DC9E8AF942247DAEDB1EB2 /* personenbindung.rs */,
-				697718C25B1BD40234E107AE /* planungseinheit.rs */,
-				8300D69DC442860AFC2C6C6C /* postausgang.rs */,
-				DE2388EF1D861415E806BE83 /* projektbefehle.rs */,
-				6932792F5571B0F6B48F7E32 /* projektchat.rs */,
-				7748522EE40248DD9365E2B8 /* projektkalender.rs */,
-				2DB165F169909A604D9A3ECC /* projektschalter.rs */,
-				973085F33CA5118E02F282E2 /* projektwhiteboard.rs */,
-				047CFC6E5EBA7C599E48F2E4 /* quellenbefehle.rs */,
-				E4393AB1B3C7CD7616F22164 /* servergegenstelle.rs */,
-				688C512A09ABFBFBE9757E03 /* serverkette.rs */,
-				13667399DEDF4236BC8A98FC /* serverpruefer.rs */,
-				AE6B0B3B8AE6C26C88CBD889 /* sicherungsbefehle.rs */,
-				679AA542009A74276913DDE3 /* sitzungsbefehle.rs */,
-				63FB7076068739D5937B5745 /* standbild.rs */,
-				8ED38213E20A10655FF7FA0C /* systemkalender.rs */,
-				4688BD9C62603C365735AE8A /* systemkontakte.rs */,
-				82819400C0E4AF3DEDCDBB27 /* teilen.rs */,
-				408849C1737EB937C2142E54 /* tresor.rs */,
-				E9F2CFFB1F7055FE2F6B4FC1 /* uebernahme.rs */,
-				25069BDAB7357ACE3C952E82 /* wachdienst.rs */,
+				666B52499D307772D87EE2F4 /* nachrichten.rs */,
+				8A9C5076A8BC9B0A8DD999EA /* nah.rs */,
+				819B42678AC3D6B1621D26A9 /* notizen.rs */,
+				AAAB59FA02956E9DD8B34B43 /* papierkorbbefehle.rs */,
+				15EA9AE8A690CF8CA74B577C /* projekte.rs */,
+				A8131850C6BF7DC079B1ABB5 /* sicherung.rs */,
+				B693FD9C11A771C482ADBB95 /* start.rs */,
+				946651F551CDE4097D475A9B /* startuebersicht.rs */,
+				DBBB70564A4A0788B74C1526 /* system.rs */,
+				E188266DA8D1EA953F4D6296 /* zustand.rs */,
+				AC6EAC90C370E301AB0F0A28 /* abgleich */,
+				71033C73A140DC817E537931 /* dateien */,
+				8BFD1F52274034A2161B94AD /* kalender */,
+				368B5F047276335BCCB7B74F /* kontakte */,
+				E7F8D55A7BD343E0FDF6AFB9 /* konto */,
+				8DDD9ACC7B7964579F5B2EB8 /* nachrichten */,
+				18BAE5C4A1298E6D1F5FCDF7 /* nah */,
+				DD82156BFAE08AB2E82533AB /* notizen */,
+				9E5D0AAC49507C067A0A8BC0 /* projekte */,
+				B3F2026B74F602A848EBBD1A /* sicherung */,
+				EA9D33B6DDD7EB2C4378DD2F /* system */,
 			);
 			name = src;
 			path = ../../src;
+			sourceTree = "<group>";
+		};
+		E7F8D55A7BD343E0FDF6AFB9 /* konto */ = {
+			isa = PBXGroup;
+			children = (
+				BE5402321FF46C9468D0FE7E /* freischalten.rs */,
+				1C11FF37F3318776D13DA693 /* geheimnisse.rs */,
+				7F5EBBDD4B900D03215DA656 /* geheimnisstand.rs */,
+				55CDD4E45647BDE77264FAD6 /* geraetebestaetigung.rs */,
+				081759398D6EAC6617E83C59 /* kontoanlage.rs */,
+				69D850144F85041445A84426 /* kontonah.rs */,
+				9896C536B4E91852535085AB /* meldungsbefehle.rs */,
+				8812B2367689610A3FD66607 /* personenbindung.rs */,
+				C27097A082C5C4A562A06D30 /* serververtrauen.rs */,
+				3AF011C6D48B31ECDBCA16E7 /* tresor.rs */,
+				508B001A1CAA1A925D34CCC5 /* verbindung.rs */,
+				21F1D3E7800F06C44D08B1FD /* webspeicher.rs */,
+			);
+			path = konto;
+			sourceTree = "<group>";
+		};
+		EA9D33B6DDD7EB2C4378DD2F /* system */ = {
+			isa = PBXGroup;
+			children = (
+				5AF60E72CA524279F73376F3 /* aktualisierung.rs */,
+				4262F4EB955BF70BC12F1F2D /* einstellungen.rs */,
+				714A05F32CE3EAC9D4DD670C /* javaklasse.rs */,
+				9F99A7172804E47BEBE35E81 /* neue_version.rs */,
+				D1F22CBE5A193B036C4E5FB4 /* sicherschreiben.rs */,
+				50E9ECC3C81DA25E6FE87DC1 /* systemname.rs */,
+			);
+			path = system;
 			sourceTree = "<group>";
 		};
 		FAE225A4AADBB4F31AE939AA /* Externals */ = {
@@ -320,6 +551,7 @@
 			files = (
 				7038DF94D60A53752F9E5931 /* Assets.xcassets in Resources */,
 				BFD3FC8F83E8F7361F902939 /* LaunchScreen.storyboard in Resources */,
+				CF642BF6EBE9DDFF1D1FAA81 /* PrivacyInfo.xcprivacy in Resources */,
 				1FA1D0CFCA7B1970669DF89F /* assets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

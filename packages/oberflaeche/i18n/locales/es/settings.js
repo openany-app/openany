@@ -86,6 +86,16 @@ export default {
     nahBlockieren: 'Bloquear',
     nahBlockierenText: 'Ya no llegará nada de {name} a este dispositivo, ni se le enviará nada.',
     nahBlockiert: '{name} está bloqueado.',
+    kontaktBlockierenText: '{name} ya no podrá escribirte por openany y no se enterará. Las solicitudes pendientes se eliminan; los mensajes anteriores se conservan.',
+    // Warum der Server etwas ablehnt (nachrichten/grund.js).
+    grund: {
+      anfrage_voll: '{name} aún no ha aceptado tu solicitud. Hasta entonces no se pueden enviar más de tres mensajes.',
+      anfrage_anhang: 'Solo podrás enviar adjuntos cuando {name} haya aceptado tu solicitud.',
+      selbst_blockiert: 'Has bloqueado a {name}. Para escribirle, desbloquea a esta persona en los ajustes, en «Mensajes».',
+      einladung_voll: '{name} aún no ha respondido a tus invitaciones anteriores.',
+      einladung_fort: 'Esta invitación ya no existe.',
+      verwaltung: 'No se puede bloquear a la administración, para que lleguen las respuestas de soporte.',
+    },
     nahAbgelehnt: {
       'nicht-angenommen': 'El otro dispositivo no acepta mensajes tuyos.',
       'anfragen-voll': 'Solicitud completa: podrás escribir más cuando os hayáis confirmado en persona.',

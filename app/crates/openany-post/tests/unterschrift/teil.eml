@@ -1,0 +1,17 @@
+Content-Type: multipart/mixed; boundary="innen"; protected-headers="v1"
+Subject: Rechnung 2027-4
+
+--innen
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Anbei die Rechnung. Gr=C3=BC=C3=9Fe=20
+
+--innen
+Content-Type: application/pdf; name="r.pdf"
+Content-Disposition: attachment; filename="r.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQK
+
+--innen--

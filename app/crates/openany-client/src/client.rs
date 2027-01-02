@@ -99,6 +99,14 @@ impl OpenanyError {
     }
 }
 
+/// Was [`OpenanyClient::nachrichten_kontakt`] mit einer Person tut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kontaktschritt {
+    Annehmen,
+    Blockieren,
+    Freigeben,
+}
+
 /// Die Gegenstelle: eine openany-Instanz.
 ///
 /// **Eine je Instanz und nicht eine im Programm.** Heute ist es genau
@@ -823,7 +831,104 @@ impl OpenanyClient {
             ),
         };
 
-        Ok(pruefen(anfrage.send().await?).await?.json().await?)
+        Ok(mit_grund(anfrage.send().await?).await?.json().await?)
+    }
+
+    /// Anfragen von Unbekannten: Direktnachrichten, die nicht im Verlauf
+    /// stehen, solange der Absender nicht angenommen ist (`items`, Zeilen wie
+    /// in [`Self::nachrichten`]), und offene Einladungen in Hubs
+    /// (`einladungen`).
+    pub async fn nachrichten_anfragen(&self) -> Result<serde_json::Value, OpenanyError> {
+        self.nachrichten_lesen("/nachrichten/anfragen").await
+    }
+
+    /// Wen dieses Konto blockiert hat: `items` mit `name` und `seit`.
+    pub async fn nachrichten_blockierte(&self) -> Result<serde_json::Value, OpenanyError> {
+        self.nachrichten_lesen("/nachrichten/blockierte").await
+    }
+
+    async fn nachrichten_lesen(&self, pfad: &str) -> Result<serde_json::Value, OpenanyError> {
+        let antwort = self
+            .http
+            .get(self.url(pfad))
+            .bearer_auth(&self.schluessel)
+            .header("Accept", "application/json")
+            .send()
+            .await?;
+
+        Ok(pruefen(antwort).await?.json().await?)
+    }
+
+    /// Eine Person annehmen, blockieren oder wieder freigeben.
+    pub async fn nachrichten_kontakt(
+        &self,
+        was: Kontaktschritt,
+        name: &str,
+    ) -> Result<(), OpenanyError> {
+        let schritt = match was {
+            Kontaktschritt::Annehmen => "annehmen",
+            Kontaktschritt::Blockieren => "blockieren",
+            Kontaktschritt::Freigeben => "freigeben",
+        };
+        let antwort = self
+            .http
+            .post(self.url(&format!("/nachrichten/kontakte/{schritt}")))
+            .bearer_auth(&self.schluessel)
+            .header("Accept", "application/json")
+            .json(&serde_json::json!({ "name": name }))
+            .send()
+            .await?;
+
+        mit_grund(antwort).await.map(|_| ())
+    }
+
+    /// Ein Konto in einen Hub einladen. `inhalt` ist der Name des Hubs, an
+    /// die Person verschluesselt und mit dem Schluessel dieses Geraets
+    /// unterschrieben. `rolle` gilt, sobald sie annimmt.
+    pub async fn hub_einladen(
+        &self,
+        projekt: &str,
+        nutzer: i64,
+        rolle: &str,
+        inhalt: &str,
+        signatur: &str,
+    ) -> Result<serde_json::Value, OpenanyError> {
+        let pfad = format!("/projects/{projekt}/members");
+        let antwort = self
+            .http
+            .post(self.url(Self::projektpfad(&pfad)?))
+            .bearer_auth(&self.schluessel)
+            .header("Accept", "application/json")
+            .json(&serde_json::json!({
+                "user_id": nutzer,
+                "role": rolle,
+                "inhalt": inhalt,
+                "signatur": signatur,
+            }))
+            .send()
+            .await?;
+
+        Ok(mit_grund(antwort).await?.json().await?)
+    }
+
+    /// Eine Einladung in einen Hub annehmen oder ablehnen.
+    pub async fn hub_einladung_beantworten(
+        &self,
+        projekt: &str,
+        annehmen: bool,
+    ) -> Result<(), OpenanyError> {
+        let schritt = if annehmen { "annehmen" } else { "ablehnen" };
+        let pfad = format!("/projects/{projekt}");
+        let projekt = Self::projektpfad(&pfad)?.trim_start_matches("/projects/");
+        let antwort = self
+            .http
+            .post(self.url(&format!("/nachrichten/einladungen/{projekt}/{schritt}")))
+            .bearer_auth(&self.schluessel)
+            .header("Accept", "application/json")
+            .send()
+            .await?;
+
+        mit_grund(antwort).await.map(|_| ())
     }
 
     /// Die Bytes eines Anhangs, wie der Server sie hat -- bei einer
@@ -1476,25 +1581,67 @@ async fn pruefen(antwort: reqwest::Response) -> Result<reqwest::Response, Openan
     }
 }
 
+/// Wie [`pruefen`], aber nennt der Server bei 422 einen `grund`, steht der als
+/// `grund:<code>` in der Meldung: Den Satz dazu schreibt die Oberflaeche in
+/// ihrer Sprache.
+async fn mit_grund(antwort: reqwest::Response) -> Result<reqwest::Response, OpenanyError> {
+    let status = antwort.status();
+    if status != StatusCode::UNPROCESSABLE_ENTITY {
+        return pruefen(antwort).await;
+    }
+    let koerper = antwort
+        .json::<serde_json::Value>()
+        .await
+        .unwrap_or_default();
+    Err(OpenanyError::Abgelehnt {
+        status,
+        meldung: grund_aus(&koerper).unwrap_or_else(|| meldung_aus(&koerper)),
+    })
+}
+
+fn grund_aus(koerper: &serde_json::Value) -> Option<String> {
+    koerper
+        .get("grund")
+        .and_then(|g| g.as_str())
+        .map(|g| format!("grund:{g}"))
+}
+
 /// Laravel schreibt `message`, openanys eigene Antworten `fehler`. Beide
 /// nachsehen, statt sich auf eine zu verlassen.
 async fn meldung(antwort: reqwest::Response) -> String {
-    antwort
-        .json::<serde_json::Value>()
-        .await
-        .ok()
-        .and_then(|b| {
-            b.get("fehler")
-                .or_else(|| b.get("message"))
-                .and_then(|m| m.as_str())
-                .map(str::to_string)
-        })
-        .unwrap_or_else(|| "openany refused the request.".to_string())
+    meldung_aus(
+        &antwort
+            .json::<serde_json::Value>()
+            .await
+            .unwrap_or_default(),
+    )
+}
+
+fn meldung_aus(koerper: &serde_json::Value) -> String {
+    koerper
+        .get("fehler")
+        .or_else(|| koerper.get("message"))
+        .and_then(|m| m.as_str())
+        .unwrap_or("openany refused the request.")
+        .to_string()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn der_grund_geht_vor_der_meldung() {
+        let beides = serde_json::json!({ "grund": "anfrage_voll", "message": "Text" });
+        assert_eq!(grund_aus(&beides).as_deref(), Some("grund:anfrage_voll"));
+        let ohne = serde_json::json!({ "message": "Text" });
+        assert_eq!(grund_aus(&ohne), None);
+        assert_eq!(meldung_aus(&ohne), "Text");
+        assert_eq!(
+            meldung_aus(&serde_json::Value::Null),
+            "openany refused the request."
+        );
+    }
 
     #[tokio::test]
     async fn netzfehler_nennen_den_grund() {

@@ -33,8 +33,8 @@ mod vertrag;
 pub use abdruck::{abdruck_von_eintrag, Terminfelder};
 pub use client::{
     anyid_der_instanz, app_version_setzen, geraeteschluessel_holen, mindestversion_der_instanz,
-    rechtstext_der_instanz, zu_alt, Angekommen, Geraeteschluessel, Hochzuladen, OpenanyClient,
-    OpenanyError, Uebertragung, MAX_EINTRAEGE, STUECK_ZUM_SERVER,
+    rechtstext_der_instanz, zu_alt, Angekommen, Geraeteschluessel, Hochzuladen, Kontaktschritt,
+    OpenanyClient, OpenanyError, Uebertragung, MAX_EINTRAEGE, STUECK_ZUM_SERVER,
 };
 /// Fuer `projekt_senden`: die Methode, ohne dass die Schale `reqwest` kennt.
 pub use reqwest::Method;

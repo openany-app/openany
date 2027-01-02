@@ -1,6 +1,7 @@
 //! Mitglieder eines Projekts auf dem Server.
 
 use super::*;
+use crate::projekte::einladungen;
 
 /// Die Mitgliederliste eines Server-Projekts -- dieselbe Ansicht wie in der
 /// Webapp (`ProjectMembers.vue`). Hier fragt die App ausnahmsweise den
@@ -44,24 +45,27 @@ pub async fn projekt_mitglieder_server(
                 .projekt_json("/projects/user-search", &[("q", q)])
                 .await
         }
-        // Einladen, Entfernen, Rollen: ERST die unterschriebene
-        // Mitgliederliste, dann der Server (docs/plan-projekte-eine-art.md,
-        // E2). Scheitert die Liste, aendert sich auf dem Server nichts.
-        "hinzufuegen" => {
+        // Mitglied wird die Person erst, wenn sie annimmt (einladungen.rs).
+        "einladen" => {
             let name = daten
                 .as_ref()
                 .and_then(|d| d.get("name"))
                 .and_then(|n| n.as_str())
                 .ok_or("No member name given.")?;
-            crate::projekte::serverkette::einladen(zustand.inner(), &client, &p()?, name).await?;
-            client
-                .projekt_senden(
-                    Method::POST,
-                    &format!("/projects/{}/members", p()?),
-                    Some(serde_json::json!({ "user_id": n()? })),
-                )
-                .await
+            return einladungen::einladen(zustand.inner(), &client, &p()?, n()?, name).await;
         }
+        "zurueckziehen" => {
+            let antwort = einladungen::zurueckziehen(&client, &p()?, n()?).await;
+            // Aus der Liste nimmt sie das Nachziehen: Es fragt den Server, ob
+            // die Person nicht doch gerade angenommen hat.
+            if antwort.is_ok() {
+                crate::projekte::serverkette::nachziehen(zustand.inner(), &client, &p()?).await;
+            }
+            antwort
+        }
+        // Entfernen, Rollen: ERST die unterschriebene Mitgliederliste, dann
+        // der Server (docs/plan-projekte-eine-art.md, E2). Scheitert die
+        // Liste, aendert sich auf dem Server nichts.
         "entfernen" => {
             let (name, ich) = mitglied_name(&client, &p()?, n()?).await?;
             if ich {

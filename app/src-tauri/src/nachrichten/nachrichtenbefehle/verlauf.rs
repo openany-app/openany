@@ -107,7 +107,10 @@ impl FilterArg {
         // Der Server liefert hier nur den internen Weg: Matrix steht schon
         // entschlüsselt im eigenen Speicher (siehe `server_zeile`).
         let openany = teil("openany").map(|f| {
-            let mut p = vec![("wege[]".to_string(), "openany".to_string())];
+            let mut p = vec![
+                ("wege[]".to_string(), "openany".to_string()),
+                crate::nachrichten::anfragen::ohne_anfragen(),
+            ];
             if f.ungelesen {
                 p.push(("ungelesen".into(), "1".into()));
             }
@@ -1004,10 +1007,13 @@ pub async fn nachricht_loeschen(
             .await
             .ok_or("Not connected to openany.de.")?;
 
-        return client
+        client
             .nachricht_loeschen(interne_id(&id)?)
             .await
-            .map_err(|e| format!("{e}"));
+            .map_err(|e| format!("{e}"))?;
+        // Sie kann ungelesen gewesen sein.
+        server_zaehlung_vergessen();
+        return Ok(());
     }
 
     let (konto, ereignis) = teilen(&zustand, &id);

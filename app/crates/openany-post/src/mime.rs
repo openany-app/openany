@@ -40,6 +40,19 @@ pub struct Mail {
     /// Anhänge sind dann leer; was drin steht, sagt erst
     /// [`crate::pgpmime::entschluesseln`].
     pub pgp: Option<Pgp>,
+    /// Ist die Mail nur unterschrieben (PGP/MIME, `multipart/signed`): was
+    /// unterschrieben ist und womit. Text und Anhänge stammen dann allein aus
+    /// dem unterschriebenen Teil; ob die Signatur stimmt, sagt erst
+    /// [`crate::pgpmime::unterschrift_pruefen`].
+    pub signiert: Option<Signiert>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Signiert {
+    /// Der unterschriebene Teil samt seinem Kopf, Zeilenenden als CRLF.
+    pub teil: Vec<u8>,
+    /// Die Signatur, armored oder binär.
+    pub signatur: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,8 +64,90 @@ pub struct Pgp {
     pub inline: bool,
 }
 
+/// Zeilenenden als CRLF, wie sie unterschrieben werden (RFC 3156).
+fn mit_crlf(daten: &[u8]) -> Vec<u8> {
+    let mut aus = Vec::with_capacity(daten.len());
+    for (i, b) in daten.iter().enumerate() {
+        if *b == b'\n' && (i == 0 || daten[i - 1] != b'\r') {
+            aus.push(b'\r');
+        }
+        aus.push(*b);
+    }
+    aus
+}
+
+/// Ein Multipart-Rumpf, geteilt an `grenze` (RFC 2046, 5.1.1): die Teile Byte
+/// für Byte, ohne den Zeilenumbruch vor der nächsten Grenze. `None` ohne
+/// schließende Grenze.
+fn teilen<'a>(rumpf: &'a [u8], grenze: &str) -> Option<Vec<&'a [u8]>> {
+    let mut teile = Vec::new();
+    let mut beginn: Option<usize> = None;
+    let mut ort = 0;
+    for zeile in rumpf.split_inclusive(|b| *b == b'\n') {
+        let danach = ort + zeile.len();
+        let rest = zeile
+            .strip_prefix(b"--")
+            .and_then(|z| z.strip_prefix(grenze.as_bytes()));
+        let ende = rest.is_some_and(|r| r.starts_with(b"--"));
+        if ende || rest.is_some_and(|r| r.iter().all(u8::is_ascii_whitespace)) {
+            if let Some(b) = beginn {
+                let teil = rumpf.get(b..ort).unwrap_or_default();
+                let teil = teil.strip_suffix(b"\n").unwrap_or(teil);
+                teile.push(teil.strip_suffix(b"\r").unwrap_or(teil));
+            }
+            if ende {
+                return Some(teile);
+            }
+            beginn = Some(danach);
+        }
+        ort = danach;
+    }
+    None
+}
+
+/// Der unterschriebene Teil und die Signatur einer PGP/MIME-Mail. Genau zwei
+/// Teile: Ein dritter wäre nicht unterschrieben.
+fn signiert(m: &mail_parser::Message, roh: &[u8]) -> Option<Signiert> {
+    use mail_parser::{MessageParser, MimeHeaders};
+    let c = m.content_type()?;
+    let ist = |wert: Option<&str>, soll: &str| wert.is_some_and(|w| w.eq_ignore_ascii_case(soll));
+    if !ist(Some(c.ctype()), "multipart")
+        || !ist(c.subtype(), "signed")
+        || !ist(c.attribute("protocol"), "application/pgp-signature")
+    {
+        return None;
+    }
+    let rumpf = roh.get(m.parts.first()?.raw_body_offset() as usize..)?;
+    let [teil, unterschrift] = teilen(rumpf, c.attribute("boundary")?)?[..] else {
+        return None;
+    };
+    Some(Signiert {
+        teil: mit_crlf(teil),
+        signatur: MessageParser::default()
+            .parse(unterschrift)?
+            .part(0)?
+            .contents()
+            .to_vec(),
+    })
+}
+
 /// Eine rohe Mail lesen. `None`, wenn es keine ist.
 pub fn lesen(roh: &[u8]) -> Option<Mail> {
+    let (mut m, signiert) = lesen_roh(roh)?;
+    // Nur was unterschrieben ist, darf danach als unterschrieben gelten.
+    if let Some((s, (innen, _))) = signiert.and_then(|s| lesen_roh(&s.teil).map(|i| (s, i))) {
+        m.text = innen.text;
+        m.anhaenge = innen.anhaenge;
+        m.pgp = innen.pgp;
+        if !innen.betreff.trim().is_empty() {
+            m.betreff = innen.betreff;
+        }
+        m.signiert = Some(s);
+    }
+    Some(m)
+}
+
+fn lesen_roh(roh: &[u8]) -> Option<(Mail, Option<Signiert>)> {
     use mail_parser::{Address, HeaderValue, MessageParser, MimeHeaders};
 
     let m = MessageParser::default().parse(roh)?;
@@ -146,7 +241,7 @@ pub fn lesen(roh: &[u8]) -> Option<Mail> {
         (text, anhaenge)
     };
 
-    Some(Mail {
+    let mail = Mail {
         message_id: m.message_id().unwrap_or_default().to_string(),
         in_reply_to: ids(m.in_reply_to()).into_iter().next(),
         references: ids(m.references()),
@@ -158,7 +253,9 @@ pub fn lesen(roh: &[u8]) -> Option<Mail> {
         anhaenge,
         autocrypt: m.header_raw("Autocrypt").map(|k| k.trim().to_string()),
         pgp,
-    })
+        signiert: None,
+    };
+    Some((mail, signiert(&m, roh)))
 }
 
 #[cfg(test)]

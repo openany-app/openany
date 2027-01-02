@@ -46,7 +46,7 @@ export const HELP_OUTLINE = [
     { id: 'lokal', p: 3 },
   ] },
   { id: 'messages', subs: [
-    { id: 'direkt', p: 3 }, { id: 'suche', p: 2 }, { id: 'anhaenge', p: 1 },
+    { id: 'direkt', p: 3 }, { id: 'anfragen', p: 2 }, { id: 'suche', p: 2 }, { id: 'anhaenge', p: 1 },
     { id: 'matrixApp', p: 2 }, { id: 'email', p: 3 }, { id: 'pgp', p: 3 },
     { id: 'vorOrt', p: 2 }, { id: 'systemnachrichten', p: 1 },
   ] },

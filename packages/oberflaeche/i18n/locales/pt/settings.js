@@ -86,6 +86,16 @@ export default {
     nahBlockieren: 'Bloquear',
     nahBlockierenText: 'Nada de {name} chegará mais a este dispositivo, e nada lhe será enviado.',
     nahBlockiert: '{name} está bloqueado.',
+    kontaktBlockierenText: '{name} deixa de poder escrever-te pelo openany e não fica a saber. Os pedidos pendentes são eliminados; as mensagens anteriores ficam.',
+    // Warum der Server etwas ablehnt (nachrichten/grund.js).
+    grund: {
+      anfrage_voll: '{name} ainda não aceitou o teu pedido. Até lá, não são possíveis mais de três mensagens.',
+      anfrage_anhang: 'Só podes enviar anexos depois de {name} aceitar o teu pedido.',
+      selbst_blockiert: 'Bloqueaste {name}. Para lhe escreveres, desbloqueia esta pessoa nas definições, em «Mensagens».',
+      einladung_voll: '{name} ainda não respondeu aos teus convites anteriores.',
+      einladung_fort: 'Este convite já não existe.',
+      verwaltung: 'Não é possível bloquear a administração, para que as respostas do suporte cheguem.',
+    },
     nahAbgelehnt: {
       'nicht-angenommen': 'O outro dispositivo não aceita mensagens tuas.',
       'anfragen-voll': 'Pedido cheio – mais só depois de se confirmarem presencialmente.',

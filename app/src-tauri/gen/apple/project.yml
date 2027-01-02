@@ -51,8 +51,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 1.1.5
-        CFBundleVersion: "1.1.5"
+        CFBundleShortVersionString: 1.2.12
+        CFBundleVersion: "1.2.12"
         # Der Ordner „Dokumente" der App erscheint in der Dateien-App
         # (ablagebefehle.rs, `dokumente`).
         UIFileSharingEnabled: true
@@ -60,8 +60,15 @@ targets:
         # Ohne Begründung beendet iOS die App beim ersten Zugriff. Die fürs
         # Mikrofon kommt aus src-tauri/Info.plist (gilt auch am Mac).
         NSCameraUsageDescription: openany uses the camera to take photos and videos for your albums.
+        # Eigene Ende-zu-Ende-Verschlüsselung (age, Matrix), nicht nur die des
+        # Systems: Das ist bei Apple anzugeben.
+        ITSAppUsesNonExemptEncryption: true
     entitlements:
       path: openany-app_iOS/openany-app_iOS.entitlements
+      properties:
+        # Geräte in der Nähe finden (LocalSend, 224.0.0.167). Von Apple für
+        # de.openany.app freigegeben.
+        com.apple.developer.networking.multicast: true
     scheme:
       environmentVariables:
         RUST_BACKTRACE: full

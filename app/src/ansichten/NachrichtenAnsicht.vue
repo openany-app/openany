@@ -19,7 +19,7 @@
  * (kein `listen`: das bräuchte eine Berechtigung, und eine fehlende schweigt).
  */
 import SchluesselHinweis from './SchluesselHinweis.vue';
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
+import { ref, computed, watch, inject, onMounted, onUnmounted, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Loader2, AlertTriangle, ShieldAlert, Inbox } from 'lucide-vue-next';
 import NachrichtenArbeitsflaeche from '@oberflaeche/nachrichten/NachrichtenArbeitsflaeche.vue';
@@ -63,11 +63,16 @@ const spamOffen = ref(null);
 async function spamGeaendert() {
     await Promise.all([flaeche.value?.laden(), lageLesen()]);
 }
-// Anfragen vor Ort: von Unbekannten, nicht im Verlauf.
+// Anfragen von Unbekannten, über openany und vor Ort, und Einladungen in
+// Hubs; nicht im Verlauf.
 const anfragen = ref([]);
 const anfragenOffen = ref(false);
 async function anfragenLesen() {
-    try { anfragen.value = (await quelle.anfragen()).offen; } catch { anfragen.value = []; }
+    const [openany, nah] = await Promise.all([
+        quelle.openanyAnfragen().catch(() => ({ personen: [], hubs: [] })),
+        quelle.anfragen().then((l) => l.offen).catch(() => []),
+    ]);
+    anfragen.value = [...openany.hubs, ...openany.personen, ...nah];
 }
 const matrixKonten = computed(() => (lage.value?.konten ?? []).map((k) => k.mxid));
 const matrixFehler = computed(() => (lage.value?.konten ?? []).filter((k) => k.fehler));
@@ -82,6 +87,12 @@ async function lageLesen() {
 }
 
 const neuGekommen = () => Promise.all([flaeche.value?.laden(), lageLesen(), anfragenLesen()]);
+
+// Über openany.de ohne „Sofort benachrichtigen“: Kein Ereignis meldet die
+// Nachricht, nur der Zähler der Schale steigt (schale/ungelesen.js).
+watch(inject('openany:ungelesen', ref(0)), (jetzt, vorher) => {
+    if (jetzt > vorher) neuGekommen();
+});
 
 // Vor Ort: Der Zähler `direkt` aus `nah_lage` wächst, wenn eine
 // Direktnachricht ankam oder aus dem Postausgang hinausging.

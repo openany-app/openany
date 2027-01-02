@@ -15,6 +15,7 @@
 //! HTTP-Client der App: auf Android und am Schreibtisch dieselbe Liste.
 
 mod autoconfig;
+pub mod gueltigkeit;
 mod imap;
 mod mime;
 pub mod pgpmime;
@@ -27,7 +28,7 @@ pub use imap::{
     abholen, ablegen, als_gelesen, loeschen, loeschen_nach_id, neueste, ordner_finden, pruefen,
     verschieben, warten, Abgeholt, Ordner, Roh, Stand,
 };
-pub use mime::{lesen as mail_lesen, Adresse, AnhangDaten, Mail};
+pub use mime::{lesen as mail_lesen, Adresse, AnhangDaten, Mail, Signiert};
 pub use smtp::{senden, Entwurf, Gesendet, Verschluesselung};
 
 use serde::{Deserialize, Serialize};

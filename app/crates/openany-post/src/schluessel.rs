@@ -14,6 +14,7 @@
 //! **Erzeugt wird ein v4-Schlüssel mit Ed25519 und Cv25519**, wie Thunderbird
 //! und GnuPG ihn lesen. v6 (RFC 9580) können viele Gegenüber noch nicht.
 
+use crate::gueltigkeit::{self, Gueltigkeit};
 use crate::{Ergebnis, PostFehler};
 use pgp::composed::{
     ArmorOptions, Deserializable, EncryptionCaps, KeyType, SecretKeyParamsBuilder, SignedPublicKey,
@@ -21,7 +22,7 @@ use pgp::composed::{
 };
 use pgp::crypto::ecc_curve::ECCCurve;
 use pgp::ser::Serialize as _;
-use pgp::types::Password;
+use pgp::types::{KeyDetails as _, Password};
 use serde::{Deserialize, Serialize};
 
 fn fehler(e: impl std::fmt::Display) -> PostFehler {
@@ -45,7 +46,8 @@ pub struct FremderSchluessel {
     /// ASCII-armored.
     pub oeffentlich: String,
     pub fingerabdruck: String,
-    /// Die Adressen aus den Benutzerkennungen, klein geschrieben.
+    /// Die Adressen aus den Benutzerkennungen, klein geschrieben; ohne
+    /// zurückgenommene.
     pub adressen: Vec<String>,
 }
 
@@ -58,6 +60,7 @@ fn adressen(details: &pgp::composed::SignedKeyDetails) -> Vec<String> {
     details
         .users
         .iter()
+        .filter(|u| gueltigkeit::kennung_gilt(&u.signatures))
         .filter_map(|u| {
             let id = String::from_utf8_lossy(u.id.id()).to_string();
             let adresse = match (id.rfind('<'), id.rfind('>')) {
@@ -120,7 +123,23 @@ pub fn erzeugen(adresse: &str, name: &str) -> Ergebnis<EigenerSchluessel> {
 pub fn einlesen(daten: &[u8], passphrase: &str) -> Ergebnis<EigenerSchluessel> {
     let (mut k, _) = SignedSecretKey::from_reader_single(daten)
         .map_err(|_| PostFehler::Schluessel("This is not a secret OpenPGP key.".into()))?;
-    k.verify_bindings().map_err(fehler)?;
+    // Was der Schlüssel nicht selbst unterschrieben hat, bleibt draußen; der
+    // öffentliche Teil geht so an andere.
+    let mut offen = k.to_public_key();
+    gueltigkeit::bereinigen(&mut offen);
+    k.details = offen.details;
+    k.public_subkeys.clear();
+    k.secret_subkeys.retain_mut(|s| {
+        let kennung = s.key.fingerprint();
+        let gepruefter = offen
+            .public_subkeys
+            .iter()
+            .find(|o| o.key.fingerprint() == kennung);
+        if let Some(o) = gepruefter {
+            s.signatures.clone_from(&o.signatures);
+        }
+        gepruefter.is_some()
+    });
     let pw = Password::from(passphrase);
     k.primary_key
         .remove_password(&pw)
@@ -153,16 +172,44 @@ pub fn ausfuhr(geheim: &str, passphrase: &str) -> Ergebnis<String> {
     armored_geheim(&k)
 }
 
-/// Einen öffentlichen Schlüssel lesen (armored oder binär) und prüfen.
-pub fn oeffentlich_lesen(daten: &[u8]) -> Ergebnis<FremderSchluessel> {
-    let (k, _) = SignedPublicKey::from_reader_single(daten)
+fn lesen(daten: &[u8]) -> Ergebnis<SignedPublicKey> {
+    let (mut k, _) = SignedPublicKey::from_reader_single(daten)
         .map_err(|_| PostFehler::Schluessel("This is not a public OpenPGP key.".into()))?;
-    k.verify_bindings().map_err(fehler)?;
+    gueltigkeit::bereinigen(&mut k);
+    Ok(k)
+}
+
+fn fremder(k: &SignedPublicKey) -> Ergebnis<FremderSchluessel> {
     Ok(FremderSchluessel {
-        oeffentlich: armored_oeffentlich(&k)?,
+        oeffentlich: armored_oeffentlich(k)?,
         fingerabdruck: fingerabdruck(&k.primary_key),
         adressen: adressen(&k.details),
     })
+}
+
+/// Einen öffentlichen Schlüssel lesen (armored oder binär). Zurück kommt nur,
+/// was er selbst unterschrieben hat. Ob er noch gilt, sagt [`gueltigkeit`].
+pub fn oeffentlich_lesen(daten: &[u8]) -> Ergebnis<FremderSchluessel> {
+    fremder(&lesen(daten)?)
+}
+
+/// Ob sich `jetzt` (Sekunden seit 1970) an den Schlüssel verschlüsseln lässt.
+pub fn gueltigkeit(oeffentlich: &str, jetzt: i64) -> Ergebnis<Gueltigkeit> {
+    Ok(gueltigkeit::pruefen(&lesen(oeffentlich.as_bytes())?, jetzt))
+}
+
+/// Was `neu` über den Schlüssel `alt` mehr weiß, dazunehmen: Verlängerung,
+/// Widerruf, weitere Adressen. Ein Fehler, wenn es ein anderer Schlüssel ist.
+/// Weiß `neu` nichts Neues, kommt `alt` gleich zurück.
+pub fn zusammenfuehren(alt: &str, neu: &[u8]) -> Ergebnis<FremderSchluessel> {
+    let mut a = lesen(alt.as_bytes())?;
+    let n = lesen(neu)?;
+    if a.primary_key != n.primary_key {
+        return Err(PostFehler::Schluessel("This is a different key.".into()));
+    }
+    gueltigkeit::zusammenfuehren(&mut a, n);
+    gueltigkeit::bereinigen(&mut a);
+    fremder(&a)
 }
 
 /* ── Autocrypt (https://autocrypt.org/level1.html) ──────────────────────── */
@@ -266,7 +313,6 @@ async fn holen(url: &str) -> Option<Vec<u8>> {
     r.bytes().await.ok().map(|b| b.to_vec())
 }
 
-/// Nur einen Schlüssel, der die gesuchte Adresse auch trägt.
 /// Ein öffentlicher Schlüssel aus dem `KEY` einer vCard: als Text (armored),
 /// als `data:`-Adresse (vCard 4.0) oder als Base64 der Bytes (vCard 3.0,
 /// `ENCODING=b`).
@@ -295,6 +341,7 @@ pub fn fuer_vcard(armored: &str) -> Ergebnis<String> {
     Ok(base64::engine::general_purpose::STANDARD.encode(k.to_bytes().map_err(fehler)?))
 }
 
+/// Nur einen Schlüssel, der die gesuchte Adresse auch trägt.
 fn passend(daten: &[u8], adresse: &str) -> Option<FremderSchluessel> {
     let k = oeffentlich_lesen(daten).ok()?;
     k.adressen
@@ -320,6 +367,19 @@ pub async fn schluesselserver_suchen(adresse: &str) -> Option<FremderSchluessel>
         url_teil(&adresse.trim().to_lowercase())
     );
     holen(&url).await.and_then(|d| passend(&d, adresse))
+}
+
+/// Den bekannten Schlüssel `oeffentlich` bei keys.openpgp.org nach seinem
+/// Fingerabdruck holen und zusammenführen. Nur so kommt ein Widerruf an: Zu
+/// einer Adresse nennt der Server keine widerrufenen Schlüssel. `None`, wenn
+/// er ihn nicht kennt.
+pub async fn auffrischen(oeffentlich: &str) -> Option<FremderSchluessel> {
+    let bekannt = oeffentlich_lesen(oeffentlich.as_bytes()).ok()?;
+    let url = format!(
+        "https://keys.openpgp.org/vks/v1/by-fingerprint/{}",
+        bekannt.fingerabdruck
+    );
+    zusammenfuehren(&bekannt.oeffentlich, &holen(&url).await?).ok()
 }
 
 #[cfg(test)]

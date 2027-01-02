@@ -86,6 +86,16 @@ export default {
     nahBlockieren: 'Block',
     nahBlockierenText: 'Nothing from {name} will arrive on this device anymore, and nothing will be sent to them.',
     nahBlockiert: '{name} is blocked.',
+    kontaktBlockierenText: '{name} can no longer write to you via openany and will not be told. Open requests are deleted, earlier messages stay.',
+    // Warum der Server etwas ablehnt (nachrichten/grund.js).
+    grund: {
+      anfrage_voll: '{name} has not accepted your request yet. Until then, no more than three messages are possible.',
+      anfrage_anhang: 'Attachments only work once {name} has accepted your request.',
+      selbst_blockiert: 'You have blocked {name}. Unblock them in the settings under “Messages” to write to them.',
+      einladung_voll: '{name} has not answered your previous invitations yet.',
+      einladung_fort: 'This invitation no longer exists.',
+      verwaltung: 'The administrators cannot be blocked, so that support replies get through.',
+    },
     nahAbgelehnt: {
       'nicht-angenommen': 'The other device does not accept messages from you.',
       'anfragen-voll': 'Request full – more is possible once you have confirmed each other nearby.',

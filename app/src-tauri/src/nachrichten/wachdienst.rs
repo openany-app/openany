@@ -211,10 +211,11 @@ const IDLE_HOECHSTENS: std::time::Duration = std::time::Duration::from_secs(20 *
 async fn post_wachen(zustand: &Arc<Zustand>, netz: watch::Receiver<bool>, anzeige: &dyn Anzeige) {
     loop {
         let adressen = crate::nachrichten::mailbefehle::adressen(zustand);
-        let runde = futures::future::join_all(
+        let runde = alle_oder_warten(
             adressen
                 .iter()
-                .map(|a| postfach_wachen(zustand, a, netz.clone(), anzeige)),
+                .map(|a| postfach_wachen(zustand, a, netz.clone(), anzeige))
+                .collect(),
         );
         // Nach einer Stunde (oder sofort, wenn es keine gibt, nach zehn
         // Minuten) die Liste neu lesen.
@@ -228,6 +229,17 @@ async fn post_wachen(zustand: &Arc<Zustand>, netz: watch::Receiver<bool>, anzeig
             _ = tokio::time::sleep(std::time::Duration::from_secs(neu_lesen)) => {}
         }
     }
+}
+
+/// Alle zugleich, bis das letzte endet. OHNE EINTRÄGE ENDET ES NIE: Ein
+/// leeres `join_all` ist sofort fertig, und die Schleife in [`post_wachen`]
+/// liefe ohne Pause -- sie ließe die Leitung zu openany im selben Faden nicht
+/// mehr an die Reihe.
+async fn alle_oder_warten<F: std::future::Future<Output = ()>>(alle: Vec<F>) {
+    if alle.is_empty() {
+        return std::future::pending().await;
+    }
+    futures::future::join_all(alle).await;
 }
 
 async fn postfach_wachen(
@@ -417,7 +429,8 @@ async fn verarbeiten(
 async fn neueste_ungelesene(zustand: &Arc<Zustand>) -> Option<(String, String)> {
     let e = zustand.einstellungen.lock().await.clone();
     let c = client(zustand, &e).ok()?;
-    let seite = c.nachrichten(1).await.ok()?;
+    let filter = [crate::nachrichten::anfragen::ohne_anfragen()];
+    let seite = c.nachrichten_gefiltert(1, &filter).await.ok()?;
     let zeilen = seite.get("items").and_then(|v| v.as_array())?;
     // Matrix-Zeilen nicht: Die meldet das Matrix-Signal selbst, und dieses
     // Geraet ist dort ein eigenes Matrix-Geraet (nachrichtenbefehle.rs).
@@ -622,5 +635,28 @@ mod android {
         env.new_string(ergebnis)
             .map(|s| s.into_raw())
             .unwrap_or(std::ptr::null_mut())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    /// Ohne Postfach muss die Nachbaraufgabe im selben Faden drankommen --
+    /// sonst meldet sich das Gerät nie beim Weckdienst an.
+    #[tokio::test]
+    async fn ohne_postfach_wird_gewartet() {
+        let leer = alle_oder_warten(Vec::<std::future::Ready<()>>::new());
+        let ergebnis = tokio::time::timeout(Duration::from_millis(50), leer).await;
+        assert!(ergebnis.is_err(), "eine leere Runde endete von selbst");
+    }
+
+    #[tokio::test]
+    async fn mit_postfach_endet_die_runde() {
+        let runde = alle_oder_warten(vec![std::future::ready(()), std::future::ready(())]);
+        tokio::time::timeout(Duration::from_secs(5), runde)
+            .await
+            .expect("die Runde endet, wenn alle Postfächer enden");
     }
 }

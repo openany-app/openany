@@ -155,9 +155,13 @@ export const projektApi = {
     return antwort(await amServer('suche', null, null, { q }));
   },
   // Mit dem Kontonamen: Die App sucht die Person dahinter und unterschreibt
-  // den Beitritt (docs/plan-projekte-eine-art.md, E2).
-  async addProjectMember(projekt, nutzer, name) {
-    return antwort(await amServer('hinzufuegen', projekt, nutzer, { name }));
+  // den Beitritt (docs/plan-projekte-eine-art.md, E2). Mitglied wird sie,
+  // wenn sie annimmt.
+  async inviteProjectMember(projekt, nutzer, name) {
+    return antwort(await amServer('einladen', projekt, nutzer, { name }));
+  },
+  async withdrawProjectInvitation(projekt, nutzer) {
+    return antwort(await amServer('zurueckziehen', projekt, nutzer));
   },
   async removeProjectMember(projekt, nutzer) {
     const d = await amServer('entfernen', projekt, echteId(projekt, nutzer));

@@ -372,9 +372,8 @@ pub(crate) async fn anhang_laden(client: &OpenanyClient, id: i64) -> Result<Vec<
     openany_direktpost::anhang_oeffnen(&chiffrat, &info).map_err(|e| e.to_string())
 }
 
-/// Eine Direktnachricht hinaus -- verschluesselt an den Konto-Schluessel des
-/// Empfaengers und den eigenen. Ein Anhang wird mit eigenem Schluessel
-/// verschluesselt; der steht im Inhalt.
+/// An wen eine Nachricht an `an` verschluesselt wird: der gepruefte
+/// Konto-Schluessel des Empfaengers und der eigene.
 ///
 /// Den Schluessel des Empfaengers nennt der Server. Deshalb geht nichts
 /// hinaus, eine Warnung danach kaeme zu spaet:
@@ -384,14 +383,11 @@ pub(crate) async fn anhang_laden(client: &OpenanyClient, id: i64) -> Result<Vec<
 ///   noch keinen gibt (`OhneSchluessel`). Beides erledigt die App des
 ///   Empfaengers, sobald sie einmal laeuft; bis dahin kann ein Text im
 ///   Postausgang warten.
-pub(crate) async fn senden(
+async fn ziele(
     zustand: &Arc<Zustand>,
     client: &OpenanyClient,
     an: &str,
-    text: &str,
-    datei: Option<Datei>,
-) -> Result<Value, OpenanyError> {
-    let (ich, _) = bereit(zustand, client).await?;
+) -> Result<Vec<String>, OpenanyError> {
     let empfaenger = verzeichnis(client, an).await?;
     let Some((_, genannt)) = &empfaenger.konto else {
         return Err(OpenanyError::OhneSchluessel(an.to_string()));
@@ -410,7 +406,35 @@ pub(crate) async fn senden(
     if let Some(eigen) = konto(zustand) {
         ziele.push(eigen.oeffentlich());
     }
+    Ok(ziele)
+}
 
+/// Einen Text an `an` verschluesseln, ohne ihn als Nachricht zu schicken --
+/// etwa den Namen eines Hubs in einer Einladung.
+pub(crate) async fn versiegeln(
+    zustand: &Arc<Zustand>,
+    client: &OpenanyClient,
+    an: &str,
+    text: &str,
+) -> Result<Verschluesselt, OpenanyError> {
+    let (ich, _) = bereit(zustand, client).await?;
+    let ziele = ziele(zustand, client, an).await?;
+    let s = schluessel(zustand).map_err(unlesbar)?;
+    openany_direktpost::verschluesseln(&s, &ich.name, an, text, None, &ziele).map_err(unlesbar)
+}
+
+/// Eine Direktnachricht hinaus -- verschluesselt an den Konto-Schluessel des
+/// Empfaengers und den eigenen ([`ziele`]). Ein Anhang wird mit eigenem
+/// Schluessel verschluesselt; der steht im Inhalt.
+pub(crate) async fn senden(
+    zustand: &Arc<Zustand>,
+    client: &OpenanyClient,
+    an: &str,
+    text: &str,
+    datei: Option<Datei>,
+) -> Result<Value, OpenanyError> {
+    let (ich, _) = bereit(zustand, client).await?;
+    let ziele = ziele(zustand, client, an).await?;
     let s = schluessel(zustand).map_err(unlesbar)?;
     let (chiffrat, info) = match datei {
         Some(d) => {

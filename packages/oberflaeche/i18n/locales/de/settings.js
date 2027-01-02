@@ -86,6 +86,16 @@ export default {
     nahBlockieren: 'Blockieren',
     nahBlockierenText: 'Von {name} kommt auf diesem Gerät nichts mehr an, und es geht nichts mehr hin.',
     nahBlockiert: '{name} ist blockiert.',
+    kontaktBlockierenText: '{name} kann dir über openany nicht mehr schreiben und erfährt davon nichts. Offene Anfragen werden gelöscht, bisherige Nachrichten bleiben.',
+    // Warum der Server etwas ablehnt (nachrichten/grund.js).
+    grund: {
+      anfrage_voll: '{name} hat deine Anfrage noch nicht angenommen. Mehr als drei Nachrichten gehen bis dahin nicht.',
+      anfrage_anhang: 'Anhänge gehen erst, wenn {name} deine Anfrage angenommen hat.',
+      selbst_blockiert: 'Du hast {name} blockiert. Gib die Person in den Einstellungen unter „Nachrichten“ frei, um ihr zu schreiben.',
+      einladung_voll: '{name} hat deine bisherigen Einladungen noch nicht beantwortet.',
+      einladung_fort: 'Diese Einladung gibt es nicht mehr.',
+      verwaltung: 'Die Verwaltung lässt sich nicht blockieren, damit Supportantworten ankommen.',
+    },
     nahAbgelehnt: {
       'nicht-angenommen': 'Das andere Gerät nimmt keine Nachrichten von dir an.',
       'anfragen-voll': 'Anfrage voll – mehr geht erst, wenn ihr euch vor Ort bestätigt habt.',

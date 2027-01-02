@@ -90,6 +90,7 @@ const {
 provide('openany:abgleichen', abgleichenAlle);
 provide('openany:hub-leise', hubLeiseAbgleichen);
 const ungelesen = useUngelesen({ offen, nah: nahAbgleich.nah });
+provide('openany:ungelesen', ungelesen);
 
 const orte = computed(() => ORTE.map((m) => ({ id: m.id, label: t(m.label), icon: m.icon })));
 

@@ -551,7 +551,7 @@ fn nah_anzeige(n: Nachricht, g: &crate::nah::nahbefehle::NahGastgeber) -> Nachri
 static SERVER_ZAEHLUNG: std::sync::Mutex<Option<(std::time::Instant, usize)>> =
     std::sync::Mutex::new(None);
 
-fn server_zaehlung_vergessen() {
+pub(crate) fn server_zaehlung_vergessen() {
     *SERVER_ZAEHLUNG.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
@@ -569,7 +569,10 @@ async fn ungelesen_auf_dem_server(zustand: &Arc<Zustand>) -> usize {
         server_zaehlung_vergessen();
         return 0;
     };
-    let filter = [("ungelesen".to_string(), "1".to_string())];
+    let filter = [
+        ("ungelesen".to_string(), "1".to_string()),
+        crate::nachrichten::anfragen::ohne_anfragen(),
+    ];
     let zahl = match client.unterhaltungen(&filter).await {
         Ok(roh) => roh
             .get("items")

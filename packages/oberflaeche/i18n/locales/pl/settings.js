@@ -86,6 +86,16 @@ export default {
     nahBlockieren: 'Zablokuj',
     nahBlockierenText: 'Od {name} nic już nie dotrze na to urządzenie i nic nie zostanie wysłane.',
     nahBlockiert: '{name} jest zablokowany.',
+    kontaktBlockierenText: '{name} nie będzie już móc pisać do ciebie przez openany i nie dowie się o tym. Otwarte prośby zostaną usunięte, dotychczasowe wiadomości zostaną.',
+    // Warum der Server etwas ablehnt (nachrichten/grund.js).
+    grund: {
+      anfrage_voll: 'Twoja prośba do {name} nie została jeszcze zaakceptowana. Do tego czasu można wysłać najwyżej trzy wiadomości.',
+      anfrage_anhang: 'Załączniki będzie można wysyłać dopiero po zaakceptowaniu twojej prośby przez {name}.',
+      selbst_blockiert: '{name} jest na twojej liście zablokowanych. Aby napisać do tej osoby, odblokuj ją w ustawieniach w „Wiadomości”.',
+      einladung_voll: '{name} – twoje poprzednie zaproszenia nie mają jeszcze odpowiedzi.',
+      einladung_fort: 'To zaproszenie już nie istnieje.',
+      verwaltung: 'Administracji nie można zablokować, aby docierały odpowiedzi pomocy.',
+    },
     nahAbgelehnt: {
       'nicht-angenommen': 'Drugie urządzenie nie przyjmuje od ciebie wiadomości.',
       'anfragen-voll': 'Prośba pełna – więcej będzie można, gdy potwierdzicie się na miejscu.',

@@ -15,20 +15,28 @@
 //! gegen den bekannten Schlüssel des Absenders prüfen. Auch „inline"
 //! verschlüsselte Mails (der Text selbst ist ein `BEGIN PGP MESSAGE`) werden
 //! gelesen.
+//!
+//! **Nur unterschrieben** (`multipart/signed`): [`unterschrift_pruefen`]. So
+//! kommt auch manche verschlüsselte Mail innen an: erst unterschrieben, dann
+//! als Ganzes verschlüsselt.
 
-use crate::mime::AnhangDaten;
+use crate::gueltigkeit::{self, Unterschreibend};
+use crate::mime::{AnhangDaten, Signiert};
 use crate::{Ergebnis, PostFehler};
 use base64::Engine;
-use pgp::composed::{Deserializable, Message, MessageBuilder, SignedPublicKey, SignedSecretKey};
+use pgp::composed::{
+    Deserializable, DetachedSignature, Message, MessageBuilder, SignedPublicKey, SignedSecretKey,
+};
 use pgp::crypto::hash::HashAlgorithm;
 use pgp::crypto::sym::SymmetricKeyAlgorithm;
-use pgp::types::{KeyDetails as _, Password};
+use pgp::packet::{Signature, SignatureType};
+use pgp::types::Password;
 
 fn fehler(e: impl std::fmt::Display) -> PostFehler {
     PostFehler::Schluessel(e.to_string())
 }
 
-/// Was die Signatur einer entschlüsselten Mail sagt.
+/// Was die Signatur einer Mail sagt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Signatur {
     /// Nicht signiert.
@@ -40,6 +48,9 @@ pub enum Signatur {
     Ungueltig,
     /// Signiert, aber der Schlüssel des Absenders ist hier nicht bekannt.
     Unbekannt,
+    /// Die Signatur stammt vom bekannten Schlüssel, aber der ist widerrufen
+    /// oder war beim Unterschreiben schon abgelaufen.
+    SchluesselUngueltig,
 }
 
 impl Signatur {
@@ -49,6 +60,7 @@ impl Signatur {
             Signatur::Gueltig => Some("gueltig"),
             Signatur::Ungueltig => Some("ungueltig"),
             Signatur::Unbekannt => Some("unbekannt"),
+            Signatur::SchluesselUngueltig => Some("schluessel_ungueltig"),
         }
     }
 }
@@ -128,7 +140,9 @@ pub fn inneres(
 /* ── Verschlüsseln und entschlüsseln ───────────────────────────────────── */
 
 fn oeffentlich(armored: &str) -> Ergebnis<SignedPublicKey> {
-    Ok(SignedPublicKey::from_string(armored).map_err(fehler)?.0)
+    let mut k = SignedPublicKey::from_string(armored).map_err(fehler)?.0;
+    gueltigkeit::bereinigen(&mut k);
+    Ok(k)
 }
 
 fn geheim(armored: &str) -> Ergebnis<SignedSecretKey> {
@@ -136,14 +150,17 @@ fn geheim(armored: &str) -> Ergebnis<SignedSecretKey> {
 }
 
 /// `daten` verschlüsseln an alle `empfaenger` und an den eigenen Schlüssel,
-/// signiert mit dem eigenen. Zurück kommt eine armored Nachricht.
+/// signiert mit dem eigenen. Zurück kommt eine armored Nachricht. Ist ein
+/// Schlüssel der Empfänger abgelaufen oder widerrufen, ist das ein Fehler.
 pub fn verschluesseln(
     daten: Vec<u8>,
     empfaenger: &[String],
     eigener_geheim: &str,
 ) -> Ergebnis<String> {
     let eigen = geheim(eigener_geheim)?;
-    let eigen_oeffentlich = eigen.to_public_key();
+    let mut eigen_oeffentlich = eigen.to_public_key();
+    gueltigkeit::bereinigen(&mut eigen_oeffentlich);
+    let jetzt = chrono::Utc::now().timestamp();
     let fremde: Vec<SignedPublicKey> = empfaenger
         .iter()
         .map(|k| oeffentlich(k))
@@ -152,19 +169,79 @@ pub fn verschluesseln(
     let mut rng = rand::thread_rng();
     let mut b =
         MessageBuilder::from_bytes("", daten).seipd_v1(&mut rng, SymmetricKeyAlgorithm::AES256);
-    for k in fremde.iter().chain(std::iter::once(&eigen_oeffentlich)) {
-        let unter = k
-            .public_subkeys
-            .iter()
-            .find(|s| s.key.algorithm().can_encrypt())
-            .ok_or_else(|| {
-                PostFehler::Schluessel(format!("The key {:X} cannot encrypt.", k.fingerprint()))
-            })?;
+    for k in &fremde {
+        let unter = gueltigkeit::empfangsschluessel(k, jetzt)?;
         b.encrypt_to_key(&mut rng, &unter.key).map_err(fehler)?;
     }
+    let unter = gueltigkeit::eigener_empfangsschluessel(&eigen_oeffentlich)
+        .ok_or_else(|| PostFehler::Schluessel("Your own key cannot encrypt.".into()))?;
+    b.encrypt_to_key(&mut rng, &unter.key).map_err(fehler)?;
     b.sign(&eigen.primary_key, Password::empty(), HashAlgorithm::Sha256);
     b.to_armored_string(&mut rng, Default::default())
         .map_err(fehler)
+}
+
+/// Eine Signatur gegen den Schlüssel `k` des Absenders halten. `pruefe` sagt
+/// zu einem seiner Schlüssel, ob er sie erzeugt hat.
+fn beurteilen<'a>(
+    k: &SignedPublicKey,
+    pruefe: impl Fn(Unterschreibend) -> Option<&'a Signature>,
+) -> Signatur {
+    for (schluessel, widerrufen, ablauf) in gueltigkeit::unterschreibende(k) {
+        let Some(s) = pruefe(schluessel) else {
+            continue;
+        };
+        // Zu diesen Verfahren lässt sich ein zweiter Text mit derselben
+        // Signatur herstellen.
+        let schwach = matches!(
+            s.hash_alg(),
+            None | Some(HashAlgorithm::Md5 | HashAlgorithm::Sha1 | HashAlgorithm::Ripemd160)
+        );
+        let Some(zeit) = s.created().filter(|_| !schwach) else {
+            return Signatur::Ungueltig;
+        };
+        let zu_spaet = ablauf.is_some_and(|bis| i64::from(zeit.as_secs()) >= bis);
+        return if widerrufen || zu_spaet {
+            Signatur::SchluesselUngueltig
+        } else {
+            Signatur::Gueltig
+        };
+    }
+    Signatur::Ungueltig
+}
+
+/// Die Signatur einer nur unterschriebenen Mail gegen `absender` prüfen.
+/// Sind es mehrere, genügt eine gültige.
+pub fn unterschrift_pruefen(s: &Signiert, absender: Option<&str>) -> Signatur {
+    let Some(k) = absender.and_then(|a| oeffentlich(a).ok()) else {
+        return Signatur::Unbekannt;
+    };
+    let Ok((alle, _)) = DetachedSignature::from_reader_many(&s.signatur[..]) else {
+        return Signatur::Ungueltig;
+    };
+    let mut ergebnis = Signatur::Ungueltig;
+    for d in alle.take(5).flatten() {
+        // Andere Arten unterschreiben etwas anderes als eine Nachricht.
+        if !matches!(
+            d.signature.typ(),
+            Some(SignatureType::Binary | SignatureType::Text)
+        ) {
+            continue;
+        }
+        match beurteilen(&k, |schluessel| {
+            match schluessel {
+                Unterschreibend::Haupt(h) => d.verify(h, &s.teil),
+                Unterschreibend::Unter(u) => d.verify(u, &s.teil),
+            }
+            .ok()
+            .map(|()| &d.signature)
+        }) {
+            Signatur::Gueltig => return Signatur::Gueltig,
+            Signatur::Ungueltig => {}
+            anders => ergebnis = anders,
+        }
+    }
+    ergebnis
 }
 
 /// Eine armored (oder binäre) Nachricht mit dem eigenen Schlüssel
@@ -191,17 +268,13 @@ pub fn entschluesseln(
     } else {
         match absender.and_then(|a| oeffentlich(a).ok()) {
             None => Signatur::Unbekannt,
-            Some(k) => {
-                // Signiert wird mit dem Hauptschlüssel oder einem
-                // Unterschlüssel zum Signieren -- beide versuchen.
-                let passt = klar.verify(&k.primary_key).is_ok()
-                    || k.public_subkeys.iter().any(|s| klar.verify(&s.key).is_ok());
-                if passt {
-                    Signatur::Gueltig
-                } else {
-                    Signatur::Ungueltig
+            Some(k) => beurteilen(&k, |schluessel| {
+                match schluessel {
+                    Unterschreibend::Haupt(h) => klar.verify(h),
+                    Unterschreibend::Unter(u) => klar.verify(u),
                 }
-            }
+                .ok()
+            }),
         }
     };
     Ok((daten, signatur))
@@ -262,5 +335,131 @@ mod tests {
         // Ein Dritter kann nichts lesen.
         let dritter = erzeugen("mallory@beispiel.test", "").unwrap();
         assert!(entschluesseln(zu.as_bytes(), &dritter.geheim, None).is_err());
+    }
+
+    /// Ein Teil und Unterschriften aus GnuPG; der Hauptschlüssel bestätigt
+    /// nur, unterschrieben hat ein Unterschlüssel.
+    const TEIL: &str = include_str!("../tests/unterschrift/teil.eml");
+    const GUT: &str = include_str!("../tests/unterschrift/gut.sig");
+    const SCHLUESSEL: &str = include_str!("../tests/unterschrift/unterschrift.asc");
+
+    /// `teile` und die Signatur zu einer Mail, mit einer Grenze, mit der auch
+    /// eine Zeile im Inneren beginnt.
+    fn unterschrieben(teile: &[&str], signatur: &str) -> String {
+        let mut m = String::from(
+            "From: unterschrift@beispiel.test\nSubject: ...\nMIME-Version: 1.0\n\
+Content-Type: multipart/signed; micalg=pgp-sha256;\n\
+\x20protocol=\"application/pgp-signature\"; boundary=\"inn\"\n\nVorspann\n",
+        );
+        for t in teile {
+            m.push_str(&format!("--inn\n{t}\n"));
+        }
+        m.push_str(&format!(
+            "--inn\nContent-Type: application/pgp-signature; name=\"signature.asc\"\n\n{signatur}\n--inn--\n"
+        ));
+        m.replace('\n', "\r\n")
+    }
+
+    fn urteil(mail: &str, absender: Option<&str>) -> Signatur {
+        let m = crate::mime::lesen(mail.as_bytes()).unwrap();
+        unterschrift_pruefen(&m.signiert.unwrap(), absender)
+    }
+
+    #[test]
+    fn nur_unterschriebene_mails() {
+        let mail = unterschrieben(&[TEIL], GUT);
+        let m = crate::mime::lesen(mail.as_bytes()).unwrap();
+        // Der Betreff aus dem unterschriebenen Teil, die Signatur kein Anhang.
+        assert_eq!(m.betreff, "Rechnung 2027-4");
+        assert!(m.text.starts_with("Anbei die Rechnung. Grüße"));
+        assert_eq!(m.anhaenge.len(), 1);
+        assert_eq!(m.anhaenge[0].name, "r.pdf");
+
+        assert_eq!(urteil(&mail, Some(SCHLUESSEL)), Signatur::Gueltig);
+        assert_eq!(
+            urteil(&mail.replace("\r\n", "\n"), Some(SCHLUESSEL)),
+            Signatur::Gueltig
+        );
+        assert_eq!(urteil(&mail, None), Signatur::Unbekannt);
+        // Ein Zeichen anders, von jemand anderem, mit schwachem Verfahren
+        // oder gar keine Signatur.
+        assert_eq!(
+            urteil(&mail.replace("Anbei", "Anbel"), Some(SCHLUESSEL)),
+            Signatur::Ungueltig
+        );
+        for s in [
+            include_str!("../tests/unterschrift/fremd.sig"),
+            include_str!("../tests/unterschrift/sha1.sig"),
+            "nichts",
+        ] {
+            assert_eq!(
+                urteil(&unterschrieben(&[TEIL], s), Some(SCHLUESSEL)),
+                Signatur::Ungueltig
+            );
+        }
+    }
+
+    /// Widerrufen, oder beim Unterschreiben schon abgelaufen.
+    #[test]
+    fn unterschrift_mit_ungueltigem_schluessel() {
+        for k in [
+            include_str!("../tests/unterschrift/widerrufen.asc"),
+            include_str!("../tests/unterschrift/kurz.asc"),
+        ] {
+            assert_eq!(
+                urteil(&unterschrieben(&[TEIL], GUT), Some(k)),
+                Signatur::SchluesselUngueltig
+            );
+        }
+    }
+
+    /// Was neben dem unterschriebenen Teil liegt, darf nicht als
+    /// unterschrieben gelten.
+    #[test]
+    fn ein_dritter_teil_ist_nicht_unterschrieben() {
+        let mail = unterschrieben(
+            &[TEIL, "Content-Type: application/pdf; name=\"x.pdf\"\n\nx"],
+            GUT,
+        );
+        let m = crate::mime::lesen(mail.as_bytes()).unwrap();
+        assert!(m.signiert.is_none());
+    }
+
+    /// Erst unterschrieben, dann als Ganzes verschlüsselt.
+    #[test]
+    fn unterschrieben_und_darum_verschluesselt() {
+        let ich = erzeugen("tiffy@beispiel.test", "").unwrap();
+        let zu =
+            verschluesseln(unterschrieben(&[TEIL], GUT).into_bytes(), &[], &ich.geheim).unwrap();
+        let (klar, _) = entschluesseln(zu.as_bytes(), &ich.geheim, None).unwrap();
+        assert_eq!(
+            urteil(std::str::from_utf8(&klar).unwrap(), Some(SCHLUESSEL)),
+            Signatur::Gueltig
+        );
+    }
+
+    /// Ein einziger ungültiger Empfänger hält die ganze Mail auf.
+    #[test]
+    fn nicht_an_abgelaufene_und_widerrufene() {
+        let ich = erzeugen("tiffy@beispiel.test", "").unwrap();
+        for (datei, grund) in [
+            (
+                &include_bytes!("../tests/schluessel/ablauf.asc")[..],
+                "expired",
+            ),
+            (
+                include_bytes!("../tests/schluessel/widerruf.asc"),
+                "revoked",
+            ),
+        ] {
+            let k = crate::schluessel::oeffentlich_lesen(datei).unwrap();
+            let e = verschluesseln(
+                b"x".to_vec(),
+                &[ich.oeffentlich.clone(), k.oeffentlich],
+                &ich.geheim,
+            )
+            .unwrap_err();
+            assert!(e.to_string().contains(grund), "{e}");
+        }
     }
 }

@@ -10,7 +10,7 @@ use crate::kalender::{caldav, kalenderbefehle, projektkalender, systemkalender};
 use crate::kontakte::{kontaktbefehle, systemkontakte};
 use crate::konto::{freischalten, kontoanlage, meldungsbefehle, tresor, verbindung, webspeicher};
 use crate::nachrichten::{
-    direktbefehle, direktpost, mailbefehle, nachrichtenbefehle, pgpkontakt, wachdienst,
+    anfragen, direktbefehle, direktpost, mailbefehle, nachrichtenbefehle, pgpkontakt, wachdienst,
 };
 use crate::nah::nahbefehle;
 use crate::nah::nahbefehle::nah_starten;
@@ -18,8 +18,8 @@ use crate::notizen::{
     anhangbefehle, notizbefehle, notizordnerbefehle, quellenbefehle, sitzungsbefehle, verlinkungen,
 };
 use crate::projekte::{
-    chateinheit, mappenteilen, projektbefehle, projektchat, projektschalter, projektwhiteboard,
-    serverkette,
+    chateinheit, einladungen, mappenteilen, projektbefehle, projektchat, projektschalter,
+    projektwhiteboard, serverkette,
 };
 use crate::sicherung::sicherungsbefehle;
 use crate::system::{aktualisierung, neue_version};
@@ -200,6 +200,12 @@ fn mit_befehlen(bau: Builder<Wry>) -> Builder<Wry> {
         direktbefehle::nah_anfragen,
         direktbefehle::nah_anfragen_erlauben,
         direktbefehle::nah_kontakt_bestaetigen,
+        anfragen::nachrichten_anfragen,
+        anfragen::nachrichten_annehmen,
+        anfragen::nachrichten_blockieren,
+        anfragen::nachrichten_freigeben,
+        anfragen::nachrichten_blockierte,
+        einladungen::hub_einladung_beantworten,
         direktpost::nachrichtenschluessel_lage,
         direktpost::nachrichtenschluessel_ablehnen,
         direktpost::nachrichtenschluessel_zurueckziehen,

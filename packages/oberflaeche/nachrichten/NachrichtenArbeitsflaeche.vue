@@ -26,6 +26,7 @@ import ModulePage from '@oberflaeche/base/ModulePage.vue';
 import Willkommen from '@oberflaeche/base/Willkommen.vue';
 import EmpfaengerFeld from './EmpfaengerFeld.vue';
 import { sendeergebnis } from './sendeergebnis';
+import { grundText } from './grund';
 import ModuleHeader from '@oberflaeche/base/ModuleHeader.vue';
 import BaseButton from '@oberflaeche/base/BaseButton.vue';
 import { useToast } from '@oberflaeche/composables/useToast';
@@ -454,7 +455,7 @@ async function senden() {
     } else if (schluesselFehlt(e)) {
       toast.error(t('app.sicherheit.schluesselFehlt', { name: ziel }));
     } else {
-      toast.error(String(e?.response?.data?.message ?? e));
+      toast.error(grundText(e, t, ziel) ?? String(e?.response?.data?.message ?? e));
     }
   } finally {
     sendet.value = false;
@@ -465,16 +466,22 @@ watch([schreibenOffen, () => entwurf.value.weg], ([offen, weg]) => {
   if (offen && weg === 'nah') nahZieleLaden();
 });
 
+/** Vor Ort merkt es sich das Gerät, über openany der Server. Hinweise (ohne `e2e`) schreibt openany selbst. */
+const blockierbar = (n) => !n.von_mir && ((n.transport === 'nah' && typeof quelle.blockieren === 'function')
+  || (n.transport === 'openany' && Boolean(n.e2e) && typeof quelle.kontaktBlockieren === 'function'));
+
 async function blockieren(n) {
-  if (!(await confirmDialog(t('settings.messages.nahBlockierenText', { name: n.peer ?? '?' }), {
+  const vorOrt = n.transport === 'nah';
+  const text = vorOrt ? 'settings.messages.nahBlockierenText' : 'settings.messages.kontaktBlockierenText';
+  if (!(await confirmDialog(t(text, { name: n.peer ?? '?' }), {
     title: t('settings.messages.nahBlockieren'),
     confirmLabel: t('settings.messages.nahBlockieren'),
   }))) return;
   try {
-    await quelle.blockieren(n.antwort_an);
+    await (vorOrt ? quelle.blockieren(n.antwort_an) : quelle.kontaktBlockieren(n.peer));
     toast.success(t('settings.messages.nahBlockiert', { name: n.peer ?? '?' }));
   } catch (e) {
-    toast.error(String(e));
+    toast.error(grundText(e, t, n.peer ?? '?') ?? String(e));
   }
 }
 
@@ -824,7 +831,7 @@ const klappen = (n) => {
               <span v-else-if="schluesselFehlt(n.fehler)" class="basis-full min-w-0 text-leise font-medium">
                 {{ t('app.sicherheit.wartetSchluessel', { name: n.peer ?? '?' }) }}
               </span>
-              <span v-else-if="n.fehler" :title="n.transport === 'nah' ? nahGrund(n.fehler) : n.fehler" class="text-rose-600 dark:text-rose-400 font-bold shrink-0">
+              <span v-else-if="n.fehler" :title="n.transport === 'nah' ? nahGrund(n.fehler) : (grundText(n.fehler, t, n.peer ?? '?') ?? n.fehler)" class="text-rose-600 dark:text-rose-400 font-bold shrink-0">
                 {{ t('settings.messages.nichtZugestellt') }}
               </span>
 
@@ -909,7 +916,7 @@ const klappen = (n) => {
                     class="text-xs font-bold text-marke hover:underline cursor-pointer">
               {{ t('settings.messages.alsKontakt') }}
             </button>
-            <button v-if="n.transport === 'nah' && !n.von_mir && typeof quelle.blockieren === 'function'" type="button" @click="blockieren(n)"
+            <button v-if="blockierbar(n)" type="button" @click="blockieren(n)"
                     class="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer">
               <Ban class="w-3.5 h-3.5" />
               <span>{{ t('settings.messages.nahBlockieren') }}</span>

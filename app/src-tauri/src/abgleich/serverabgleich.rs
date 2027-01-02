@@ -136,6 +136,9 @@ pub(crate) async fn server_abgleich(
         Vec::new()
     };
 
+    // VOR dem Lauf: Der Hub kommt dann gleich mit ihm.
+    crate::projekte::einladungen::bestaetigte_annehmen(zustand, &client).await;
+
     // Schluessel verschluesselter Inhalte (docs/plan-dateien-e2e.md, 7b):
     // VOR dem Lauf, der Speicher ist waehrenddessen gesperrt.
     // Dazu, was in welcher eigenen Freigabe liegt (7c) -- ebenso vorher.

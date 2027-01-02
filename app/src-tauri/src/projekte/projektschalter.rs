@@ -19,13 +19,13 @@
 use std::sync::Arc;
 
 use openany_client::{Method, OpenanyClient, OpenanyError};
-use openany_nahbereich::mitglieder::EIGENTUEMER;
+use openany_nahbereich::mitglieder::{EIGENTUEMER, MITGLIED};
 use openany_nahbereich::{Gastgeber, Mitgliederliste};
 use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::konto::personenbindung;
-use crate::projekte::{projektchat, serverkette};
+use crate::projekte::{einladungen, projektchat, serverkette};
 use crate::{fehler, Zustand};
 
 /// Die Liste eines Projekts hier -- und ob diese Person es gegruendet hat.
@@ -105,7 +105,7 @@ pub async fn projekte_gruendungen(
 /// Wie das Einschalten ausging -- fuer die Meldung.
 #[derive(Debug, Default, Serialize)]
 pub struct Eingeschaltet {
-    /// Mitglieder, die der Server aufgenommen hat.
+    /// Mitglieder mit Konto: Sie sind beim Server eingeladen.
     pub aufgenommen: usize,
     /// Mitglieder ohne Konto: Sie gleichen weiter vor Ort ab.
     pub nur_vor_ort: usize,
@@ -231,21 +231,17 @@ async fn einschalten(
             stand.nur_vor_ort += 1;
             continue;
         }
-        let pfad = format!("/projects/{projekt}/members");
-        if client
-            .projekt_senden(Method::POST, &pfad, Some(json!({ "user_id": nutzer })))
+        // In der Liste steht die Person schon; ihr Geraet nimmt die Einladung
+        // deshalb von selbst an (einladungen.rs).
+        let rolle = if m.rolle == EIGENTUEMER {
+            EIGENTUEMER
+        } else {
+            MITGLIED
+        };
+        if einladungen::beim_server(zustand, client, projekt, nutzer, name, rolle)
             .await
             .is_ok()
         {
-            if m.rolle == EIGENTUEMER {
-                let _ = client
-                    .projekt_senden(
-                        Method::PUT,
-                        &format!("{pfad}/{nutzer}/role"),
-                        Some(json!({ "role": EIGENTUEMER })),
-                    )
-                    .await;
-            }
             stand.aufgenommen += 1;
         } else {
             stand.nur_vor_ort += 1;

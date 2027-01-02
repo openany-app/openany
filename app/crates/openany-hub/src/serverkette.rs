@@ -308,8 +308,8 @@ pub fn fort_belegt(
                 .any(|m| m.personen_id == ich.personen_id || ich.frueher.contains(&m.personen_id)))
 }
 
-/// Ein Konto aus der Ferne aufnehmen: seine Person pruefen, den Beitritt
-/// unterschreiben. Erst danach nimmt der Server das Konto auf.
+/// Ein Konto aus der Ferne einladen: seine Person pruefen, den Beitritt
+/// unterschreiben. Mitglied auf dem Server wird es erst, wenn es annimmt.
 pub async fn einladen(
     g: &dyn Hubgeraet,
     client: &OpenanyClient,
@@ -464,18 +464,16 @@ pub async fn nachziehen(g: &dyn Hubgeraet, client: &OpenanyClient, projekt: &str
     if kopf.get("my_role").and_then(Value::as_str) != Some(EIGENTUEMER) {
         return;
     }
-    let auf_dem_server: Vec<String> = kopf
-        .get("members")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|m| m.get("name").and_then(Value::as_str).map(str::to_string))
-        .collect();
+    let mitglieder_dort = kontonamen(&kopf, "members");
+    // Eingeladene stehen schon in der Liste, auf dem Server aber erst nach
+    // dem Annehmen bei den Mitgliedern. Wer ablehnt, steht dort nirgends mehr
+    // und wird ausgetragen.
+    let auf_dem_server = [mitglieder_dort.clone(), kontonamen(&kopf, "eingeladen")].concat();
     let liste = match holen(g, client, projekt).await {
         Ok(Some(l)) => l,
         // Noch keine Liste, und die Eigentuemerin ist allein: jetzt gruenden.
         // Faengt ein Anlegen auf, bei dem die Gruendung nicht durchkam.
-        Ok(None) if auf_dem_server.len() == 1 => {
+        Ok(None) if mitglieder_dort.len() == 1 => {
             if let Err(e) = gruenden(g, client, projekt).await {
                 eprintln!("Mitgliederliste nicht gegruendet ({projekt}): {e}");
             }
@@ -508,6 +506,16 @@ pub async fn nachziehen(g: &dyn Hubgeraet, client: &OpenanyClient, projekt: &str
     if let Err(e) = namen_nachtragen(g, client, projekt, &auf_dem_server).await {
         eprintln!("Kontonamen nicht nachgetragen ({projekt}): {e}");
     }
+}
+
+/// Die Kontonamen aus einer Liste im Kopf eines Hubs.
+fn kontonamen(kopf: &Value, feld: &str) -> Vec<String> {
+    kopf.get(feld)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m.get("name").and_then(Value::as_str).map(str::to_string))
+        .collect()
 }
 
 /// Wer in der Liste einen Kontonamen braucht: das eigene Mitglied, wenn sein
@@ -700,6 +708,19 @@ mod tests {
             anker: vec!["fp".into()],
             ..Default::default()
         }
+    }
+
+    /// Eingeladene zaehlen neben den Mitgliedern; ein aelterer Server nennt
+    /// keine.
+    #[test]
+    fn kontonamen_aus_dem_kopf() {
+        let kopf = json!({
+            "members": [{ "name": "Beispiel A" }, { "name": null }],
+            "eingeladen": [{ "name": "Beispiel B" }],
+        });
+        assert_eq!(kontonamen(&kopf, "members"), ["Beispiel A"]);
+        assert_eq!(kontonamen(&kopf, "eingeladen"), ["Beispiel B"]);
+        assert!(kontonamen(&json!({}), "eingeladen").is_empty());
     }
 
     /// Nachzubenennen ist das eigene Mitglied ohne den eigenen Kontonamen

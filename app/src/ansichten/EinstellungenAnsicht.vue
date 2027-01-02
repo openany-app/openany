@@ -26,6 +26,7 @@ import AktualisierungKachel from '../einstellungen/AktualisierungKachel.vue';
 import SignalKachel from '../einstellungen/SignalKachel.vue';
 import PostfachKachel from '../einstellungen/PostfachKachel.vue';
 import MatrixKachel from '../einstellungen/MatrixKachel.vue';
+import BlockierteKachel from '../einstellungen/BlockierteKachel.vue';
 import AdressbuchKachel from '../einstellungen/AdressbuchKachel.vue';
 import KalenderKachel from '../einstellungen/KalenderKachel.vue';
 import FotosAutomatischKachel from '../einstellungen/FotosAutomatischKachel.vue';
@@ -106,6 +107,7 @@ onMounted(async () => {
           <SignalKachel />
           <PostfachKachel />
           <MatrixKachel />
+          <BlockierteKachel />
         </div>
       </section>
       <section id="einstellungen-adressbuch" data-gruppe="adressbuch" :data-titel="t('app.einstellungenGruppe.adressbuch')" class="hidden has-[.karte]:block scroll-mt-20">
